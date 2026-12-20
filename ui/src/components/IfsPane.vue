@@ -519,7 +519,7 @@ async function removeSelected(): Promise<void> {
       : `${entry.name} を中身ごと削除します。ファイル ${plan.files ?? 0} 件・フォルダ ${Math.max((plan.directories ?? 1) - 1, 0)} 件が消えます。よろしいですか？`;
   if (!askOn(ask)) return;
   await withAction("削除", async () => {
-    const done = await deleteFile(source(), path, { recursive: inside > 0 });
+    const done = await deleteFile(source(), path, { directory: true, recursive: inside > 0 });
     await afterDelete(entry.name, done);
   });
 }
@@ -869,10 +869,10 @@ void (async () => {
       >
         {{ sortDir === "asc" ? "↑" : "↓" }}
       </button>
-      <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="createFolder">新規フォルダ</button>
+      <button :disabled="disabled" @click="createFolder">新規フォルダ</button>
       <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="downloadFolder">まとめてダウンロード</button>
       <!-- label ではなく button から input を叩く。hidden な input はキーボードで到達できない -->
-      <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="fileInput?.click()">アップロード</button>
+      <button :disabled="disabled || uploading" @click="fileInput?.click()">アップロード</button>
       <input
         ref="fileInput"
         type="file"
@@ -884,7 +884,7 @@ void (async () => {
         フォルダは**別の入力**が要る。`webkitdirectory` を付けた input は
         フォルダしか選べなくなるので、ファイル用と共用できない
       -->
-      <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="folderInput?.click()">フォルダをアップロード</button>
+      <button :disabled="disabled || uploading" @click="folderInput?.click()">フォルダをアップロード</button>
       <input
         ref="folderInput"
         type="file"
@@ -1085,12 +1085,12 @@ void (async () => {
           ダウンロード手段が消えるのは筋が通らない
         -->
         <div v-if="selected" class="actions">
-          <button v-if="dirty" disabled :title="MSG_NATIVE_UNAVAILABLE" @click="saveText">保存</button>
-          <button v-if="!selected.isDirectory" disabled :title="MSG_NATIVE_UNAVAILABLE" @click="downloadSelected">
+          <button v-if="dirty" :disabled="disabled" @click="saveText">保存</button>
+          <button v-if="!selected.isDirectory" :disabled="disabled" @click="downloadSelected">
             ダウンロード
           </button>
-          <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="renameSelected">名前の変更</button>
-          <button class="danger" disabled :title="MSG_NATIVE_UNAVAILABLE" @click="removeSelected">削除</button>
+          <button :disabled="disabled" @click="renameSelected">名前の変更</button>
+          <button class="danger" :disabled="disabled" @click="removeSelected">削除</button>
         </div>
       </section>
     </div>

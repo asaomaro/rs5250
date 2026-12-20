@@ -15,6 +15,7 @@
  */
 import { computed, ref, watch } from "vue";
 import PlanViewer from "./PlanViewer.vue";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import { fetchPlan, fetchPlanList, type PlanListItem, type QueryPlan } from "../planApi.js";
 import { planStore, removeSaved, exportPlans, importPlans, savePlan } from "../planStore.js";
 import {
@@ -123,6 +124,7 @@ watch(
 
 <template>
   <div class="plan-list">
+    <HostCredentialBar :system="props.system" :busy="loading" />
     <header class="pl-head">
       <div role="group" aria-label="ソースの切替" class="pl-sources">
         <button type="button" class="theme-btn" :class="{ on: source === 'cache' }" @click="source = 'cache'">

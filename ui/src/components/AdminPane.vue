@@ -89,12 +89,48 @@ const issued = ref<{ username: string; token: string } | undefined>();
 const nu = ref({ username: "", password: "", role: "user" as "admin" | "user" });
 
 async function api(path: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(path, init);
+  const res = await fetch(path, { credentials: "same-origin", ...init });
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(body.error ?? `HTTP ${res.status}`);
+    const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    throw new Error(body.error ?? body.code ?? `HTTP ${res.status}`);
   }
   return res;
+}
+
+interface NativeAccountRow {
+  id: string;
+  role: "administrator" | "user" | string;
+  has_bearer: boolean;
+}
+
+interface NativeTerminalRow {
+  handle: string;
+  label?: string;
+  state?: string;
+  protocol?: string;
+}
+
+interface NativeAuditEntry {
+  timestamp_ms: number;
+  actor: string;
+  action: string;
+  target?: string | null;
+  outcome: string;
+}
+
+function mapTerminalRows(raw: unknown): SessionRow[] {
+  const list: NativeTerminalRow[] = Array.isArray(raw)
+    ? (raw as NativeTerminalRow[])
+    : raw && typeof raw === "object" && Array.isArray((raw as { sessions?: unknown }).sessions)
+      ? ((raw as { sessions: NativeTerminalRow[] }).sessions)
+      : [];
+  return list.map((r) => ({
+    id: r.handle,
+    kind: r.protocol ?? "display",
+    host: r.label ?? "-",
+    origin: r.state ?? "-",
+    connectedAt: ""
+  }));
 }
 
 const { visible: loading, busy, run } = useDelayedLoading();
@@ -103,17 +139,33 @@ async function refresh(): Promise<void> {
   error.value = "";
   await run(async () => {
   try {
-    if (view.value === "users") users.value = (await (await api("/api/admin/users")).json()).users;
-    else if (view.value === "sessions") {
-      // **主たる出所は `/api/sessions`**（自分の分）。これは常に登録されている。
-      // admin の一覧（全利用者）は**あれば足す**——`registerAdminRoutes` は監査の
-      // 設定があるときだけ登録されるので、無い環境で一覧が空になってはいけない
-      own.value = (await (await api("/api/sessions")).json()).sessions;
-      sessions.value = await api("/api/admin/sessions")
-        .then(async (r) => (await r.json()).sessions as SessionRow[])
-        .catch(() => []);
+    if (view.value === "users") {
+      const list = (await (await api("/api/accounts")).json()) as NativeAccountRow[];
+      users.value = list.map((a) => ({
+        username: a.id,
+        role: a.role === "administrator" ? "admin" : "user",
+        tokenCount: a.has_bearer ? 1 : 0
+      }));
+    } else if (view.value === "sessions") {
+      own.value = [];
+      const adminList = await api("/api/admin/sessions")
+        .then(async (r) => mapTerminalRows(await r.json()))
+        .catch(async () => mapTerminalRows(await (await api("/api/terminals")).json()));
+      sessions.value = adminList;
+    } else if (view.value === "logs") {
+      const body = (await (await api("/api/admin/logs")).json()) as {
+        logs?: NativeAuditEntry[];
+        entries?: NativeAuditEntry[];
+      };
+      const items = body.logs ?? body.entries ?? [];
+      logs.value = items.map((e) => ({
+        ts: e.timestamp_ms,
+        op: e.action,
+        result: e.outcome,
+        code: e.actor,
+        ...(e.target ? { sessionId: e.target } : {})
+      }));
     }
-    else if (view.value === "logs") logs.value = (await (await api("/api/admin/logs")).json()).events;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   }
@@ -122,10 +174,14 @@ async function refresh(): Promise<void> {
 
 async function createUser(): Promise<void> {
   try {
-    await api("/api/admin/users", {
+    await api("/api/accounts", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(nu.value)
+      body: JSON.stringify({
+        id: nu.value.username.trim(),
+        password: nu.value.password,
+        role: nu.value.role === "admin" ? "administrator" : "user"
+      })
     });
     nu.value = { username: "", password: "", role: "user" };
     await refresh();
@@ -136,7 +192,7 @@ async function createUser(): Promise<void> {
 async function deleteUser(username: string): Promise<void> {
   if (typeof confirm === "function" && !confirm(`ユーザー「${username}」を削除しますか？`)) return;
   try {
-    await api(`/api/admin/users/${encodeURIComponent(username)}`, { method: "DELETE" });
+    await api(`/api/accounts/${encodeURIComponent(username)}`, { method: "DELETE" });
     await refresh();
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -144,7 +200,12 @@ async function deleteUser(username: string): Promise<void> {
 }
 async function issueToken(username: string): Promise<void> {
   try {
-    const { token } = (await (await api(`/api/admin/users/${encodeURIComponent(username)}/token`, { method: "POST" })).json()) as { token: string };
+    const body = (await (await api(`/api/accounts/${encodeURIComponent(username)}/bearer`, { method: "POST" })).json()) as {
+      bearer?: string;
+      token?: string;
+    };
+    const token = body.bearer ?? body.token;
+    if (!token) throw new Error("トークンを取得できませんでした");
     issued.value = { username, token };
     await refresh();
   } catch (e) {

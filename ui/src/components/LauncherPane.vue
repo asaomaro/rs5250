@@ -108,9 +108,19 @@ const NATIVE_HOST_FEATURES = new Set([
   "list:objects",
   "list:users",
   "sql:query",
+  "plan:explain",
   "ifs:files",
+  "dtaq:entries",
   "spool:files",
-  "cmd:prompt"
+  "cmd:prompt",
+  "pgm:call",
+  "pcml:call"
+]);
+
+const NATIVE_APP_PANES = new Set([
+  "admin:sessions",
+  "admin:logs",
+  "admin:users"
 ]);
 
 function openFeature(id: string, scoped = true): void {
@@ -122,6 +132,19 @@ function openFeature(id: string, scoped = true): void {
       workspaceStore.focus(existing.id);
     } else {
       workspaceStore.addSession(tab, systemsStore.menuSystem);
+    }
+    workspaceStore.showLauncher = false;
+    openConfigured.error.value = "";
+    return;
+  }
+  if (!scoped && NATIVE_APP_PANES.has(id)) {
+    const tab = tabIdFor(id, false);
+    const existing = workspaceStore.groupOf(tab);
+    if (existing) {
+      workspaceStore.setActiveTab(existing.id, tab);
+      workspaceStore.focus(existing.id);
+    } else {
+      workspaceStore.addSession(tab);
     }
     workspaceStore.showLauncher = false;
     openConfigured.error.value = "";

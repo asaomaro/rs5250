@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { authStore } from "../stores/auth.js";
+import { NativeApi } from "../native/api.js";
 
 /**
  * アカウント（ヘッダーのユーザー名から開く）。API トークンの発行とログアウト。
@@ -16,16 +17,45 @@ const issued = ref("");
 const busy = ref(false);
 const error = ref("");
 const copied = ref(false);
+const serverVersion = ref("");
+
+onMounted(() => {
+  void new NativeApi()
+    .version()
+    .then((v) => {
+      serverVersion.value = `${v.name} v${v.version}`;
+    })
+    .catch(() => {});
+});
 
 async function issue(): Promise<void> {
   busy.value = true;
   error.value = "";
   try {
-    const res = await fetch("/api/me/token", { method: "POST" });
-    const body = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
-    if (!res.ok || !body.token) throw new Error(body.error ?? `HTTP ${res.status}`);
-    issued.value = body.token;
+    const res = await fetch("/api/me/token", { method: "POST", credentials: "same-origin" });
+    const body = (await res.json().catch(() => ({}))) as { bearer?: string; token?: string; error?: string };
+    const token = body.bearer ?? body.token;
+    if (!res.ok || !token) throw new Error(body.error ?? `HTTP ${res.status}`);
+    issued.value = token;
     authStore.hasToken = true;
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function revoke(): Promise<void> {
+  busy.value = true;
+  error.value = "";
+  try {
+    const res = await fetch("/api/me/token", { method: "DELETE", credentials: "same-origin" });
+    if (!res.ok && res.status !== 204) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(body.error ?? `HTTP ${res.status}`);
+    }
+    issued.value = "";
+    authStore.hasToken = false;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -58,9 +88,14 @@ async function copy(): Promise<void> {
         <p class="state">状態: {{ authStore.hasToken ? "発行済み" : "未発行" }}</p>
         <!-- 失効の警告は発行「前」に出す。押した後では設定済みクライアントが既に止まっている -->
         <p class="warn">⚠ 発行すると、以前のトークンは使えなくなります（1 ユーザー 1 本）。</p>
-        <button class="ghost" :disabled="busy" @click="issue">
-          {{ busy ? "発行中…" : authStore.hasToken ? "再発行する" : "発行する" }}
-        </button>
+        <div class="token-actions">
+          <button class="ghost" :disabled="busy" @click="issue">
+            {{ busy ? "処理中…" : authStore.hasToken ? "再発行する" : "発行する" }}
+          </button>
+          <button v-if="authStore.hasToken" class="ghost" :disabled="busy" @click="revoke">
+            失効する
+          </button>
+        </div>
 
         <div v-if="issued" class="issued">
           <p class="once">この画面を閉じると二度と表示できません。今すぐコピーしてください。</p>
@@ -74,6 +109,7 @@ async function copy(): Promise<void> {
       </section>
 
       <div class="foot">
+        <span v-if="serverVersion" class="ver">{{ serverVersion }}</span>
         <button class="ghost" @click="authStore.logout()">ログアウト</button>
       </div>
     </div>
@@ -156,8 +192,21 @@ async function copy(): Promise<void> {
   color: var(--t-red, #c00);
   font-size: 12px;
 }
+.token-actions {
+  display: flex;
+  gap: 8px;
+}
 .foot {
   border-top: 1px solid var(--border);
   padding-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ver {
+  color: var(--muted);
+  font-size: 11px;
+  font-family: var(--mono);
 }
 </style>

@@ -164,6 +164,11 @@ export class NativeApi {
     return this.decode(await this.perform(method, path, body, signal));
   }
 
+  async version(signal?: AbortSignal): Promise<{ name: string; version: string }> {
+    const value = object(await this.request('GET', '/version', undefined, signal));
+    return { name: string(value.name), version: string(value.version) };
+  }
+
   async access(signal?: AbortSignal): Promise<NativeAccess> {
     const value = object(await this.request('GET', '/access', undefined, signal));
     if (value.mode !== 'local' && value.mode !== 'accounts') throw new NativeRequestError(0, 'INVALID_REPLY');
@@ -218,7 +223,11 @@ export class NativeApi {
     return object(await this.request('POST', '/terminals/' + handle(connection) + '/macro-step', command, signal));
   }
   async close(connection: string, signal?: AbortSignal, keepalive = false): Promise<void> {
-    await this.decode(await this.perform('DELETE', '/terminals/' + handle(connection), undefined, signal, {keepalive}));
+    const id = handle(connection);
+    if (keepalive && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      if (navigator.sendBeacon('/api/sessions/' + id + '/close')) return;
+    }
+    await this.decode(await this.perform('DELETE', '/terminals/' + id, undefined, signal, {keepalive}));
   }
   async associatedPrinter(connection: string, signal?: AbortSignal): Promise<NativeAssociatedPrinter> {
     const value = object(await this.request('GET', '/terminals/' + handle(connection) + '/printer', undefined, signal));

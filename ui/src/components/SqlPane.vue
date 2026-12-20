@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MSG_NATIVE_UNAVAILABLE, MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
 import { ref, computed, watch, nextTick, onUnmounted } from "vue";
 import { hostCredentialsStore } from "../stores/hostCredentials.js";
 import { isHostApiCancelled, nativeHostApi } from "../native/host-api.js";
@@ -13,7 +13,14 @@ import { csvBlob, csvFileName, toCsv } from "../csv.js";
 import type { LobPlaceholder } from "@ts5250/hostserver";
 import { splitSqlStatements, summarizeSql } from "@ts5250/base";
 import PlanViewer from "./PlanViewer.vue";
-import type { CaptureMode, IndexAdvice, QueryPlan } from "../planApi.js";
+import {
+  explainSql,
+  runSql,
+  type CaptureMode,
+  type IndexAdvice,
+  type QueryPlan
+} from "../planApi.js";
+import { pushHistory } from "../planStore.js";
 import {
   MSG_PLAN_MODE_RUN,
   MSG_PLAN_MODE_NO_ROWS,
@@ -219,8 +226,36 @@ const planActive = computed(() => planOpen.value && activeTabId.value === PLAN_T
  * **`no-rows` を「実行しない」と呼ばない**——IBM i に文を実行せずに計画だけ得る経路は無く
  * （research F7）、行を返さないだけで文はホストで実行される。
  */
-async function explain(_mode: CaptureMode): Promise<void> {
-  error.value = MSG_NATIVE_UNAVAILABLE;
+async function explain(mode: CaptureMode): Promise<void> {
+  if (!props.system) {
+    error.value = MSG_SYSTEM_GONE;
+    return;
+  }
+  const text = sql.value.trim();
+  if (!text) return;
+  error.value = "";
+  planError.value = "";
+  planBusy.value = true;
+  planOpen.value = true;
+  activeTabId.value = PLAN_TAB_ID;
+  await run(async () => {
+    try {
+      const res = await explainSql({
+        source: props.system!,
+        sql: text,
+        mode,
+        maxRows: pageSize.value
+      });
+      plan.value = res.plan;
+      plans.value = res.plans ?? [];
+      planIndex.value = res.primaryIndex ?? 0;
+      pushHistory(res.plan);
+    } catch (e) {
+      planError.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      planBusy.value = false;
+    }
+  });
 }
 
 /**
@@ -241,8 +276,9 @@ function closePlan(): void {
  * 助言の索引を作る。**専用の入口を作らず既存の SQL 経路へ送る**——
  * SQL 欄に同じ文を打てば通るので新しい権限を増やさず、監査もそのまま乗る。
  */
-async function createIndex(_advice: IndexAdvice): Promise<void> {
-  error.value = MSG_NATIVE_UNAVAILABLE;
+async function createIndex(advice: IndexAdvice): Promise<void> {
+  if (!props.system) throw new Error(MSG_SYSTEM_GONE);
+  await runSql({ source: props.system, sql: advice.createStatement });
 }
 
 /**
@@ -832,12 +868,12 @@ function download(): void {
         LOB の中身も取得
       </label>
       <button :disabled="!canRun" @click="execute">{{ loading ? "実行中…" : "実行" }}</button>
-      <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="explain('run')">
+      <button :disabled="!canRun || planBusy" :title="MSG_PLAN_MODE_RUN_HINT" @click="explain('run')">
         {{ MSG_PLAN_MODE_RUN }}
       </button>
       <button
-        disabled
-        :title="MSG_NATIVE_UNAVAILABLE"
+        :disabled="!canRun || planBusy"
+        :title="MSG_PLAN_MODE_NO_ROWS_HINT"
         @click="explain('no-rows')"
       >
         {{ MSG_PLAN_MODE_NO_ROWS }}
