@@ -86,7 +86,7 @@ async function readAccess(current: number): Promise<void> {
       username: access.user.id,
       role: access.user.role === "administrator" ? "admin" : "user"
     } : undefined;
-    authStore.hasToken = false;
+    authStore.hasToken = Boolean(access.has_bearer);
   } catch {
     if (current !== generation) return;
     // 取得失敗を無認証モードとみなさず、確認できるまで閉じる。

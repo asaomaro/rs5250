@@ -4,6 +4,7 @@ export type NativeScope = 'personal' | 'shared';
 export interface NativeAccess {
   mode: 'local' | 'accounts';
   user: {id?: string; role: NativeRole} | null;
+  has_bearer?: boolean;
 }
 export interface NativeSettings {
   version: string;
@@ -177,7 +178,11 @@ export class NativeApi {
         (value.mode === 'accounts' && user && (typeof user.role !== 'string' || !['administrator', 'user'].includes(user.role) || typeof user.id !== 'string' || user.id.length === 0))) {
       throw new NativeRequestError(0, 'INVALID_REPLY');
     }
-    return {mode: value.mode, user: user as NativeAccess['user']};
+    return {
+      mode: value.mode,
+      user: user as NativeAccess['user'],
+      ...(typeof value.has_bearer === 'boolean' ? {has_bearer: value.has_bearer} : {})
+    };
   }
 
   async signIn(id: string, password: string, signal?: AbortSignal): Promise<void> {

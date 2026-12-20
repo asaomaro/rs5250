@@ -27,8 +27,9 @@ use ts5250_hostserver::{
         IfsClient, IfsMutationOutcome, IfsOptions, IfsRenamePolicy, IfsWriteEnd, IfsWriteOpen,
         PrintClient, PrintOptions, ReplyDisposition, SpoolMutationOutcome, SpoolTransferEnd,
         database::{
-            Database, DatabaseOptions, Deadline, FetchState, PlanCacheOutcome, PlanDetail,
-            PlanSummary, ResultCell, capture_self_plan, list_plan_cache,
+            Database, DatabaseOptions, Deadline, FetchState, ImportLimits, PlanCacheOutcome,
+            PlanDetail, PlanSummary, ResultCell, execute_batch_insert, list_plan_cache,
+            parse_delimited_import,
         },
     },
     data_queue::{
@@ -39,16 +40,19 @@ use ts5250_hostserver::{
         cell::CellRef,
         limits::{DatabaseLimits, RetainedLedger, WorkBudget},
         request::{SqlText, StatementKind, TextMode},
-        value::ValueRef,
+        value::{SqlValue, ValueRef},
     },
     handshake::Service,
-    ifs::{IfsPath, IfsWriteMode, IfsWriteOptions},
+    ifs::{
+        IfsListOptions, IfsObjectKind, IfsPageEnd, IfsPath, IfsReadOptions, IfsWriteMode,
+        IfsWriteOptions,
+    },
     lists::JobNumber,
     numeric::Decimal,
     program::{
         Parameter,
         limits::{Budget, ProgramLimits},
-        names::{Library, ObjectName, ProgramName, QualifiedObject},
+        names::{CommandName, Library, ObjectName, ProgramName, QualifiedObject},
         pcml::{
             Binding, CompiledNode, CompiledProgram, CompiledSchema, DataType, DimensionKind,
             ElementKind, InputValue, InputValues, OutputKind, OutputNode, PcmlSchema, Usage,
@@ -742,6 +746,74 @@ struct IfsDeleteRequest {
     path: String,
     #[serde(default)]
     directory: bool,
+    #[serde(default)]
+    recursive: bool,
+}
+
+async fn delete_ifs_recursive(
+    ifs: &mut IfsClient,
+    root: &IfsPath,
+) -> Result<(), HostApiError> {
+    const MAX_RECURSIVE_ENTRIES: usize = 256;
+    let mut stack: Vec<(String, bool)> = vec![(root.expose().to_owned(), false)];
+    let mut visited = 0usize;
+    while let Some((current, expanded)) = stack.pop() {
+        let cur_path = IfsPath::new(&current).map_err(|_| ApiError::BadRequest)?;
+        if expanded {
+            match ifs.remove_directory(&cur_path).await {
+                IfsMutationOutcome::Acknowledged => continue,
+                IfsMutationOutcome::NotSent(err)
+                | IfsMutationOutcome::Refused(err)
+                | IfsMutationOutcome::Unknown(err) => return Err(HostApiError::from(&err)),
+            }
+        }
+        visited += 1;
+        if visited > MAX_RECURSIVE_ENTRIES {
+            return Err(ApiError::Large.into());
+        }
+        stack.push((current.clone(), true));
+        let mut child_files = Vec::new();
+        let mut child_dirs = Vec::new();
+        {
+            let mut cursor = ifs.list_directory(&cur_path, IfsListOptions::default())?;
+            while let Some(page) = cursor.next_page().await? {
+                let base = current.trim_end_matches('/');
+                for entry in page.entries {
+                    let name = entry.name().trim();
+                    if name.is_empty() || name == "." || name == ".." {
+                        continue;
+                    }
+                    let child_str = format!("{base}/{name}");
+                    if entry.kind == IfsObjectKind::Directory {
+                        child_dirs.push(child_str);
+                    } else {
+                        child_files.push(child_str);
+                    }
+                }
+                match page.end {
+                    IfsPageEnd::Complete => break,
+                    _ => return Err(ApiError::Large.into()),
+                }
+            }
+        }
+        for file_str in child_files {
+            visited += 1;
+            if visited > MAX_RECURSIVE_ENTRIES {
+                return Err(ApiError::Large.into());
+            }
+            let child_path = IfsPath::new(&file_str).map_err(|_| ApiError::BadRequest)?;
+            match ifs.delete_file(&child_path).await {
+                IfsMutationOutcome::Acknowledged => {}
+                IfsMutationOutcome::NotSent(err)
+                | IfsMutationOutcome::Refused(err)
+                | IfsMutationOutcome::Unknown(err) => return Err(HostApiError::from(&err)),
+            }
+        }
+        for dir_str in child_dirs {
+            stack.push((dir_str, false));
+        }
+    }
+    Ok(())
 }
 
 pub(in crate::application) async fn ifs_delete(
@@ -755,7 +827,10 @@ pub(in crate::application) async fn ifs_delete(
         request,
         |req: &IfsDeleteRequest| {
             let _ = resolve_timeout(req.timeout_ms)?;
-            let _ = IfsPath::new(&req.path).map_err(|_| ApiError::BadRequest)?;
+            let path = IfsPath::new(&req.path).map_err(|_| ApiError::BadRequest)?;
+            if req.recursive && path.is_root() {
+                return Err(ApiError::BadRequest.into());
+            }
             let use_stored = req.credentials.validate()?;
             Ok((req.system.clone(), req.selection.clone(), use_stored))
         },
@@ -769,6 +844,14 @@ pub(in crate::application) async fn ifs_delete(
                 .with_timeout(timeout)
                 .map_err(|_| ApiError::BadRequest)?;
             let mut ifs = IfsClient::open(conn, ifs_opts).await?;
+            if req.directory && req.recursive {
+                let res = delete_ifs_recursive(&mut ifs, &path).await;
+                let _ = ifs.close().await;
+                res?;
+                return Ok(MutationOutcomeResponse {
+                    outcome: "acknowledged",
+                });
+            }
             let outcome = if req.directory {
                 ifs.remove_directory(&path).await
             } else {
@@ -887,7 +970,7 @@ pub(in crate::application) async fn spool_html(
                 .with_timeout(timeout)
                 .map_err(|_| ApiError::BadRequest)?;
             let mut print = PrintClient::open(conn, print_opts).await?;
-            let read_opts = ts5250_hostserver::spool::SpoolReadOptions::new(max_bytes, 4096, 128)
+            let read_opts = ts5250_hostserver::spool::SpoolReadOptions::new(max_bytes, 4096, 256)
                 .and_then(|o| o.with_wire_bytes(max_bytes.saturating_mul(2).max(65536)))
                 .map_err(|_| ApiError::BadRequest)?;
             let result = print.read_spooled_file(&id, read_opts).await;
@@ -898,9 +981,11 @@ pub(in crate::application) async fn spool_html(
             let raw = result.body();
             let mut decoder =
                 ScsDecoder::with_limits(ccsid, SCS_LIMITS).map_err(|_| ApiError::BadRequest)?;
-            let pages = decoder.decode(raw).map_err(|_| ApiError::Unavailable)?;
+            let decoded = decoder
+                .decode_with_status(raw)
+                .map_err(|_| ApiError::Unavailable)?;
             let html = render_spool_html_with_limits(
-                &pages,
+                &decoded.pages,
                 &SpoolHtmlMeta::default(),
                 &SpoolHtmlStyle::default(),
                 SCS_LIMITS,
@@ -908,8 +993,8 @@ pub(in crate::application) async fn spool_html(
             .map_err(|_| ApiError::Unavailable)?;
             Ok(SpoolHtmlResponse {
                 html,
-                pages: pages.len(),
-                truncated_tail: false,
+                pages: decoded.pages.len(),
+                truncated_tail: decoded.truncated_tail,
                 bytes_read: raw.len(),
                 eof: matches!(result.end(), SpoolTransferEnd::Eof),
             })
@@ -951,7 +1036,7 @@ pub(in crate::application) async fn spool_pdf(
                 .with_timeout(timeout)
                 .map_err(|_| ApiError::BadRequest)?;
             let mut print = PrintClient::open(conn, print_opts).await?;
-            let read_opts = ts5250_hostserver::spool::SpoolReadOptions::new(max_bytes, 4096, 128)
+            let read_opts = ts5250_hostserver::spool::SpoolReadOptions::new(max_bytes, 4096, 256)
                 .and_then(|o| o.with_wire_bytes(max_bytes.saturating_mul(2).max(65536)))
                 .map_err(|_| ApiError::BadRequest)?;
             let result = print.read_spooled_file(&id, read_opts).await;
@@ -962,12 +1047,15 @@ pub(in crate::application) async fn spool_pdf(
             let raw = result.body();
             let mut decoder =
                 ScsDecoder::with_limits(ccsid, SCS_LIMITS).map_err(|_| ApiError::BadRequest)?;
-            let pages = decoder.decode(raw).map_err(|_| ApiError::Unavailable)?;
-            let pdf_bytes = render_scs_pdf(&pages).map_err(|_| ApiError::Unavailable)?;
+            let decoded = decoder
+                .decode_with_status(raw)
+                .map_err(|_| ApiError::Unavailable)?;
+            let pdf_bytes =
+                render_scs_pdf(&decoded.pages).map_err(|_| ApiError::Unavailable)?;
             Ok(SpoolPdfResponse {
                 pdf_base64: base64::encode(&pdf_bytes),
-                pages: pages.len(),
-                truncated_tail: false,
+                pages: decoded.pages.len(),
+                truncated_tail: decoded.truncated_tail,
                 bytes_read: raw.len(),
                 eof: matches!(result.end(), SpoolTransferEnd::Eof),
             })
@@ -1031,8 +1119,11 @@ struct HostActionRequest {
     timeout_ms: Option<u64>,
     credentials: HostCredentials,
     action: HostActionKind,
+    #[serde(default)]
     job_name: String,
+    #[serde(default)]
     job_user: String,
+    #[serde(default)]
     job_number: String,
     #[serde(default)]
     spool_name: Option<String>,
@@ -1040,6 +1131,12 @@ struct HostActionRequest {
     spool_number: Option<i32>,
     #[serde(default)]
     end_option: Option<EndJobOption>,
+    #[serde(default)]
+    object_library: Option<String>,
+    #[serde(default)]
+    object_name: Option<String>,
+    #[serde(default)]
+    object_type: Option<String>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -1051,6 +1148,7 @@ enum HostActionKind {
     HoldSpool,
     ReleaseSpool,
     DeleteSpool,
+    DeleteObject,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -1068,9 +1166,35 @@ struct HostActionResponse {
     messages: Vec<CommandMessageView>,
 }
 
-/// Build a strictly validated IBM i CL command for job/spool lifecycle actions.
+/// Build a strictly validated IBM i CL command for job/spool/object lifecycle actions.
 /// Every component is validated with `ObjectName` / `JobNumber` so injection is impossible.
 fn build_action_command(req: &HostActionRequest) -> Result<String, HostApiError> {
+    if matches!(req.action, HostActionKind::DeleteObject) {
+        let lib = req
+            .object_library
+            .as_deref()
+            .ok_or(ApiError::BadRequest)
+            .and_then(|n| ObjectName::new(&n.to_ascii_uppercase()).map_err(|_| ApiError::BadRequest))?;
+        let name = req
+            .object_name
+            .as_deref()
+            .ok_or(ApiError::BadRequest)
+            .and_then(|n| ObjectName::new(&n.to_ascii_uppercase()).map_err(|_| ApiError::BadRequest))?;
+        let raw_type = req.object_type.as_deref().ok_or(ApiError::BadRequest)?;
+        let stripped = raw_type.strip_prefix('*').ok_or(ApiError::BadRequest)?;
+        if stripped.is_empty()
+            || stripped.len() > 10
+            || !stripped.bytes().all(|b| b.is_ascii_alphanumeric())
+        {
+            return Err(ApiError::BadRequest.into());
+        }
+        return Ok(format!(
+            "DLTOBJ OBJ({}/{}) OBJTYPE(*{})",
+            lib.expose(),
+            name.expose(),
+            stripped.to_ascii_uppercase()
+        ));
+    }
     let job_name = ObjectName::new(&req.job_name).map_err(|_| ApiError::BadRequest)?;
     let job_user = ObjectName::new(&req.job_user).map_err(|_| ApiError::BadRequest)?;
     let job_number = JobNumber::new(&req.job_number).map_err(|_| ApiError::BadRequest)?;
@@ -1113,6 +1237,7 @@ fn build_action_command(req: &HostActionRequest) -> Result<String, HostApiError>
                 spool_name.expose()
             ))
         }
+        HostActionKind::DeleteObject => unreachable!(),
     }
 }
 
@@ -1529,11 +1654,17 @@ fn json_to_pcml_scalar(node: &CompiledNode<'_>, value: &JsonValue) -> Result<Pro
                     Ok(ProgramValue::U32(u32::try_from(v).map_err(|_| ApiError::BadRequest)?))
                 }
                 (8, false) => {
-                    let v = value.as_i64().ok_or(ApiError::BadRequest)?;
+                    let v = value
+                        .as_i64()
+                        .or_else(|| value.as_str().and_then(|s| s.trim().parse::<i64>().ok()))
+                        .ok_or(ApiError::BadRequest)?;
                     Ok(ProgramValue::I64(v))
                 }
                 (8, true) => {
-                    let v = value.as_u64().ok_or(ApiError::BadRequest)?;
+                    let v = value
+                        .as_u64()
+                        .or_else(|| value.as_str().and_then(|s| s.trim().parse::<u64>().ok()))
+                        .ok_or(ApiError::BadRequest)?;
                     Ok(ProgramValue::U64(v))
                 }
                 _ => Err(ApiError::BadRequest),
@@ -1571,7 +1702,12 @@ fn json_to_pcml_input<'s>(
     budget: &mut Budget,
 ) -> Result<InputValue<'s>, ApiError> {
     let node = schema.node(node_idx).ok_or(ApiError::BadRequest)?;
-    if node.dimension(DimensionKind::Count).is_some() {
+    // PCML `count="0"` is a scalar (matches `pcml::value::is_array`), only positive or dynamic counts are arrays.
+    let is_array = matches!(
+        node.dimension(DimensionKind::Count),
+        Some(Binding::Literal(n)) if n > 0
+    ) || matches!(node.dimension(DimensionKind::Count), Some(Binding::Node(_)));
+    if is_array {
         let arr = value.as_array().ok_or(ApiError::BadRequest)?;
         let is_struct = node.source().data_type() == Some(DataType::Struct)
             || node.source().kind() == ElementKind::Struct;
@@ -1762,7 +1898,11 @@ pub(in crate::application) async fn pcml_call(
                     }
                     JsonValue::Object(map)
                 }
-                _ => JsonValue::Object(Map::new()),
+                Ok(None) => JsonValue::Object(Map::new()),
+                Err(_) => {
+                    let _ = cmd.close().await;
+                    return Err(ApiError::Unavailable.into());
+                }
             };
             let _ = cmd.close().await;
             Ok(PcmlCallResponse {
@@ -1900,10 +2040,10 @@ pub(in crate::application) async fn sql_plans(
             let top_n = req.top_n.unwrap_or(20);
             let max_rows = req.max_rows.unwrap_or(MAX_PLAN_ROWS);
             let dump_sql = make_sql_text(&format!(
-                "CALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP', 'TS5250PC', {top_n})"
+                "CALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP', 'TS5250PC', {top_n}, 'RUNTIME')"
             ))?;
             let select_sql =
-                make_sql_text("SELECT QQRID, QQSTMT, QQ1000, QQTFN, QQTFL, QQI1 FROM QTEMP.TS5250PC")?;
+                make_sql_text("SELECT QQRID, QQUCNT, QQ1000, QQTFN, QQTLN, QQI1 FROM QTEMP.TS5250PC")?;
             let drop_sql = make_sql_text("DROP TABLE QTEMP.TS5250PC")?;
             let client =
                 build_client(&target, req.ports.as_ref(), Some(Service::Database), timeout)?;
@@ -2007,7 +2147,7 @@ pub(in crate::application) async fn sql_explain(
             let target_sql = make_sql_text(&req.sql)?;
             let end_mon = make_sql_text("CALL QSYS2.QCMDEXC('ENDDBMON JOB(*)')")?;
             let select_sql =
-                make_sql_text("SELECT QQRID, QQSTMT, QQ1000, QQTFN, QQTFL, QQI1 FROM QTEMP.TS5250EX")?;
+                make_sql_text("SELECT QQRID, QQUCNT, QQ1000, QQTFN, QQTLN, QQI1 FROM QTEMP.TS5250EX")?;
             let drop_sql = make_sql_text("DROP TABLE QTEMP.TS5250EX")?;
             let client =
                 build_client(&target, req.ports.as_ref(), Some(Service::Database), timeout)?;
@@ -2022,18 +2162,41 @@ pub(in crate::application) async fn sql_explain(
                     .map_err(|_| ApiError::BadRequest)?;
             let mut db = Database::open(conn, db_opts, deadline).await?;
 
-            // Start self-job DBMON into QTEMP.TS5250EX, prepare the SQL statement, then end DBMON.
+            // Start self-job DBMON into QTEMP.TS5250EX.
             let start_stmt = db.prepare(start_mon, StatementKind::Call, deadline).await?;
-            if let Ok(op) = db.start_execute(&start_stmt, &[]) {
-                let _ = op.run(deadline).await;
-            }
+            let start_res = match db.start_execute(&start_stmt, &[]) {
+                Ok(op) => op.run(deadline).await.map(|_| ()).map_err(|e| HostApiError::from(e.failure())),
+                Err(err) => Err(HostApiError::from(err)),
+            };
             let _ = db.close_statement(&start_stmt, cleanup_deadline).await;
-
-            // Prepare the target SQL statement so the optimizer emits plan records without executing mutations.
-            if let Ok(stmt) = db.prepare(target_sql, StatementKind::Query, deadline).await {
-                let _ = db.close_statement(&stmt, cleanup_deadline).await;
+            if let Err(err) = start_res {
+                let _ = db.close(cleanup_deadline).await;
+                return Err(err);
             }
 
+            // Prepare and execute target SQL so IBM i DBMON records real optimizer plan entries.
+            let target_err = match db.prepare(target_sql, StatementKind::Query, deadline).await {
+                Ok(stmt) => {
+                    let exec_res = match db.start_execute(&stmt, &[]) {
+                        Ok(op) => op.run(deadline).await.map_err(|e| HostApiError::from(e.failure())),
+                        Err(err) => Err(HostApiError::from(err)),
+                    };
+                    let err = match exec_res {
+                        Ok(exec) => {
+                            if let Some(res) = exec.current_result() {
+                                let _ = db.close_result(res, cleanup_deadline).await;
+                            }
+                            None
+                        }
+                        Err(err) => Some(err),
+                    };
+                    let _ = db.close_statement(&stmt, cleanup_deadline).await;
+                    err
+                }
+                Err(err) => Some(HostApiError::from(err)),
+            };
+
+            // Always end DBMON even if the target SQL failed.
             if let Ok(end_stmt) = db.prepare(end_mon, StatementKind::Call, deadline).await {
                 if let Ok(op) = db.start_execute(&end_stmt, &[]) {
                     let _ = op.run(deadline).await;
@@ -2041,24 +2204,88 @@ pub(in crate::application) async fn sql_explain(
                 let _ = db.close_statement(&end_stmt, cleanup_deadline).await;
             }
 
-            let captured = capture_self_plan(
-                &mut db,
-                select_sql,
-                drop_sql,
-                "1",
-                max_rows,
-                deadline,
-                cleanup_deadline,
-            )
-            .await;
-            let _ = db.close(cleanup_deadline).await;
-            match captured {
-                Ok(plan) => Ok(SqlExplainResponse {
-                    detail: plan.detail.map(plan_detail_view),
-                    record_count: plan.record_count,
-                }),
-                Err(plan_err) => Err(HostApiError::from(plan_err.failure)),
+            if let Some(err) = target_err {
+                if let Ok(drop_stmt) = db.prepare(drop_sql, StatementKind::Change, cleanup_deadline).await {
+                    if let Ok(op) = db.start_execute(&drop_stmt, &[]) {
+                        let _ = op.run(cleanup_deadline).await;
+                    }
+                    let _ = db.close_statement(&drop_stmt, cleanup_deadline).await;
+                }
+                let _ = db.close(cleanup_deadline).await;
+                return Err(err);
             }
+
+            // Read all monitor records from QTEMP.TS5250EX, drop the temp table, and select the target QQUCNT.
+            let mut records = Vec::new();
+            if let Ok(stmt) = db.prepare(select_sql, StatementKind::Query, deadline).await {
+                let exec_opt = match db.start_execute(&stmt, &[]) {
+                    Ok(op) => op.run(deadline).await.ok(),
+                    Err(_) => None,
+                };
+                if let Some(exec) = exec_opt
+                    && let Some(result) = exec.current_result()
+                {
+                    while records.len() < max_rows {
+                        let rem = (max_rows - records.len()).min(64) as u32;
+                        let Some(batch_size) = NonZeroU32::new(rem) else {
+                            break;
+                        };
+                        let batch_opt = match db.start_fetch(result, batch_size) {
+                            Ok(pf) => pf.run(deadline).await.ok(),
+                            Err(_) => None,
+                        };
+                        let Some(batch) = batch_opt else {
+                            break;
+                        };
+                        for r in 0..batch.row_count() {
+                            let record_id = cell_to_i64(batch.cell(r, 0)).unwrap_or(0) as i32;
+                            let statement_id = cell_to_string(batch.cell(r, 1));
+                            let sql_text = cell_to_string(batch.cell(r, 2));
+                            let table_name = cell_to_string(batch.cell(r, 3));
+                            let table_library = cell_to_string(batch.cell(r, 4));
+                            let estimated_rows = cell_to_i64(batch.cell(r, 5));
+                            records.push(ts5250_hostserver::client::database::MonitorRecord {
+                                record_id,
+                                statement_id,
+                                sql_text,
+                                table_name,
+                                table_library,
+                                estimated_rows,
+                            });
+                        }
+                        if batch.state() != FetchState::More || batch.row_count() == 0 {
+                            break;
+                        }
+                    }
+                    let _ = db.close_result(result, cleanup_deadline).await;
+                }
+                let _ = db.close_statement(&stmt, cleanup_deadline).await;
+            }
+            if let Ok(drop_stmt) = db.prepare(drop_sql, StatementKind::Change, cleanup_deadline).await {
+                if let Ok(op) = db.start_execute(&drop_stmt, &[]) {
+                    let _ = op.run(cleanup_deadline).await;
+                }
+                let _ = db.close_statement(&drop_stmt, cleanup_deadline).await;
+            }
+            let _ = db.close(cleanup_deadline).await;
+
+            // Pick the non-zero QQUCNT with the highest number of plan records (skipping QQUCNT="0" and ENDDBMON).
+            let summaries = ts5250_hostserver::client::database::summarize_monitor_records(&records);
+            let chosen_id = summaries
+                .iter()
+                .filter(|s| {
+                    s.statement_id != "0"
+                        && !s.statement.to_ascii_uppercase().contains("ENDDBMON")
+                })
+                .max_by_key(|s| s.record_count)
+                .map(|s| s.statement_id.as_str());
+            let detail = chosen_id.and_then(|id| {
+                ts5250_hostserver::client::database::build_plan_detail(id, &records)
+            });
+            Ok(SqlExplainResponse {
+                detail: detail.map(plan_detail_view),
+                record_count: records.len(),
+            })
         },
     )
     .await
@@ -2260,6 +2487,873 @@ pub(in crate::application) async fn list_members(
     .await
 }
 
+// ---------------------------------------------------------------------------
+// 19. POST /api/host/ifs/zip (Pure-Rust STORE ZIP archive of IFS directory)
+// ---------------------------------------------------------------------------
+
+const MAX_ZIP_FILES: usize = 128;
+const MAX_ZIP_TOTAL_BYTES: usize = 2 * 1024 * 1024;
+const MAX_ZIP_SINGLE_FILE_BYTES: usize = 256 * 1024;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IfsZipRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    path: String,
+    #[serde(default)]
+    max_files: Option<usize>,
+    #[serde(default)]
+    max_bytes: Option<usize>,
+}
+
+#[derive(Serialize)]
+struct IfsZipResponse {
+    zip_base64: String,
+    file_count: usize,
+    total_bytes: usize,
+    truncated: bool,
+}
+
+fn crc32_ieee(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &byte in data {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            if (crc & 1) != 0 {
+                crc = (crc >> 1) ^ 0xEDB8_8320;
+            } else {
+                crc >>= 1;
+            }
+        }
+    }
+    !crc
+}
+
+/// Build a valid ZIP archive (STORE method, UTF-8 filenames) with zero external crates.
+fn build_zip_archive(entries: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut central = Vec::new();
+    for (name, data) in entries {
+        let name_bytes = name.as_bytes();
+        let crc = crc32_ieee(data);
+        let size = data.len() as u32;
+        let local_offset = out.len() as u32;
+
+        // Local file header (30 bytes + filename + data)
+        out.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+        out.extend_from_slice(&20u16.to_le_bytes()); // version needed
+        out.extend_from_slice(&0x0800u16.to_le_bytes()); // UTF-8 flag
+        out.extend_from_slice(&0u16.to_le_bytes()); // method = STORE
+        out.extend_from_slice(&0u16.to_le_bytes()); // mod time
+        out.extend_from_slice(&0u16.to_le_bytes()); // mod date
+        out.extend_from_slice(&crc.to_le_bytes());
+        out.extend_from_slice(&size.to_le_bytes());
+        out.extend_from_slice(&size.to_le_bytes());
+        out.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes()); // extra len
+        out.extend_from_slice(name_bytes);
+        out.extend_from_slice(data);
+
+        // Central directory header (46 bytes + filename)
+        central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+        central.extend_from_slice(&20u16.to_le_bytes()); // version made by
+        central.extend_from_slice(&20u16.to_le_bytes()); // version needed
+        central.extend_from_slice(&0x0800u16.to_le_bytes()); // UTF-8 flag
+        central.extend_from_slice(&0u16.to_le_bytes()); // method = STORE
+        central.extend_from_slice(&0u16.to_le_bytes()); // mod time
+        central.extend_from_slice(&0u16.to_le_bytes()); // mod date
+        central.extend_from_slice(&crc.to_le_bytes());
+        central.extend_from_slice(&size.to_le_bytes());
+        central.extend_from_slice(&size.to_le_bytes());
+        central.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+        central.extend_from_slice(&0u16.to_le_bytes()); // extra len
+        central.extend_from_slice(&0u16.to_le_bytes()); // comment len
+        central.extend_from_slice(&0u16.to_le_bytes()); // disk number
+        central.extend_from_slice(&0u16.to_le_bytes()); // internal attrs
+        central.extend_from_slice(&0u32.to_le_bytes()); // external attrs
+        central.extend_from_slice(&local_offset.to_le_bytes());
+        central.extend_from_slice(name_bytes);
+    }
+    let central_offset = out.len() as u32;
+    let central_size = central.len() as u32;
+    out.extend_from_slice(&central);
+
+    // End of central directory record (22 bytes)
+    let count = entries.len() as u16;
+    out.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&count.to_le_bytes());
+    out.extend_from_slice(&count.to_le_bytes());
+    out.extend_from_slice(&central_size.to_le_bytes());
+    out.extend_from_slice(&central_offset.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out
+}
+
+pub(in crate::application) async fn ifs_zip(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &IfsZipRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let path = IfsPath::new(&req.path).map_err(|_| ApiError::BadRequest)?;
+            if path.is_root() {
+                return Err(ApiError::BadRequest.into());
+            }
+            let max_files = req.max_files.unwrap_or(MAX_ZIP_FILES);
+            let max_bytes = req.max_bytes.unwrap_or(MAX_ZIP_TOTAL_BYTES);
+            if max_files == 0 || max_files > MAX_ZIP_FILES || max_bytes == 0 || max_bytes > MAX_ZIP_TOTAL_BYTES {
+                return Err(ApiError::BadRequest.into());
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let max_files = req.max_files.unwrap_or(MAX_ZIP_FILES);
+            let max_bytes = req.max_bytes.unwrap_or(MAX_ZIP_TOTAL_BYTES);
+            let root = IfsPath::new(&req.path).map_err(|_| ApiError::BadRequest)?;
+            let client = build_client(&target, req.ports.as_ref(), Some(Service::File), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::File, credentials, None).await?;
+            let ifs_opts = IfsOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut ifs = IfsClient::open(conn, ifs_opts).await?;
+
+            let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+            let mut total_bytes = 0usize;
+            let mut truncated = false;
+            let mut dirs: Vec<(String, String)> = vec![(root.expose().to_owned(), String::new())];
+
+            while let Some((dir_path, rel_prefix)) = dirs.pop() {
+                if entries.len() >= max_files || total_bytes >= max_bytes {
+                    truncated = true;
+                    break;
+                }
+                let path = IfsPath::new(&dir_path).map_err(|_| ApiError::BadRequest)?;
+                let mut child_files = Vec::new();
+                {
+                    let mut cursor = ifs.list_directory(&path, IfsListOptions::default())?;
+                    while let Some(page) = cursor.next_page().await? {
+                        let base = dir_path.trim_end_matches('/');
+                        for entry in page.entries {
+                            let name = entry.name().trim();
+                            if name.is_empty() || name == "." || name == ".." {
+                                continue;
+                            }
+                            let child_full = format!("{base}/{name}");
+                            let child_rel = if rel_prefix.is_empty() {
+                                name.to_owned()
+                            } else {
+                                format!("{rel_prefix}/{name}")
+                            };
+                            if entry.kind == IfsObjectKind::Directory {
+                                dirs.push((child_full, child_rel));
+                            } else {
+                                child_files.push((child_full, child_rel));
+                            }
+                        }
+                        if matches!(page.end, IfsPageEnd::Complete) {
+                            break;
+                        }
+                    }
+                }
+                for (child_full, child_rel) in child_files {
+                    if entries.len() >= max_files || total_bytes >= max_bytes {
+                        truncated = true;
+                        break;
+                    }
+                    let remaining = (max_bytes - total_bytes).min(MAX_ZIP_SINGLE_FILE_BYTES);
+                    if remaining == 0 {
+                        truncated = true;
+                        break;
+                    }
+                    let file_path = IfsPath::new(&child_full).map_err(|_| ApiError::BadRequest)?;
+                    let read_opts = IfsReadOptions::default()
+                        .with_limits(
+                            remaining,
+                            16384.min(remaining),
+                            64,
+                            remaining.saturating_mul(2).max(65536),
+                        )
+                        .map_err(|_| ApiError::BadRequest)?;
+                    let read_res = ifs.read_file(&file_path, read_opts).await;
+                    let body = read_res.body().expose().to_vec();
+                    total_bytes += body.len();
+                    entries.push((child_rel, body));
+                }
+            }
+            let _ = ifs.close().await;
+
+            let zip_bytes = build_zip_archive(&entries);
+            Ok(IfsZipResponse {
+                zip_base64: base64::encode(&zip_bytes),
+                file_count: entries.len(),
+                total_bytes,
+                truncated,
+            })
+        },
+    )
+    .await
+}
+
+// ---------------------------------------------------------------------------
+// 20–24. POST /api/host/messages/{list,send,reply,clear,remove}
+// ---------------------------------------------------------------------------
+
+fn quote_cl_string(s: &str) -> Result<String, ApiError> {
+    if s.len() > 2048 || s.chars().any(|c| c.is_control()) {
+        return Err(ApiError::BadRequest);
+    }
+    Ok(format!("'{}'", s.replace('\'', "''")))
+}
+
+fn validate_msgq_target(library: &str, queue: &str) -> Result<(String, String), ApiError> {
+    let lib = match library.to_ascii_uppercase().as_str() {
+        "*LIBL" | "*CURLIB" => library.to_ascii_uppercase(),
+        other => ObjectName::new(other)
+            .map_err(|_| ApiError::BadRequest)?
+            .expose()
+            .to_owned(),
+    };
+    let q = match queue.to_ascii_uppercase().as_str() {
+        "*SYSOPR" | "*REQUESTER" => queue.to_ascii_uppercase(),
+        other => ObjectName::new(other)
+            .map_err(|_| ApiError::BadRequest)?
+            .expose()
+            .to_owned(),
+    };
+    Ok((lib, q))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessagesListRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    #[serde(default)]
+    library: Option<String>,
+    #[serde(default)]
+    queue: Option<String>,
+    #[serde(default)]
+    max_entries: Option<usize>,
+}
+
+#[derive(Serialize)]
+struct MessageEntryView {
+    message_key: String,
+    message_id: String,
+    message_type: String,
+    severity: Option<i64>,
+    text: String,
+    from_user: String,
+    from_job: String,
+    timestamp: String,
+}
+
+#[derive(Serialize)]
+struct MessagesListResponse {
+    library: String,
+    queue: String,
+    items: Vec<MessageEntryView>,
+}
+
+pub(in crate::application) async fn messages_list(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &MessagesListRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let lib = req.library.as_deref().unwrap_or("QSYS");
+            let q = req.queue.as_deref().unwrap_or("QSYSOPR");
+            let _ = validate_msgq_target(lib, q)?;
+            let max = req.max_entries.unwrap_or(200);
+            if max == 0 || max > 500 {
+                return Err(ApiError::BadRequest.into());
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let lib_in = req.library.as_deref().unwrap_or("QSYS");
+            let q_in = req.queue.as_deref().unwrap_or("QSYSOPR");
+            let (lib, q) = validate_msgq_target(lib_in, q_in)?;
+            let max_entries = req.max_entries.unwrap_or(200);
+            let query = format!(
+                "SELECT COALESCE(HEX(MESSAGE_KEY), ''), COALESCE(MESSAGE_ID, ''), COALESCE(MESSAGE_TYPE, ''), SEVERITY, COALESCE(MESSAGE_TEXT, ''), COALESCE(FROM_USER, ''), COALESCE(FROM_JOB, ''), COALESCE(CAST(MESSAGE_TIMESTAMP AS VARCHAR(32)), '') \
+                 FROM TABLE(QSYS2.MESSAGE_QUEUE_INFO(QUEUE_LIBRARY => '{lib}', QUEUE_NAME => '{q}')) \
+                 ORDER BY MESSAGE_TIMESTAMP DESC FETCH FIRST {max_entries} ROWS ONLY"
+            );
+            let sql = make_sql_text(&query)?;
+            let client =
+                build_client(&target, req.ports.as_ref(), Some(Service::Database), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Database, credentials, None).await?;
+            let db_opts =
+                DatabaseOptions::new(MAX_SQL_CCSID, DatabaseLimits::default(), CommitmentControl::None)
+                    .map_err(|_| ApiError::BadRequest)?;
+            let deadline = Deadline::after(timeout).map_err(|_| ApiError::BadRequest)?;
+            let cleanup_deadline =
+                Deadline::after(timeout.min(std::time::Duration::from_secs(5)))
+                    .map_err(|_| ApiError::BadRequest)?;
+            let mut db = Database::open(conn, db_opts, deadline).await?;
+            let stmt = db.prepare(sql, StatementKind::Query, deadline).await?;
+            let exec_res = match db.start_execute(&stmt, &[]) {
+                Ok(op) => op.run(deadline).await.map_err(|e| HostApiError::from(e.failure())),
+                Err(err) => Err(HostApiError::from(err)),
+            };
+            let exec = match exec_res {
+                Ok(exec) => exec,
+                Err(err) => {
+                    let _ = db.close_statement(&stmt, cleanup_deadline).await;
+                    let _ = db.close(cleanup_deadline).await;
+                    return Err(err);
+                }
+            };
+            let mut items = Vec::new();
+            if let Some(result) = exec.current_result() {
+                while items.len() < max_entries {
+                    let rem = (max_entries - items.len()).min(64) as u32;
+                    let Some(batch_size) = NonZeroU32::new(rem) else {
+                        break;
+                    };
+                    let batch_res = match db.start_fetch(result, batch_size) {
+                        Ok(pf) => pf.run(deadline).await.map_err(|e| HostApiError::from(e.failure())),
+                        Err(err) => Err(HostApiError::from(err)),
+                    };
+                    let batch = match batch_res {
+                        Ok(b) => b,
+                        Err(err) => {
+                            let _ = db.close_result(result, cleanup_deadline).await;
+                            let _ = db.close_statement(&stmt, cleanup_deadline).await;
+                            let _ = db.close(cleanup_deadline).await;
+                            return Err(err);
+                        }
+                    };
+                    for r in 0..batch.row_count() {
+                        items.push(MessageEntryView {
+                            message_key: cell_to_string(batch.cell(r, 0)),
+                            message_id: cell_to_string(batch.cell(r, 1)),
+                            message_type: cell_to_string(batch.cell(r, 2)),
+                            severity: cell_to_i64(batch.cell(r, 3)),
+                            text: cell_to_string(batch.cell(r, 4)),
+                            from_user: cell_to_string(batch.cell(r, 5)),
+                            from_job: cell_to_string(batch.cell(r, 6)),
+                            timestamp: cell_to_string(batch.cell(r, 7)),
+                        });
+                    }
+                    if batch.state() != FetchState::More || batch.row_count() == 0 {
+                        break;
+                    }
+                }
+                let _ = db.close_result(result, cleanup_deadline).await;
+            }
+            let _ = db.close_statement(&stmt, cleanup_deadline).await;
+            let _ = db.close(cleanup_deadline).await;
+            Ok(MessagesListResponse {
+                library: lib,
+                queue: q,
+                items,
+            })
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessageSendRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    #[serde(default)]
+    library: Option<String>,
+    queue: String,
+    text: String,
+    #[serde(default)]
+    inquiry: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessageReplyRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    library: String,
+    queue: String,
+    message_key_hex: String,
+    reply: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessageClearRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    library: String,
+    queue: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessageRemoveRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    library: String,
+    queue: String,
+    message_key_hex: String,
+}
+
+async fn run_cl_action(
+    target: settings::HostTarget,
+    ports: Option<&PortOverrides>,
+    credentials: HostCredentials,
+    timeout: std::time::Duration,
+    cl_cmd: String,
+) -> Result<HostActionResponse, HostApiError> {
+    let client = build_client(&target, ports, Some(Service::Command), timeout)?;
+    let creds = credentials.into_credentials(target.stored_password)?;
+    let conn = client.connect(Service::Command, creds, None).await?;
+    let options = CommandOptions::default()
+        .with_timeout(timeout)
+        .map_err(|_| ApiError::BadRequest)?;
+    let mut cmd = CommandClient::open(conn, options).await?;
+    let reply = cmd.run_command(cl_cmd.clone(), MessageOption::All).await?;
+    let disposition = match reply.disposition() {
+        ReplyDisposition::Ready => "ready",
+        ReplyDisposition::Closed => "closed",
+    };
+    let return_code = reply.reply().return_code();
+    let messages = collect_messages(reply.reply());
+    let _ = cmd.close().await;
+    Ok(HostActionResponse {
+        command: cl_cmd,
+        return_code,
+        disposition,
+        messages,
+    })
+}
+
+fn validate_msg_key_hex(hex: &str) -> Result<String, ApiError> {
+    let trimmed = hex.trim();
+    if trimmed.len() != 8 || !trimmed.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(ApiError::BadRequest);
+    }
+    Ok(trimmed.to_ascii_uppercase())
+}
+
+pub(in crate::application) async fn messages_send(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &MessageSendRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let lib = req.library.as_deref().unwrap_or("*LIBL");
+            let _ = validate_msgq_target(lib, &req.queue)?;
+            if req.text.is_empty() {
+                return Err(ApiError::BadRequest.into());
+            }
+            let _ = quote_cl_string(&req.text)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let (lib, q) = validate_msgq_target(req.library.as_deref().unwrap_or("*LIBL"), &req.queue)?;
+            let msg = quote_cl_string(&req.text)?;
+            let msgtype = if req.inquiry { "*INQ" } else { "*INFO" };
+            let cl = format!("SNDMSG MSG({msg}) TOMSGQ({lib}/{q}) MSGTYPE({msgtype})");
+            run_cl_action(target, req.ports.as_ref(), req.credentials, timeout, cl).await
+        },
+    )
+    .await
+}
+
+pub(in crate::application) async fn messages_reply(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &MessageReplyRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = validate_msgq_target(&req.library, &req.queue)?;
+            let _ = validate_msg_key_hex(&req.message_key_hex)?;
+            let _ = quote_cl_string(&req.reply)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let (lib, q) = validate_msgq_target(&req.library, &req.queue)?;
+            let key = validate_msg_key_hex(&req.message_key_hex)?;
+            let rpy = quote_cl_string(&req.reply)?;
+            let cl = format!("SNDRPY MSGKEY(X'{key}') MSGQ({lib}/{q}) RPY({rpy})");
+            run_cl_action(target, req.ports.as_ref(), req.credentials, timeout, cl).await
+        },
+    )
+    .await
+}
+
+pub(in crate::application) async fn messages_clear(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &MessageClearRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = validate_msgq_target(&req.library, &req.queue)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let (lib, q) = validate_msgq_target(&req.library, &req.queue)?;
+            let cl = format!("CLRMSGQ MSGQ({lib}/{q})");
+            run_cl_action(target, req.ports.as_ref(), req.credentials, timeout, cl).await
+        },
+    )
+    .await
+}
+
+pub(in crate::application) async fn messages_remove(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &MessageRemoveRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = validate_msgq_target(&req.library, &req.queue)?;
+            let _ = validate_msg_key_hex(&req.message_key_hex)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let (lib, q) = validate_msgq_target(&req.library, &req.queue)?;
+            let key = validate_msg_key_hex(&req.message_key_hex)?;
+            let qual = format!("{:<10}{:<10}", q, lib);
+            let cl = format!("CALL PGM(QSYS/QMHRMVM) PARM('{qual}' X'{key}' '*BYKEY' X'00000000')");
+            run_cl_action(target, req.ports.as_ref(), req.credentials, timeout, cl).await
+        },
+    )
+    .await
+}
+
+// ---------------------------------------------------------------------------
+// 25. POST /api/host/upload (Bounded CSV/TSV batch INSERT into IBM i table)
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SqlUploadRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    library: String,
+    table: String,
+    csv: String,
+    #[serde(default)]
+    delimiter: Option<char>,
+}
+
+#[derive(Serialize)]
+struct SqlUploadResponse {
+    committed_rows: usize,
+    columns: Vec<String>,
+}
+
+fn validate_sql_ident(name: &str) -> Result<String, ApiError> {
+    let trimmed = name.trim().to_ascii_uppercase();
+    if trimmed.is_empty()
+        || trimmed.len() > 128
+        || !trimmed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$' || b == b'#' || b == b'@')
+    {
+        return Err(ApiError::BadRequest);
+    }
+    Ok(trimmed)
+}
+
+pub(in crate::application) async fn sql_upload(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &SqlUploadRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = validate_sql_ident(&req.library)?;
+            let _ = validate_sql_ident(&req.table)?;
+            let delim = req.delimiter.unwrap_or(',');
+            let parsed = parse_delimited_import(&req.csv, delim, ImportLimits::default())
+                .map_err(|_| ApiError::BadRequest)?;
+            if parsed.headers.is_empty() {
+                return Err(ApiError::BadRequest.into());
+            }
+            for h in &parsed.headers {
+                let _ = validate_sql_ident(h)?;
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let lib = validate_sql_ident(&req.library)?;
+            let table = validate_sql_ident(&req.table)?;
+            let delim = req.delimiter.unwrap_or(',');
+            let parsed = parse_delimited_import(&req.csv, delim, ImportLimits::default())
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut cols = Vec::with_capacity(parsed.headers.len());
+            for h in &parsed.headers {
+                cols.push(validate_sql_ident(h)?);
+            }
+            let placeholders = vec!["?"; cols.len()].join(", ");
+            let insert_str = format!(
+                "INSERT INTO {lib}.{table} ({}) VALUES ({placeholders})",
+                cols.join(", ")
+            );
+            let insert_sql = make_sql_text(&insert_str)?;
+
+            let limits = DatabaseLimits::default();
+            let ledger = RetainedLedger::new(&limits);
+            let mut session = WorkBudget::new(limits);
+            let mut exec_budget = session.execution();
+            let mut work = exec_budget
+                .operation(&mut session)
+                .map_err(|_| ApiError::Unavailable)?;
+            let mut sql_rows = Vec::with_capacity(parsed.rows.len());
+            for row in parsed.rows {
+                let mut vals = Vec::with_capacity(row.len());
+                for cell in row {
+                    if cell.is_empty() {
+                        vals.push(SqlValue::null(&ledger, &mut work).map_err(|_| ApiError::BadRequest)?);
+                    } else {
+                        vals.push(
+                            SqlValue::text(cell, &ledger, &mut work)
+                                .map_err(|_| ApiError::BadRequest)?,
+                        );
+                    }
+                }
+                sql_rows.push(vals);
+            }
+            drop(work);
+            drop(exec_budget);
+
+            let client =
+                build_client(&target, req.ports.as_ref(), Some(Service::Database), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Database, credentials, None).await?;
+            let db_opts =
+                DatabaseOptions::new(MAX_SQL_CCSID, DatabaseLimits::default(), CommitmentControl::None)
+                    .map_err(|_| ApiError::BadRequest)?;
+            let deadline = Deadline::after(timeout).map_err(|_| ApiError::BadRequest)?;
+            let cleanup_deadline =
+                Deadline::after(timeout.min(std::time::Duration::from_secs(5)))
+                    .map_err(|_| ApiError::BadRequest)?;
+            let mut db = Database::open(conn, db_opts, deadline).await?;
+            let report =
+                execute_batch_insert(&mut db, insert_sql, &sql_rows, deadline, cleanup_deadline)
+                    .await;
+            let _ = db.close(cleanup_deadline).await;
+            match report {
+                Ok(r) => Ok(SqlUploadResponse {
+                    committed_rows: r.committed_rows,
+                    columns: cols,
+                }),
+                Err(err) => Err(HostApiError::from(err.failure)),
+            }
+        },
+    )
+    .await
+}
+
+// ---------------------------------------------------------------------------
+// 26. POST /api/host/command/template (QCDRCMDD CL command definition retrieval)
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandTemplateRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    command: String,
+    #[serde(default)]
+    library: Option<String>,
+}
+
+#[derive(Serialize)]
+struct CommandParamView {
+    keyword: String,
+    value_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    min: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    default_value: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    choices: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct CommandTemplateResponse {
+    command: String,
+    library: String,
+    parameters: Vec<CommandParamView>,
+}
+
+fn parse_command_name(library: Option<&str>, command: &str) -> Result<CommandName, HostApiError> {
+    let lib = match library.map(|s| s.to_ascii_uppercase()).as_deref() {
+        None | Some("*LIBL") => Library::LibraryList,
+        Some("*CURLIB") => Library::Current,
+        Some(other) => Library::Name(ObjectName::new(other).map_err(|_| ApiError::BadRequest)?),
+    };
+    let cmd = ObjectName::new(&command.to_ascii_uppercase()).map_err(|_| ApiError::BadRequest)?;
+    Ok(CommandName::new(QualifiedObject::new(lib, cmd)))
+}
+
+pub(in crate::application) async fn command_template(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &CommandTemplateRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = parse_command_name(req.library.as_deref(), &req.command)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let cmd_name = parse_command_name(req.library.as_deref(), &req.command)?;
+            let client =
+                build_client(&target, req.ports.as_ref(), Some(Service::Command), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Command, credentials, None).await?;
+            let options = CommandOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut cmd = CommandClient::open(conn, options).await?;
+            let reply = cmd.retrieve_definition(cmd_name).await?;
+            let def = match reply.snapshot() {
+                Ok(Some(def)) => def.clone(),
+                _ => {
+                    let _ = cmd.close().await;
+                    return Err(ApiError::Unavailable.into());
+                }
+            };
+            let parameters = def
+                .parameters()
+                .filter_map(|p| {
+                    let kw = p.expose_keyword()?.to_owned();
+                    let value_type = p
+                        .value_type()
+                        .map(|t| format!("{t:?}").to_ascii_lowercase())
+                        .unwrap_or_else(|| "char".to_owned());
+                    let default_value = p.expose_value().map(str::to_owned);
+                    let choices = p
+                        .children()
+                        .filter_map(|c| c.expose_value().map(str::to_owned))
+                        .collect();
+                    Some(CommandParamView {
+                        keyword: kw,
+                        value_type,
+                        min: p.minimum(),
+                        max: p.maximum(),
+                        default_value,
+                        choices,
+                    })
+                })
+                .collect();
+            let response = CommandTemplateResponse {
+                command: def.expose_command_name().to_owned(),
+                library: def.expose_command_library().to_owned(),
+                parameters,
+            };
+            let _ = cmd.close().await;
+            Ok(response)
+        },
+    )
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2280,6 +3374,9 @@ mod tests {
             spool_name: None,
             spool_number: None,
             end_option: Some(EndJobOption::Immed),
+            object_library: None,
+            object_name: None,
+            object_type: None,
         };
         assert_eq!(
             build_action_command(&req).ok().as_deref(),
@@ -2310,5 +3407,54 @@ mod tests {
         assert_eq!(decimal_to_string(&pos), "123.45");
         let neg = Decimal::parse("-0.05".to_owned()).unwrap();
         assert_eq!(decimal_to_string(&neg), "-0.05");
+    }
+
+    #[test]
+    fn build_zip_archive_emits_valid_pk_headers_and_eocd() {
+        let zip = build_zip_archive(&[
+            ("hello.txt".to_owned(), b"Hello IBM i".to_vec()),
+            ("sub/data.bin".to_owned(), vec![1, 2, 3, 4]),
+        ]);
+        assert!(zip.starts_with(b"PK\x03\x04"));
+        assert!(zip.windows(4).any(|w| w == b"PK\x01\x02"));
+        assert!(zip.windows(4).any(|w| w == b"PK\x05\x06"));
+        assert_eq!(crc32_ieee(b"123456789"), 0xCBF4_3926);
+    }
+
+    #[test]
+    fn delete_object_action_validates_objtype_and_rejects_injection() {
+        let req = HostActionRequest {
+            system: serde_json::from_str("\"sys1\"").unwrap(),
+            selection: settings::Selection::default(),
+            ports: None,
+            timeout_ms: None,
+            credentials: serde_json::from_str(r#"{"user":"USER1","use_stored_credential":true}"#)
+                .unwrap(),
+            action: HostActionKind::DeleteObject,
+            job_name: String::new(),
+            job_user: String::new(),
+            job_number: String::new(),
+            spool_name: None,
+            spool_number: None,
+            end_option: None,
+            object_library: Some("mylib".into()),
+            object_name: Some("testfile".into()),
+            object_type: Some("*file".into()),
+        };
+        assert_eq!(
+            build_action_command(&req).ok().as_deref(),
+            Some("DLTOBJ OBJ(MYLIB/TESTFILE) OBJTYPE(*FILE)")
+        );
+        let bad = HostActionRequest {
+            object_type: Some("*FILE) PWRDWNSYS".into()),
+            ..req
+        };
+        assert!(build_action_command(&bad).is_err());
+    }
+
+    #[test]
+    fn quote_cl_string_escapes_single_quotes_and_rejects_controls() {
+        assert_eq!(quote_cl_string("it's ok").ok().as_deref(), Some("'it''s ok'"));
+        assert!(quote_cl_string("bad\nline").is_err());
     }
 }

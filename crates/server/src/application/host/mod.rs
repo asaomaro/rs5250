@@ -35,7 +35,7 @@ use std::{
 };
 use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, watch};
 
-const MAX_HOST_BODY: usize = 64 * 1024;
+const MAX_HOST_BODY: usize = 1024 * 1024;
 const MAX_HOST_OPERATIONS: usize = 16;
 
 /// Tracks in-flight hostserver operations for bounded concurrency and grant/shutdown cancellation.
@@ -175,16 +175,24 @@ pub(super) fn routes(api: Api) -> Router {
         .route("/host/ifs/mkdir", post(extended::ifs_mkdir))
         .route("/host/ifs/rename", post(extended::ifs_rename))
         .route("/host/ifs/delete", post(extended::ifs_delete))
+        .route("/host/ifs/zip", post(extended::ifs_zip))
         .route("/host/spool/html", post(extended::spool_html))
         .route("/host/spool/pdf", post(extended::spool_pdf))
         .route("/host/spool/delete", post(extended::spool_delete))
         .route("/host/action", post(extended::host_action))
+        .route("/host/command/template", post(extended::command_template))
         .route("/host/program", post(extended::program_call))
         .route("/host/pcml/parse", post(extended::pcml_parse))
         .route("/host/pcml/call", post(extended::pcml_call))
         .route("/host/sql/explain", post(extended::sql_explain))
         .route("/host/plans", post(extended::sql_plans))
+        .route("/host/upload", post(extended::sql_upload))
         .route("/host/lists/members", post(extended::list_members))
+        .route("/host/messages/list", post(extended::messages_list))
+        .route("/host/messages/send", post(extended::messages_send))
+        .route("/host/messages/reply", post(extended::messages_reply))
+        .route("/host/messages/clear", post(extended::messages_clear))
+        .route("/host/messages/remove", post(extended::messages_remove))
         .with_state(api)
 }
 

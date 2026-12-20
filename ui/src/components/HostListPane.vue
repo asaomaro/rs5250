@@ -197,7 +197,8 @@ async function act(action: string, target: Record<string, string>, confirmText?:
   const kindMap: Record<string, HostActionKind> = {
     "job-hold": "hold_job",
     "job-release": "release_job",
-    "job-end": "end_job"
+    "job-end": "end_job",
+    "object-delete": "delete_object"
   };
   const hostAction = kindMap[action];
   if (!hostAction) {
@@ -215,13 +216,21 @@ async function act(action: string, target: Record<string, string>, confirmText?:
   actionResult.value = undefined;
   await run(async () => {
     try {
-      const res = await nativeHostApi.hostAction(props.system!, credentials, {
-        action: hostAction,
-        job_name: target["jobName"] ?? "",
-        job_user: target["jobUser"] ?? "",
-        job_number: target["jobNumber"] ?? "",
-        ...(hostAction === "end_job" ? { end_option: "cntrld" } : {})
-      });
+      const res =
+        hostAction === "delete_object"
+          ? await nativeHostApi.hostAction(props.system!, credentials, {
+              action: "delete_object",
+              object_library: target["objectLibrary"] ?? "",
+              object_name: target["objectName"] ?? "",
+              object_type: target["objectType"] ?? ""
+            })
+          : await nativeHostApi.hostAction(props.system!, credentials, {
+              action: hostAction,
+              job_name: target["jobName"] ?? "",
+              job_user: target["jobUser"] ?? "",
+              job_number: target["jobNumber"] ?? "",
+              ...(hostAction === "end_job" ? { end_option: "cntrld" } : {})
+            });
       actionResult.value = {
         ok: res.return_code === 0,
         text:
@@ -360,9 +369,14 @@ onMounted(() => {
             >メンバー</button>
             <button
               class="danger"
-              disabled
-              :title="MSG_NATIVE_UNAVAILABLE"
-              @click="act('object-delete', { objectName: o.name, objectLibrary: o.library, objectType: o.type })"
+              :disabled="loading"
+              @click="
+                act(
+                  'object-delete',
+                  { objectName: o.name, objectLibrary: o.library, objectType: o.type },
+                  `オブジェクト ${o.library}/${o.name} (${o.type}) を削除しますか？`
+                )
+              "
             >削除</button>
           </td>
         </tr>

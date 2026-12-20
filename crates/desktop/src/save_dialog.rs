@@ -111,7 +111,7 @@ pub fn handle_download_event(
                 ],
             );
             dialog.set_modal(true);
-            dialog.set_do_overwrite_confirmation(false);
+            dialog.set_do_overwrite_confirmation(true);
             if let Some(dir) = destination.parent().filter(|p| p.is_dir()) {
                 let _ = dialog.set_current_folder(dir);
             } else if let Ok(cwd) = std::env::current_dir() {
@@ -195,6 +195,12 @@ fn notify_and_restore_focus(webview: &tauri::Webview, status: &str, message: &st
     dispatch_save_dialog_event(webview, status, message, smoke);
 }
 
+/// macOS `osascript` の非0終了がユーザーキャンセル（-128 / "User canceled"）かを判定する。
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn is_macos_user_cancel(stderr: &str) -> bool {
+    stderr.contains("-128") || stderr.contains("User canceled")
+}
+
 #[cfg(target_os = "macos")]
 mod macos {
     use std::{
@@ -213,8 +219,17 @@ mod macos {
   return POSIX path of chosenFile
 end run"#;
 
-    /// macOS 実 OS の保存ダイアログ（`/usr/bin/osascript` `choose file name`）を同期モーダルで開き、選択先を返す。
-    pub(super) fn pick_save_path(initial_dir: Option<&Path>, default_name: &str) -> Option<PathBuf> {
+    pub(super) enum SavePickOutcome {
+        Selected(PathBuf),
+        Cancelled,
+        Failed,
+    }
+
+    /// macOS 実 OS の保存ダイアログ（`/usr/bin/osascript` `choose file name`）を同期モーダルで開き、選択結果を返す。
+    pub(super) fn pick_save_path(
+        initial_dir: Option<&Path>,
+        default_name: &str,
+    ) -> SavePickOutcome {
         let mut cmd = Command::new("/usr/bin/osascript");
         cmd.arg("-e")
             .arg(CHOOSE_FILE_NAME_SCRIPT)
@@ -223,20 +238,28 @@ end run"#;
         if let Some(dir) = initial_dir.filter(|p| p.is_dir()) {
             cmd.arg(dir.as_os_str());
         }
-        let output = cmd
+        let Ok(output) = cmd
             .stdin(Stdio::null())
-            .stderr(Stdio::null())
+            .stderr(Stdio::piped())
             .output()
-            .ok()?;
+        else {
+            return SavePickOutcome::Failed;
+        };
         if !output.status.success() {
-            return None;
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            if super::is_macos_user_cancel(&stderr) {
+                return SavePickOutcome::Cancelled;
+            }
+            return SavePickOutcome::Failed;
         }
-        let raw = String::from_utf8(output.stdout).ok()?;
+        let Ok(raw) = String::from_utf8(output.stdout) else {
+            return SavePickOutcome::Failed;
+        };
         let trimmed = raw.trim_end_matches(['\r', '\n']);
         if trimmed.is_empty() {
-            return None;
+            return SavePickOutcome::Failed;
         }
-        Some(PathBuf::from(trimmed))
+        SavePickOutcome::Selected(PathBuf::from(trimmed))
     }
 }
 
@@ -266,9 +289,26 @@ pub fn handle_download_event(
                 .or_else(|| std::env::current_dir().ok());
             let default_name = sanitize_filename(destination);
 
-            let Some(path) = macos::pick_save_path(initial_dir.as_deref(), &default_name) else {
-                notify_and_restore_focus(webview, "cancelled", "保存をキャンセルしました", smoke);
-                return false;
+            let path = match macos::pick_save_path(initial_dir.as_deref(), &default_name) {
+                macos::SavePickOutcome::Selected(path) => path,
+                macos::SavePickOutcome::Cancelled => {
+                    notify_and_restore_focus(
+                        webview,
+                        "cancelled",
+                        "保存をキャンセルしました",
+                        smoke,
+                    );
+                    return false;
+                }
+                macos::SavePickOutcome::Failed => {
+                    notify_and_restore_focus(
+                        webview,
+                        "failed",
+                        "保存ダイアログを開けませんでした",
+                        smoke,
+                    );
+                    return false;
+                }
             };
             if let Err(message) = check_destination_writable(&path) {
                 notify_and_restore_focus(webview, "failed", message, smoke);
@@ -312,6 +352,7 @@ mod win32 {
         path::{Path, PathBuf},
     };
 
+    const OFN_OVERWRITEPROMPT: u32 = 0x0000_0002;
     const OFN_HIDEREADONLY: u32 = 0x0000_0004;
     const OFN_NOCHANGEDIR: u32 = 0x0000_0008;
     const OFN_PATHMUSTEXIST: u32 = 0x0000_0800;
@@ -388,8 +429,12 @@ mod win32 {
                 .as_ref()
                 .map_or(std::ptr::null(), |v| v.as_ptr()),
             lpstr_title: title_wide.as_ptr(),
-            // 上書き確認は自前の非破壊書込み検査へ委ねるため OFN_OVERWRITEPROMPT は付けない。
-            flags: OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY,
+            // 既存ファイルのサイレント上書きを防ぐため OS 標準の上書き確認を有効化する。
+            flags: OFN_OVERWRITEPROMPT
+                | OFN_EXPLORER
+                | OFN_NOCHANGEDIR
+                | OFN_PATHMUSTEXIST
+                | OFN_HIDEREADONLY,
             n_file_offset: 0,
             n_file_extension: 0,
             lpstr_def_ext: std::ptr::null(),
@@ -512,6 +557,19 @@ mod tests {
         assert_eq!(sanitize_filename(Path::new(".")), "download");
         assert_eq!(sanitize_filename(Path::new("")), "download");
         assert_eq!(sanitize_filename(Path::new("a\nb\rc\0.txt")), "abc.txt");
+    }
+
+    #[test]
+    fn macos_user_cancel_distinguishes_cancel_from_real_errors() {
+        assert!(is_macos_user_cancel(
+            "execution error: User canceled. (-128)"
+        ));
+        assert!(is_macos_user_cancel("error: -128"));
+        assert!(is_macos_user_cancel("User canceled"));
+        assert!(!is_macos_user_cancel(
+            "execution error: Not authorized to send Apple events (-1743)"
+        ));
+        assert!(!is_macos_user_cancel(""));
     }
 
     #[cfg(unix)]

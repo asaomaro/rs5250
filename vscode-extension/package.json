@@ -29,6 +29,22 @@
         "title": "rs5250: New Display Connection"
       }
     ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "rs5250.setPassword",
+          "when": "resourceExtname =~ /^\\.rs5250/",
+          "group": "rs5250"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "rs5250.setPassword",
+          "when": "resourceExtname =~ /^\\.rs5250/",
+          "group": "navigation"
+        }
+      ]
+    },
     "customEditors": [
       {
         "viewType": "rs5250.editor",

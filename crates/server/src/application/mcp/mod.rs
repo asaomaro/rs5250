@@ -22,11 +22,44 @@ use protocol::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::{
+    collections::VecDeque,
+    sync::{Mutex, OnceLock},
+    time::Duration,
+};
 
 const MAX_MCP_BODY: usize = 64 * 1024;
 const MAX_MCP_TOOL_REPLY: usize = 8 * 1024 * 1024;
+const MAX_MCP_SESSIONS: usize = 256;
 const HEADER_MCP_SESSION_ID: HeaderName = HeaderName::from_static("mcp-session-id");
+
+static STREAMABLE_SESSIONS: OnceLock<Mutex<VecDeque<String>>> = OnceLock::new();
+
+fn session_store() -> &'static Mutex<VecDeque<String>> {
+    STREAMABLE_SESSIONS.get_or_init(|| Mutex::new(VecDeque::with_capacity(MAX_MCP_SESSIONS)))
+}
+
+fn register_session_id(id: &str) {
+    if let Ok(mut guard) = session_store().lock() {
+        if guard.iter().any(|existing| existing == id) {
+            return;
+        }
+        while guard.len() >= MAX_MCP_SESSIONS {
+            guard.pop_front();
+        }
+        guard.push_back(id.to_owned());
+    }
+}
+
+fn remove_session_id(id: &str) -> bool {
+    if let Ok(mut guard) = session_store().lock()
+        && let Some(pos) = guard.iter().position(|existing| existing == id)
+    {
+        guard.remove(pos);
+        return true;
+    }
+    false
+}
 
 const KNOWN_TOOLS: [&str; 45] = [
     "settings_list_configuration",
@@ -169,7 +202,7 @@ async fn handle_streamable(
 
     let session_id = existing_session.or_else(|| {
         if is_initialize {
-            random_handle().ok()
+            random_handle().ok().inspect(|sid| register_session_id(sid))
         } else {
             None
         }
@@ -203,11 +236,15 @@ async fn handle_streamable_sse(
 async fn handle_streamable_delete(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
+    request: Request,
 ) -> Response {
     let principal = match access.require() {
         Ok(principal) => principal,
         Err(error) => return error.into_response(),
     };
+    if let Ok(Some(sid)) = access::one_header(request.headers(), HEADER_MCP_SESSION_ID) {
+        remove_session_id(sid);
+    }
     api.publish(&principal, StatusCode::NO_CONTENT.into_response())
 }
 
@@ -374,17 +411,70 @@ async fn fetch_snapshot_json(api: &Api, principal: &Principal, handle: &str) -> 
     serde_json::from_slice(&bytes).map_err(|_| ApiError::Unavailable.into_response())
 }
 
+fn snapshot_input_version(snapshot: &Value) -> Option<String> {
+    let view = snapshot.get("view")?;
+    if view.is_null() {
+        return None;
+    }
+    if snapshot.get("protocol").and_then(Value::as_str) == Some("vt")
+        && let Some(input_ver) = view.get("input_version").and_then(Value::as_str)
+    {
+        return Some(input_ver.to_owned());
+    }
+    view.get("version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+}
+
 fn snapshot_contains_text(snapshot: &Value, needle: &str) -> bool {
-    if let Some(lines) = snapshot.get("text").and_then(Value::as_array) {
-        return lines
+    if let Some(lines) = snapshot.get("text").and_then(Value::as_array)
+        && lines
             .iter()
             .filter_map(Value::as_str)
-            .any(|line| line.contains(needle));
+            .any(|line| line.contains(needle))
+    {
+        return true;
     }
-    if let Some(text) = snapshot.get("text").and_then(Value::as_str) {
-        return text.contains(needle);
+    if let Some(text) = snapshot.get("text").and_then(Value::as_str)
+        && text.contains(needle)
+    {
+        return true;
     }
-    false
+    let Some(view) = snapshot.get("view").filter(|v| !v.is_null()) else {
+        return false;
+    };
+    let Some(cells) = view.get("cells").and_then(Value::as_array) else {
+        return false;
+    };
+    let cols = view
+        .get("cols")
+        .and_then(Value::as_u64)
+        .map(|c| c as usize)
+        .unwrap_or(0);
+    let chunk_size = if cols > 0 { cols } else { cells.len().max(1) };
+    let mut screen_lines = Vec::new();
+    for row in cells.chunks(chunk_size) {
+        let mut line = String::with_capacity(row.len());
+        for cell in row {
+            let Some(arr) = cell.as_array() else {
+                line.push(' ');
+                continue;
+            };
+            let width = arr.get(1).and_then(Value::as_u64).unwrap_or(1);
+            if width == 0 {
+                continue;
+            }
+            match arr.first().and_then(Value::as_str) {
+                Some(ch) if !ch.is_empty() => line.push_str(ch),
+                _ => line.push(' '),
+            }
+        }
+        if line.contains(needle) {
+            return true;
+        }
+        screen_lines.push(line);
+    }
+    needle.contains('\n') && screen_lines.join("\n").contains(needle)
 }
 
 fn json_request(body: Value) -> Result<Request, ApiError> {
@@ -445,11 +535,7 @@ async fn call_tool(api: &Api, principal: &Principal, name: &str, args: Value) ->
             Ok(TerminalSendKeyArgs { handle, action }) => {
                 match fetch_snapshot_json(api, principal, &handle).await {
                     Ok(snap) => {
-                        let version = snap
-                            .get("version")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default()
-                            .to_owned();
+                        let version = snapshot_input_version(&snap).unwrap_or_default();
                         match json_request(json!({ "version": version, "action": action })) {
                             Ok(req) => {
                                 terminals::call_input(api.clone(), principal.clone(), handle, req)
@@ -503,11 +589,7 @@ async fn call_tool(api: &Api, principal: &Principal, name: &str, args: Value) ->
                                 break;
                             }
                         };
-                        let version = snap
-                            .get("version")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default()
-                            .to_owned();
+                        let version = snapshot_input_version(&snap).unwrap_or_default();
                         let req = match json_request(json!({ "version": version, "action": action })) {
                             Ok(r) => r,
                             Err(err) => {
@@ -561,13 +643,16 @@ async fn call_tool(api: &Api, principal: &Principal, name: &str, args: Value) ->
         "host_sql_query" => delegate_host(api, principal, args, host::sql_query).await,
         "host_sql_explain" => delegate_host(api, principal, args, host::sql_explain).await,
         "host_sql_plans" => delegate_host(api, principal, args, host::sql_plans).await,
-        "host_ifs_limits" => {
-            host::ifs_limits(
-                State(api.clone()),
-                Extension(Access::from_principal(principal.clone())),
-            )
-            .await
-        }
+        "host_ifs_limits" => match serde_json::from_value::<EmptyArgs>(args) {
+            Ok(_) => {
+                host::ifs_limits(
+                    State(api.clone()),
+                    Extension(Access::from_principal(principal.clone())),
+                )
+                .await
+            }
+            Err(_) => ApiError::BadRequest.into_response(),
+        },
         "host_ifs_list" => delegate_host(api, principal, args, host::ifs_list).await,
         "host_ifs_read" => delegate_host(api, principal, args, host::ifs_read).await,
         "host_ifs_write" => delegate_host(api, principal, args, host::ifs_write).await,
@@ -678,5 +763,66 @@ mod tests {
         }
 
         assert!(parse_streamable_payload(b"[]").is_err());
+    }
+
+    #[test]
+    fn snapshot_input_version_uses_view_version_and_vt_input_version() {
+        let tn5250 = json!({
+            "state": "open",
+            "view": { "version": "12" }
+        });
+        assert_eq!(snapshot_input_version(&tn5250).as_deref(), Some("12"));
+
+        let tn3270 = json!({
+            "state": "open",
+            "protocol": "tn3270",
+            "view": { "version": "7" }
+        });
+        assert_eq!(snapshot_input_version(&tn3270).as_deref(), Some("7"));
+
+        let vt = json!({
+            "state": "open",
+            "protocol": "vt",
+            "view": { "version": "5", "input_version": "vt-9" }
+        });
+        assert_eq!(snapshot_input_version(&vt).as_deref(), Some("vt-9"));
+
+        let vt_fallback = json!({
+            "state": "open",
+            "protocol": "vt",
+            "view": { "version": "5" }
+        });
+        assert_eq!(snapshot_input_version(&vt_fallback).as_deref(), Some("5"));
+    }
+
+    #[test]
+    fn snapshot_contains_text_reads_view_cells_and_legacy_text() {
+        let snap = json!({
+            "state": "open",
+            "view": {
+                "version": "1",
+                "rows": 2,
+                "cols": 6,
+                "cells": [
+                    ["S", 1, 0, 0], ["I", 1, 0, 0], ["G", 1, 0, 0], ["N", 1, 0, 0], [null, 1, 0, 0], ["!", 1, 0, 0],
+                    ["漢", 2, 0, 0], [null, 0, 0, 0], ["O", 1, 0, 0], ["K", 1, 0, 0], [null, 1, 0, 0], [null, 1, 0, 0]
+                ]
+            }
+        });
+        assert!(snapshot_contains_text(&snap, "SIGN !"));
+        assert!(snapshot_contains_text(&snap, "漢OK"));
+        assert!(snapshot_contains_text(&snap, "SIGN !\n漢OK"));
+        assert!(!snapshot_contains_text(&snap, "MISSING"));
+
+        let legacy = json!({ "text": ["line one", "line two"] });
+        assert!(snapshot_contains_text(&legacy, "two"));
+    }
+
+    #[test]
+    fn streamable_session_tracking_registers_removes_and_bounds() {
+        let id = "test-session-tracking-id";
+        register_session_id(id);
+        assert!(remove_session_id(id));
+        assert!(!remove_session_id(id));
     }
 }

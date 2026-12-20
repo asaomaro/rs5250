@@ -12,7 +12,6 @@
 // **`import type` なので実行時にもバンドルにも入らない**。
 import type { IfsEntry, IfsListResult } from "@ts5250/hostserver";
 import type { LineEnding } from "@ts5250/ebcdic/catalog";
-import { MSG_NATIVE_UNAVAILABLE } from "./composables/opMessages.js";
 import { hostCredentialsStore } from "./stores/hostCredentials.js";
 import { HostApiError, decodeBase64Bytes, nativeHostApi } from "./native/host-api.js";
 
@@ -172,9 +171,7 @@ export interface IfsReadResult {
   code?: string;
 }
 
-function unsupported(): never {
-  throw new IfsRequestError(501, { code: "UNSUPPORTED", error: MSG_NATIVE_UNAVAILABLE });
-}
+const DEFAULT_IFS_READ_MAX_BYTES = 256 * 1024;
 
 export interface IfsSource {
   system?: string | undefined;
@@ -196,19 +193,19 @@ export async function fetchLimits(): Promise<IfsLimits> {
     const res = await nativeHostApi.ifsLimits();
     return {
       readMaxBytes: res.max_read_bytes,
-      zipMaxBytes: 0,
-      zipMaxFiles: 0,
-      zipMaxDirectories: 0,
-      deleteMaxEntries: 1000,
+      zipMaxBytes: 2 * 1024 * 1024,
+      zipMaxFiles: 100,
+      zipMaxDirectories: 100,
+      deleteMaxEntries: 256,
       deleteMaxDirectories: 100
     };
   } catch {
     return {
-      readMaxBytes: 256 * 1024,
-      zipMaxBytes: 0,
-      zipMaxFiles: 0,
-      zipMaxDirectories: 0,
-      deleteMaxEntries: 1000,
+      readMaxBytes: DEFAULT_IFS_READ_MAX_BYTES,
+      zipMaxBytes: 2 * 1024 * 1024,
+      zipMaxFiles: 100,
+      zipMaxDirectories: 100,
+      deleteMaxEntries: 256,
       deleteMaxDirectories: 100
     };
   }
@@ -257,7 +254,7 @@ export async function readFile(
   source: IfsSource,
   path: string,
   encoding: "utf8" | "base64" = "utf8",
-  _ccsid?: number,
+  ccsid?: number,
   signal?: AbortSignal
 ): Promise<IfsReadResult> {
   if (!source.system) {
@@ -268,13 +265,19 @@ export async function readFile(
     const res = await nativeHostApi.readIfs(
       source.system,
       credentials,
-      { path, mode: encoding === "base64" ? "bytes" : "text" },
+      {
+        path,
+        mode: encoding === "base64" ? "bytes" : "text",
+        max_bytes: DEFAULT_IFS_READ_MAX_BYTES,
+        ...(ccsid !== undefined ? { ccsid } : {})
+      },
       signal
     );
     return {
       content: encoding === "base64" ? (res.bytes_base64 ?? null) : (res.text ?? null),
       encoding,
       bytes: res.bytes_read,
+      ...(ccsid !== undefined ? { detectedBy: "manual" as const } : {}),
       ...(res.ccsid !== undefined ? { ccsid: res.ccsid, tagCcsid: res.ccsid } : {})
     };
   } catch (e) {
@@ -397,9 +400,10 @@ export async function deleteFile(
 ): Promise<IfsDeleteResult> {
   const system = requireIfsSystem(source);
   const credentials = hostCredentialsStore.requireFor(system);
-  const isDir = Boolean(opts.directory || opts.recursive);
+  const recursive = Boolean(opts.recursive);
+  const isDir = Boolean(opts.directory || recursive);
   try {
-    await nativeHostApi.deleteIfs(system, credentials, { path, directory: isDir });
+    await nativeHostApi.deleteIfs(system, credentials, { path, directory: isDir, recursive });
     return isDir ? { files: 0, directories: 1 } : { files: 1, directories: 0 };
   } catch (e) {
     wrapIfsError(e);
@@ -452,7 +456,11 @@ export async function download(source: IfsSource, path: string): Promise<Blob> {
   const system = requireIfsSystem(source);
   const credentials = hostCredentialsStore.requireFor(system);
   try {
-    const res = await nativeHostApi.readIfs(system, credentials, { path, mode: "bytes" });
+    const res = await nativeHostApi.readIfs(system, credentials, {
+      path,
+      mode: "bytes",
+      max_bytes: DEFAULT_IFS_READ_MAX_BYTES
+    });
     const bytes = decodeBase64Bytes(res.bytes_base64 ?? "") ?? new Uint8Array(0);
     return new Blob([bytes as BlobPart], { type: "application/octet-stream" });
   } catch (e) {
@@ -460,8 +468,16 @@ export async function download(source: IfsSource, path: string): Promise<Blob> {
   }
 }
 
-export async function zipFolder(_source: IfsSource, _path: string): Promise<Blob> {
-  unsupported();
+export async function zipFolder(source: IfsSource, path: string): Promise<Blob> {
+  const system = requireIfsSystem(source);
+  const credentials = hostCredentialsStore.requireFor(system);
+  try {
+    const res = await nativeHostApi.zipIfs(system, credentials, { path });
+    const bytes = decodeBase64Bytes(res.zip_base64) ?? new Uint8Array(0);
+    return new Blob([bytes as BlobPart], { type: "application/zip" });
+  } catch (e) {
+    wrapIfsError(e);
+  }
 }
 
 export type { IfsEntry, IfsListResult };

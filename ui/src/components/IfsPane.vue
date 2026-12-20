@@ -870,7 +870,7 @@ void (async () => {
         {{ sortDir === "asc" ? "↑" : "↓" }}
       </button>
       <button :disabled="disabled" @click="createFolder">新規フォルダ</button>
-      <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="downloadFolder">まとめてダウンロード</button>
+      <button :disabled="disabled" @click="downloadFolder">まとめてダウンロード</button>
       <!-- label ではなく button から input を叩く。hidden な input はキーボードで到達できない -->
       <button :disabled="disabled || uploading" @click="fileInput?.click()">アップロード</button>
       <input

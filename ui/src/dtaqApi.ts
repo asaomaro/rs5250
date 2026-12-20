@@ -195,7 +195,7 @@ export async function receive(
         ? { key_base64: keyBase64, key_order: mapSearchOrder(opts.search) ?? "eq" }
         : {})
     });
-    if (res.status !== "received" || res.data_base64 === undefined) {
+    if (res.status !== "entry" || res.data_base64 === undefined) {
       return { entry: null };
     }
     const decoded = decodePayload(res.data_base64, encoding);

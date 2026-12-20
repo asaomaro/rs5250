@@ -60,11 +60,11 @@ describe("secretCrypto.ts", () => {
 });
 
 describe("webviewHtml.ts", () => {
-  test("enforces strict CSP, allows downloads/modals in sandbox, and escapes HTML metacharacters", () => {
+  test("enforces strict CSP, allows downloads/modals/popups in sandbox, and escapes HTML metacharacters", () => {
     const html = buildWebviewHtml({ port: 54321, title: '<script>alert("x")</script>' });
     assert.ok(html.includes("frame-src http://127.0.0.1:54321;"));
     assert.ok(html.includes("default-src 'none';"));
-    assert.ok(html.includes('sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals"'));
+    assert.ok(html.includes('sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-popups"'));
     assert.ok(html.includes("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;"));
     assert.equal(html.includes('<script>alert("x")</script>'), false);
     assert.throws(() => buildWebviewHtml({ port: 0, title: "bad" }));
@@ -140,6 +140,7 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
       { uri: { fsPath: "/tmp/test.rs5250sql" }, getText: () => docText },
       panel
     );
+    assert.ok(parsed);
     assert.equal(panel.title, "SQL Session");
     assert.ok(panel.webview.html.includes("http://127.0.0.1:41234/?kind=sql&amp;systemId=sys-1&amp;sessionId=sess-2&amp;host=127.0.0.1&amp;port=8471&amp;protocol=tn5250&amp;deviceName=DEV01&amp;ccsid=939"));
     const updated = provider.updateEncryptedPassword(parsed, "TopSecret99");
@@ -149,6 +150,85 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     disposeCb?.();
     disposeCb?.();
     assert.equal(released, 1);
+  });
+
+  test("disposing panel before acquireService resolves does not leak ref-count", async () => {
+    const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
+    let resolveAcquire!: (value: { port: number }) => void;
+    let rawReleases = 0;
+    const svc = createRefCountedService(
+      () => new Promise<{ port: number }>((resolve) => { resolveAcquire = resolve; }),
+      async () => { rawReleases += 1; }
+    );
+    const provider = new Rs5250EditorProvider({
+      secretCrypto: crypto,
+      acquireService: svc.acquire,
+      releaseService: svc.release,
+      log: () => {},
+    });
+    const docText = serializeDocument({
+      version: 1,
+      kind: "display",
+      label: "Early Close",
+      host: "127.0.0.1",
+      port: 23,
+      security: "plaintext",
+    });
+
+    let disposeCb: (() => void) | undefined;
+    const panel = {
+      title: "",
+      webview: { options: {}, html: "" },
+      onDidDispose(cb: () => void) { disposeCb = cb; },
+    };
+
+    const pending = provider.resolveCustomTextEditor(
+      { uri: { fsPath: "/tmp/early.rs5250emu" }, getText: () => docText },
+      panel
+    );
+    assert.equal(svc.count(), 1);
+    assert.ok(disposeCb, "onDidDispose must be registered before acquireService resolves");
+
+    // User closes the tab while ts5250-server is still booting.
+    disposeCb();
+    resolveAcquire({ port: 43210 });
+
+    const result = await pending;
+    assert.equal(result, undefined);
+    assert.equal(svc.count(), 0);
+    assert.equal(rawReleases, 1);
+    assert.equal(panel.webview.html, "");
+  });
+
+  test("invalid or empty .rs5250* document renders error HTML instead of throwing", async () => {
+    const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
+    let acquired = 0;
+    const provider = new Rs5250EditorProvider({
+      secretCrypto: crypto,
+      acquireService: async () => {
+        acquired += 1;
+        return { port: 41234 };
+      },
+      releaseService: async () => {},
+      log: () => {},
+    });
+
+    const panel = {
+      title: "",
+      webview: { options: {}, html: "" },
+      onDidDispose() {},
+    };
+
+    const result = await provider.resolveCustomTextEditor(
+      { uri: { fsPath: "/tmp/broken.rs5250emu" }, getText: () => "" },
+      panel
+    );
+    assert.equal(result, undefined);
+    assert.equal(acquired, 0);
+    assert.equal(panel.webview.options.enableScripts, false);
+    assert.ok(panel.webview.html.includes("default-src 'none';"));
+    assert.ok(panel.webview.html.includes("Invalid rs5250 Document"));
+    assert.ok(panel.webview.html.includes("Invalid JSON document"));
   });
 });
 

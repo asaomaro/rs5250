@@ -17,7 +17,9 @@ import LoginView from "./components/LoginView.vue";
 import { authStore } from "./stores/auth.js";
 import { systemsStore } from "./stores/systems.js";
 import { REPORT_VIEW_KEYS, type ViewSettings } from "./stores/viewSettings.js";
-import { isPaneTab } from "./paneLabels.js";
+import { isPaneTab, makePaneTabId } from "./paneLabels.js";
+import { parseSettingsRef } from "./native/settings.js";
+import { useOpenConfigured } from "./composables/openConfigured.js";
 
 workspaceStore.init();
 
@@ -269,8 +271,106 @@ function onGlobalKey(ev: KeyboardEvent): void {
   }
 }
 
+const KIND_TO_FEATURE: Record<string, string> = {
+  sql: "sql:query",
+  ifs: "ifs:files",
+  spool: "spool:files",
+  messages: "msg:queue",
+  dtaq: "dtaq:entries",
+  program: "pgm:call",
+  pcml: "pcml:call",
+  command: "cmd:prompt",
+  transfer: "transfer:data"
+};
+
+const openConfigured = useOpenConfigured();
+
+/** Handle VS Code webview `initialPath` query parameters after settings load. */
+async function applyInitialQueryParams(): Promise<void> {
+  if (typeof window === "undefined" || !window.location.search) return;
+  const params = new URLSearchParams(window.location.search);
+  const kind = params.get("kind")?.trim().toLowerCase() ?? "";
+  const systemId = params.get("systemId")?.trim() ?? "";
+  const sessionId = params.get("sessionId")?.trim() ?? "";
+  const host = params.get("host")?.trim() ?? "";
+  const portRaw = params.get("port")?.trim() ?? "";
+  const port = portRaw ? Number(portRaw) : undefined;
+  const protocol = params.get("protocol")?.trim().toLowerCase() ?? "";
+  const deviceName = params.get("deviceName")?.trim() ?? "";
+  const ccsidRaw = params.get("ccsid")?.trim() ?? "";
+  const ccsid = ccsidRaw ? Number(ccsidRaw) : undefined;
+
+  if (!kind && !systemId && !sessionId && !host) return;
+
+  const matchedSystem =
+    (systemId
+      ? systemsStore.systems.find((s) => s.ref === systemId || parseSettingsRef(s.ref)?.id === systemId)
+      : undefined) ??
+    (host
+      ? systemsStore.systems.find(
+          (s) => s.host.toLowerCase() === host.toLowerCase() && (port === undefined || Number.isNaN(port) || s.port === port)
+        )
+      : undefined);
+
+  if (sessionId) {
+    const matchedSession =
+      systemsStore.sessions.find(
+        (s) =>
+          (s.ref === sessionId || parseSettingsRef(s.ref)?.id === sessionId) &&
+          (!matchedSystem || s.system === matchedSystem.ref)
+      ) ??
+      systemsStore.sessions.find((s) => s.ref === sessionId || parseSettingsRef(s.ref)?.id === sessionId);
+    if (matchedSession) {
+      systemsStore.select(matchedSession.system);
+      workspaceStore.showSystemPicker = false;
+      await openConfigured.open(matchedSession.ref);
+      return;
+    }
+  }
+
+  const featureId = KIND_TO_FEATURE[kind];
+  if (featureId && matchedSystem) {
+    systemsStore.select(matchedSystem.ref);
+    const tab = makePaneTabId(featureId, matchedSystem.ref);
+    const existing = workspaceStore.groupOf(tab);
+    if (existing) {
+      workspaceStore.setActiveTab(existing.id, tab);
+      workspaceStore.focus(existing.id);
+    } else {
+      workspaceStore.addSession(tab, matchedSystem.ref);
+    }
+    workspaceStore.showSystemPicker = false;
+    workspaceStore.showLauncher = false;
+    return;
+  }
+
+  if (matchedSystem) {
+    systemsStore.select(matchedSystem.ref);
+    workspaceStore.showSystemPicker = false;
+    if (deviceName || protocol || (ccsid !== undefined && !Number.isNaN(ccsid))) {
+      const candidate = systemsStore.sessions.find((s) => {
+        if (s.system !== matchedSystem.ref) return false;
+        if (deviceName && s.deviceName !== deviceName) return false;
+        if (ccsid !== undefined && !Number.isNaN(ccsid) && s.ccsid !== ccsid) return false;
+        if (protocol === "printer" && s.sessionType !== "printer") return false;
+        if (protocol === "tn3270" && s.terminal !== "3270") return false;
+        if (protocol === "vt" && s.terminal !== "vt") return false;
+        return true;
+      });
+      if (candidate) {
+        await openConfigured.open(candidate.ref);
+      }
+    }
+  }
+}
+
 onMounted(() => {
-  void authStore.refresh().then(() => systemsStore.refresh());
+  void authStore
+    .refresh()
+    .then(() => systemsStore.refresh())
+    .then(() => {
+      if (!authStore.needsLogin) return applyInitialQueryParams();
+    });
   checkNarrow();
   window.addEventListener("resize", checkNarrow);
   window.addEventListener("keydown", onGlobalKey);

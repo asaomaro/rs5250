@@ -28,12 +28,21 @@ struct CliConfig {
 enum Command {
     Help,
     Version,
+    ServerVersion,
     Health,
     Access,
     Settings,
     Terminal(TerminalCmd),
     Printer(PrinterCmd),
     Host(HostCmd),
+    Admin(AdminCmd),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum AdminCmd {
+    Sessions,
+    Close { handle: String },
+    Logs,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,6 +86,7 @@ enum PrinterCmd {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct HostCmd {
+    method: &'static str,
     endpoint: &'static str,
     json_body: Option<String>,
 }
@@ -100,6 +110,7 @@ Environment:
 Commands:
   --help, -h                                     Show this help
   version                                        Show ts5250ctl version
+  server-version                                 GET /api/version
   health                                         GET /healthz
   access                                         GET /api/access
   settings                                       GET /api/settings
@@ -119,8 +130,16 @@ Commands:
                                                  POST /api/printers/<handle>/jobs/<job>/decision
   printer close <handle>                         DELETE /api/printers/<handle>
 
-  host <subcommand> [--json <json>]              POST /api/host/... (reads stdin if --json omitted)
-    subcommands: attributes, command, sql, objects, jobs, users, spools, ifs-list, ifs-read"
+  admin sessions                                 GET /api/admin/sessions
+  admin close <handle>                           DELETE /api/admin/sessions/<handle>
+  admin logs                                     GET /api/admin/logs
+
+  host <subcommand> [--json <json>]              POST/GET /api/host/... (reads stdin if --json omitted)
+    subcommands: attributes, signon-verify, command, sql, sql-explain, plans,
+                 objects, jobs, users, spools, members, action, program, pcml-parse, pcml-call,
+                 dtaq-attributes, dtaq-send, dtaq-receive, dtaq-create, dtaq-clear, dtaq-delete,
+                 ifs-limits, ifs-list, ifs-read, ifs-write, ifs-mkdir, ifs-rename, ifs-delete,
+                 spool-read, spool-html, spool-pdf, spool-delete"
 }
 
 fn parse_args(
@@ -183,6 +202,12 @@ fn parse_args(
             }
             Command::Version
         }
+        "server-version" => {
+            if rest.len() != 1 {
+                return Err(CliError("server-version takes no arguments".to_owned()));
+            }
+            Command::ServerVersion
+        }
         "health" => {
             if rest.len() != 1 {
                 return Err(CliError("health takes no arguments".to_owned()));
@@ -204,6 +229,7 @@ fn parse_args(
         "terminal" => Command::Terminal(parse_terminal_args(&rest[1..])?),
         "printer" => Command::Printer(parse_printer_args(&rest[1..])?),
         "host" => Command::Host(parse_host_args(&rest[1..])?),
+        "admin" => Command::Admin(parse_admin_args(&rest[1..])?),
         other => return Err(CliError(format!("unknown command: {other}"))),
     };
 
@@ -212,6 +238,17 @@ fn parse_args(
         bearer,
         command,
     })
+}
+
+fn validate_handle(handle: &str) -> Result<String, CliError> {
+    if handle.is_empty()
+        || handle
+            .chars()
+            .any(|c| c.is_whitespace() || matches!(c, '\r' | '\n' | '/' | '?' | '#'))
+    {
+        return Err(CliError("invalid handle".to_owned()));
+    }
+    Ok(handle.to_owned())
 }
 
 fn parse_optional_scope(rest: &[String]) -> Result<Option<String>, CliError> {
@@ -250,30 +287,30 @@ fn parse_terminal_args(args: &[String]) -> Result<TerminalCmd, CliError> {
             Ok(TerminalCmd::Connect { session, scope })
         }
         "snapshot" => {
-            if args.len() != 2 || args[1].is_empty() {
+            if args.len() != 2 {
                 return Err(CliError("terminal snapshot requires <handle>".to_owned()));
             }
             Ok(TerminalCmd::Snapshot {
-                handle: args[1].clone(),
+                handle: validate_handle(&args[1])?,
             })
         }
         "input" => {
-            if args.len() != 3 || args[1].is_empty() || args[2].is_empty() {
+            if args.len() != 3 || args[2].is_empty() {
                 return Err(CliError(
                     "terminal input requires <handle> <json>".to_owned(),
                 ));
             }
             Ok(TerminalCmd::Input {
-                handle: args[1].clone(),
+                handle: validate_handle(&args[1])?,
                 body: args[2].clone(),
             })
         }
         "disconnect" => {
-            if args.len() != 2 || args[1].is_empty() {
+            if args.len() != 2 {
                 return Err(CliError("terminal disconnect requires <handle>".to_owned()));
             }
             Ok(TerminalCmd::Disconnect {
-                handle: args[1].clone(),
+                handle: validate_handle(&args[1])?,
             })
         }
         other => Err(CliError(format!("unknown terminal subcommand: {other}"))),
@@ -303,19 +340,20 @@ fn parse_printer_args(args: &[String]) -> Result<PrinterCmd, CliError> {
             Ok(PrinterCmd::Open { session, scope })
         }
         "jobs" => {
-            if args.len() != 2 || args[1].is_empty() {
+            if args.len() != 2 {
                 return Err(CliError("printer jobs requires <handle>".to_owned()));
             }
             Ok(PrinterCmd::Jobs {
-                handle: args[1].clone(),
+                handle: validate_handle(&args[1])?,
             })
         }
         "decision" => {
-            if args.len() != 4 || args[1].is_empty() {
+            if args.len() != 4 {
                 return Err(CliError(
                     "printer decision requires <handle> <job> <written|cancel>".to_owned(),
                 ));
             }
+            let handle = validate_handle(&args[1])?;
             let job: u64 = args[2]
                 .parse()
                 .map_err(|_| CliError("<job> must be a non-negative integer".to_owned()))?;
@@ -328,43 +366,106 @@ fn parse_printer_args(args: &[String]) -> Result<PrinterCmd, CliError> {
                 }
             };
             Ok(PrinterCmd::Decision {
-                handle: args[1].clone(),
+                handle,
                 job,
                 choice,
             })
         }
         "close" => {
-            if args.len() != 2 || args[1].is_empty() {
+            if args.len() != 2 {
                 return Err(CliError("printer close requires <handle>".to_owned()));
             }
             Ok(PrinterCmd::Close {
-                handle: args[1].clone(),
+                handle: validate_handle(&args[1])?,
             })
         }
         other => Err(CliError(format!("unknown printer subcommand: {other}"))),
     }
 }
 
+fn parse_admin_args(args: &[String]) -> Result<AdminCmd, CliError> {
+    let Some(sub) = args.first().map(String::as_str) else {
+        return Err(CliError(
+            "admin requires a subcommand (sessions|close|logs)".to_owned(),
+        ));
+    };
+    match sub {
+        "sessions" => {
+            if args.len() != 1 {
+                return Err(CliError("admin sessions takes no arguments".to_owned()));
+            }
+            Ok(AdminCmd::Sessions)
+        }
+        "close" => {
+            if args.len() != 2 {
+                return Err(CliError("admin close requires <handle>".to_owned()));
+            }
+            Ok(AdminCmd::Close {
+                handle: validate_handle(&args[1])?,
+            })
+        }
+        "logs" => {
+            if args.len() != 1 {
+                return Err(CliError("admin logs takes no arguments".to_owned()));
+            }
+            Ok(AdminCmd::Logs)
+        }
+        other => Err(CliError(format!("unknown admin subcommand: {other}"))),
+    }
+}
+
 fn parse_host_args(args: &[String]) -> Result<HostCmd, CliError> {
     let Some(sub) = args.first().map(String::as_str) else {
         return Err(CliError(
-            "host requires a subcommand (attributes|command|sql|objects|jobs|users|spools|ifs-list|ifs-read)"
-                .to_owned(),
+            "host requires a subcommand (see --help for full list)".to_owned(),
         ));
     };
-    let endpoint = match sub {
-        "attributes" => "/api/host/attributes",
-        "command" => "/api/host/command",
-        "sql" => "/api/host/sql/query",
-        "objects" => "/api/host/lists/objects",
-        "jobs" => "/api/host/lists/jobs",
-        "users" => "/api/host/lists/users",
-        "spools" => "/api/host/lists/spools",
-        "ifs-list" => "/api/host/ifs/list",
-        "ifs-read" => "/api/host/ifs/read",
+    let (method, endpoint) = match sub {
+        "attributes" => ("POST", "/api/host/attributes"),
+        "signon-verify" => ("POST", "/api/host/signon/verify"),
+        "command" => ("POST", "/api/host/command"),
+        "sql" => ("POST", "/api/host/sql/query"),
+        "sql-explain" => ("POST", "/api/host/sql/explain"),
+        "plans" => ("POST", "/api/host/plans"),
+        "objects" => ("POST", "/api/host/lists/objects"),
+        "jobs" => ("POST", "/api/host/lists/jobs"),
+        "users" => ("POST", "/api/host/lists/users"),
+        "spools" => ("POST", "/api/host/lists/spools"),
+        "members" => ("POST", "/api/host/lists/members"),
+        "action" => ("POST", "/api/host/action"),
+        "program" => ("POST", "/api/host/program"),
+        "pcml-parse" => ("POST", "/api/host/pcml/parse"),
+        "pcml-call" => ("POST", "/api/host/pcml/call"),
+        "dtaq-attributes" => ("POST", "/api/host/dtaq/attributes"),
+        "dtaq-send" => ("POST", "/api/host/dtaq/send"),
+        "dtaq-receive" => ("POST", "/api/host/dtaq/receive"),
+        "dtaq-create" => ("POST", "/api/host/dtaq/create"),
+        "dtaq-clear" => ("POST", "/api/host/dtaq/clear"),
+        "dtaq-delete" => ("POST", "/api/host/dtaq/delete"),
+        "ifs-limits" => ("GET", "/api/host/ifs/limits"),
+        "ifs-list" => ("POST", "/api/host/ifs/list"),
+        "ifs-read" => ("POST", "/api/host/ifs/read"),
+        "ifs-write" => ("POST", "/api/host/ifs/write"),
+        "ifs-mkdir" => ("POST", "/api/host/ifs/mkdir"),
+        "ifs-rename" => ("POST", "/api/host/ifs/rename"),
+        "ifs-delete" => ("POST", "/api/host/ifs/delete"),
+        "spool-read" => ("POST", "/api/host/spool/read"),
+        "spool-html" => ("POST", "/api/host/spool/html"),
+        "spool-pdf" => ("POST", "/api/host/spool/pdf"),
+        "spool-delete" => ("POST", "/api/host/spool/delete"),
         other => return Err(CliError(format!("unknown host subcommand: {other}"))),
     };
     let rest = &args[1..];
+    if method == "GET" {
+        if !rest.is_empty() {
+            return Err(CliError(format!("host {sub} takes no arguments")));
+        }
+        return Ok(HostCmd {
+            method,
+            endpoint,
+            json_body: None,
+        });
+    }
     let json_body = if rest.is_empty() {
         None
     } else if rest.len() == 2 && rest[0] == "--json" {
@@ -375,6 +476,7 @@ fn parse_host_args(args: &[String]) -> Result<HostCmd, CliError> {
         ));
     };
     Ok(HostCmd {
+        method,
         endpoint,
         json_body,
     })
@@ -607,6 +709,7 @@ fn run(config: CliConfig) -> Result<ExitCode, CliError> {
 
     let (method, path, body): (&str, String, Option<Vec<u8>>) = match config.command {
         Command::Help | Command::Version => unreachable!(),
+        Command::ServerVersion => ("GET", "/api/version".to_owned(), None),
         Command::Health => ("GET", "/healthz".to_owned(), None),
         Command::Access => ("GET", "/api/access".to_owned(), None),
         Command::Settings => ("GET", "/api/settings".to_owned(), None),
@@ -649,16 +752,27 @@ fn run(config: CliConfig) -> Result<ExitCode, CliError> {
             ),
             PrinterCmd::Close { handle } => ("DELETE", format!("/api/printers/{handle}"), None),
         },
+        Command::Admin(cmd) => match cmd {
+            AdminCmd::Sessions => ("GET", "/api/admin/sessions".to_owned(), None),
+            AdminCmd::Close { handle } => {
+                ("DELETE", format!("/api/admin/sessions/{handle}"), None)
+            }
+            AdminCmd::Logs => ("GET", "/api/admin/logs".to_owned(), None),
+        },
         Command::Host(cmd) => {
-            let raw = match cmd.json_body {
-                Some(text) => text,
-                None => read_json_stdin()?,
-            };
-            (
-                "POST",
-                cmd.endpoint.to_owned(),
-                Some(validate_json_object(&raw)?),
-            )
+            if cmd.method == "GET" {
+                (cmd.method, cmd.endpoint.to_owned(), None)
+            } else {
+                let raw = match cmd.json_body {
+                    Some(text) => text,
+                    None => read_json_stdin()?,
+                };
+                (
+                    cmd.method,
+                    cmd.endpoint.to_owned(),
+                    Some(validate_json_object(&raw)?),
+                )
+            }
         }
     };
 
@@ -842,22 +956,45 @@ mod tests {
 
     #[test]
     fn parse_host_commands_and_endpoints() {
-        let cases = [
+        let post_cases = [
             ("attributes", "/api/host/attributes"),
+            ("signon-verify", "/api/host/signon/verify"),
             ("command", "/api/host/command"),
             ("sql", "/api/host/sql/query"),
+            ("sql-explain", "/api/host/sql/explain"),
+            ("plans", "/api/host/plans"),
             ("objects", "/api/host/lists/objects"),
             ("jobs", "/api/host/lists/jobs"),
             ("users", "/api/host/lists/users"),
             ("spools", "/api/host/lists/spools"),
+            ("members", "/api/host/lists/members"),
+            ("action", "/api/host/action"),
+            ("program", "/api/host/program"),
+            ("pcml-parse", "/api/host/pcml/parse"),
+            ("pcml-call", "/api/host/pcml/call"),
+            ("dtaq-attributes", "/api/host/dtaq/attributes"),
+            ("dtaq-send", "/api/host/dtaq/send"),
+            ("dtaq-receive", "/api/host/dtaq/receive"),
+            ("dtaq-create", "/api/host/dtaq/create"),
+            ("dtaq-clear", "/api/host/dtaq/clear"),
+            ("dtaq-delete", "/api/host/dtaq/delete"),
             ("ifs-list", "/api/host/ifs/list"),
             ("ifs-read", "/api/host/ifs/read"),
+            ("ifs-write", "/api/host/ifs/write"),
+            ("ifs-mkdir", "/api/host/ifs/mkdir"),
+            ("ifs-rename", "/api/host/ifs/rename"),
+            ("ifs-delete", "/api/host/ifs/delete"),
+            ("spool-read", "/api/host/spool/read"),
+            ("spool-html", "/api/host/spool/html"),
+            ("spool-pdf", "/api/host/spool/pdf"),
+            ("spool-delete", "/api/host/spool/delete"),
         ];
-        for (sub, expected_path) in cases {
+        for (sub, expected_path) in post_cases {
             let cfg = parse_args(&s(&["host", sub, "--json", "{}"]), None, None).unwrap();
             assert_eq!(
                 cfg.command,
                 Command::Host(HostCmd {
+                    method: "POST",
                     endpoint: expected_path,
                     json_body: Some("{}".to_owned()),
                 })
@@ -866,12 +1003,59 @@ mod tests {
             assert_eq!(
                 stdin_cfg.command,
                 Command::Host(HostCmd {
+                    method: "POST",
                     endpoint: expected_path,
                     json_body: None,
                 })
             );
         }
+        let limits_cfg = parse_args(&s(&["host", "ifs-limits"]), None, None).unwrap();
+        assert_eq!(
+            limits_cfg.command,
+            Command::Host(HostCmd {
+                method: "GET",
+                endpoint: "/api/host/ifs/limits",
+                json_body: None,
+            })
+        );
+        assert!(parse_args(&s(&["host", "ifs-limits", "--json", "{}"]), None, None).is_err());
         assert!(parse_args(&s(&["host", "unknown"]), None, None).is_err());
+    }
+
+    #[test]
+    fn parse_admin_server_version_and_handle_validation() {
+        assert_eq!(
+            parse_args(&s(&["server-version"]), None, None)
+                .unwrap()
+                .command,
+            Command::ServerVersion
+        );
+        assert_eq!(
+            parse_args(&s(&["admin", "sessions"]), None, None)
+                .unwrap()
+                .command,
+            Command::Admin(AdminCmd::Sessions)
+        );
+        assert_eq!(
+            parse_args(&s(&["admin", "close", "abc123"]), None, None)
+                .unwrap()
+                .command,
+            Command::Admin(AdminCmd::Close {
+                handle: "abc123".to_owned(),
+            })
+        );
+        assert_eq!(
+            parse_args(&s(&["admin", "logs"]), None, None)
+                .unwrap()
+                .command,
+            Command::Admin(AdminCmd::Logs)
+        );
+
+        for bad in ["", "a b", "a/b", "a?b", "a#b", "a\rb", "a\nb"] {
+            assert!(parse_args(&s(&["terminal", "snapshot", bad]), None, None).is_err());
+            assert!(parse_args(&s(&["printer", "jobs", bad]), None, None).is_err());
+            assert!(parse_args(&s(&["admin", "close", bad]), None, None).is_err());
+        }
     }
 
     #[test]

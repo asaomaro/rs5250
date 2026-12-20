@@ -8,9 +8,10 @@ use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use std::{path::PathBuf, thread, time::Duration};
+#[cfg(target_os = "macos")]
+use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::{
     Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
-    menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder},
     webview::{NewWindowResponse, PageLoadEvent},
 };
 use ts5250_server::{RunningServer, ServerOptions};
@@ -209,8 +210,21 @@ fn start_worker(
     })
 }
 
-/// 標準の編集・表示・ウィンドウメニューを構築する（macOS WKWebView の Cmd+C/V/A を含む）。
+#[cfg(target_os = "macos")]
+/// macOS WKWebView 用の標準メニュー（App/Edit/View/Window）を構築する。
+/// Linux/Windows では端末入力の Ctrl+C/V/X/A/Z/W/R を奪わないためメニューバーを付けない。
+/// Reload には Vue の reloadGuard をバイパスしないようアクセラレータを割り当てない。
 fn build_app_menu(app: &tauri::App) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    let app_menu = SubmenuBuilder::new(app, "ts5250")
+        .item(&PredefinedMenuItem::about(app, None, None)?)
+        .separator()
+        .item(&PredefinedMenuItem::hide(app, None)?)
+        .item(&PredefinedMenuItem::hide_others(app, None)?)
+        .item(&PredefinedMenuItem::show_all(app, None)?)
+        .separator()
+        .item(&PredefinedMenuItem::quit(app, None)?)
+        .build()?;
+
     let edit_menu = SubmenuBuilder::new(app, "Edit")
         .item(&PredefinedMenuItem::undo(app, None)?)
         .item(&PredefinedMenuItem::redo(app, None)?)
@@ -221,9 +235,7 @@ fn build_app_menu(app: &tauri::App) -> tauri::Result<tauri::menu::Menu<tauri::Wr
         .item(&PredefinedMenuItem::select_all(app, None)?)
         .build()?;
 
-    let reload_item = MenuItemBuilder::with_id("view-reload", "Reload")
-        .accelerator("CmdOrCtrl+R")
-        .build(app)?;
+    let reload_item = MenuItemBuilder::with_id("view-reload", "Reload").build(app)?;
     let view_menu = SubmenuBuilder::new(app, "View").item(&reload_item).build()?;
 
     let window_menu = SubmenuBuilder::new(app, "Window")
@@ -231,22 +243,8 @@ fn build_app_menu(app: &tauri::App) -> tauri::Result<tauri::menu::Menu<tauri::Wr
         .item(&PredefinedMenuItem::close_window(app, None)?)
         .build()?;
 
-    let builder = MenuBuilder::new(app);
-    #[cfg(target_os = "macos")]
-    let builder = {
-        let app_menu = SubmenuBuilder::new(app, "ts5250")
-            .item(&PredefinedMenuItem::about(app, None, None)?)
-            .separator()
-            .item(&PredefinedMenuItem::hide(app, None)?)
-            .item(&PredefinedMenuItem::hide_others(app, None)?)
-            .item(&PredefinedMenuItem::show_all(app, None)?)
-            .separator()
-            .item(&PredefinedMenuItem::quit(app, None)?)
-            .build()?;
-        builder.item(&app_menu)
-    };
-
-    builder
+    MenuBuilder::new(app)
+        .item(&app_menu)
         .item(&edit_menu)
         .item(&view_menu)
         .item(&window_menu)
@@ -290,17 +288,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let setup_session = session.clone();
     let worker_slot = worker.clone();
     let signal_for_worker = signal.clone();
-    let app = tauri::Builder::default()
-        .on_menu_event(|app, event| {
-            if event.id().as_ref() == "view-reload"
-                && let Some(window) = app.get_webview_window("main")
-            {
-                let _ = window.reload();
-            }
-        })
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_menu_event(|app, event| {
+        if event.id().as_ref() == "view-reload"
+            && let Some(window) = app.get_webview_window("main")
+        {
+            let _ = window.reload();
+        }
+    });
+    let app = builder
         .setup(move |app| {
-            let menu = build_app_menu(app)?;
-            app.set_menu(menu)?;
+            #[cfg(target_os = "macos")]
+            {
+                let menu = build_app_menu(app)?;
+                app.set_menu(menu)?;
+            }
             let nav_session = setup_session.clone();
             let load_session = setup_session.clone();
             let title_session = setup_session.clone();

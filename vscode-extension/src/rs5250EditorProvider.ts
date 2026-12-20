@@ -5,7 +5,7 @@
 
 import { parseDocument, serializeDocument, type Rs5250Document } from "./schema.js";
 import type { ExtensionSecretCrypto } from "./secretCrypto.js";
-import { buildWebviewHtml } from "./webviewHtml.js";
+import { buildErrorWebviewHtml, buildWebviewHtml } from "./webviewHtml.js";
 
 export interface EditorProviderDeps {
   secretCrypto: ExtensionSecretCrypto;
@@ -82,16 +82,41 @@ export class Rs5250EditorProvider {
   async resolveCustomTextEditor(
     document: TextDocumentLike,
     webviewPanel: WebviewPanelLike
-  ): Promise<Rs5250Document> {
-    const parsed = parseDocument(document.getText());
-    const { port } = await this.deps.acquireService();
+  ): Promise<Rs5250Document | undefined> {
+    let parsed: Rs5250Document;
+    try {
+      parsed = parseDocument(document.getText());
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.deps.log(`Invalid rs5250 document (${document.uri.fsPath}): ${message}`);
+      webviewPanel.webview.options = { enableScripts: false };
+      webviewPanel.title = "Invalid rs5250 Document";
+      webviewPanel.webview.html = buildErrorWebviewHtml(message);
+      return undefined;
+    }
 
+    let disposed = false;
+    let acquired = false;
     let released = false;
-    webviewPanel.onDidDispose(() => {
+    const releaseOnce = () => {
       if (released) return;
       released = true;
       void this.deps.releaseService();
+    };
+
+    webviewPanel.onDidDispose(() => {
+      disposed = true;
+      if (acquired) {
+        releaseOnce();
+      }
     });
+
+    const { port } = await this.deps.acquireService();
+    acquired = true;
+    if (disposed) {
+      releaseOnce();
+      return undefined;
+    }
 
     webviewPanel.webview.options = { enableScripts: true };
     webviewPanel.title = parsed.label;

@@ -112,6 +112,24 @@ impl Authority {
             .collect())
     }
 
+    pub fn has_own_bearer(&self, principal: &Principal) -> Result<bool, Error> {
+        let actor = self.check_owner(principal)?;
+        let state = self.state()?;
+        let active = state.active(actor, std::time::Instant::now())?;
+        let target_id = match &active.actor {
+            crate::settings::Actor::Administrator(id) | crate::settings::Actor::User(id) => id,
+            crate::settings::Actor::Local => return Ok(false),
+        };
+        let Some(accounts) = state.accounts.as_ref() else {
+            return Ok(false);
+        };
+        Ok(accounts
+            .accounts
+            .iter()
+            .find(|a| a.id == *target_id)
+            .is_some_and(|a| a.bearer_digest.is_some()))
+    }
+
     pub async fn begin_account_update(
         &self,
         principal: &Principal,

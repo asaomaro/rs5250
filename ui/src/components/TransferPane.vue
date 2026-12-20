@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { csvBlob, csvFileName, toCsv } from "../csv.js";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
+import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import { isHostApiCancelled, nativeHostApi } from "../native/host-api.js";
 import { isFileDrag } from "../dnd.js";
 import { useColumnWidths } from "../composables/useColumnWidths.js";
 // 実体（`@ts5250/hostserver`）から取る。`import type` なので実行時にもバンドルにも入らない
@@ -53,10 +57,21 @@ type UploadPhase = "idle" | "parsing" | "parse-failed" | "preview" | "sending" |
 const phase = ref<UploadPhase>("idle");
 
 const fileName = ref("");
+const rawCsv = ref("");
 const header = ref<string[]>([]);
 const rows = ref<string[][]>([]);
 const parseError = ref("");
 const dragging = ref(false);
+let activeController: AbortController | undefined;
+
+function cancelAll(): void {
+  activeController?.abort();
+  activeController = undefined;
+}
+
+onUnmounted(() => {
+  cancelAll();
+});
 
 /**
  * 拒否理由。**core の型をそのまま使う**——手で写すと種類を足したときに
@@ -113,6 +128,7 @@ const estimatedTrips = computed(() =>
 function reset(): void {
   phase.value = "idle";
   fileName.value = "";
+  rawCsv.value = "";
   header.value = [];
   rows.value = [];
   parseError.value = "";
@@ -156,6 +172,7 @@ async function loadFile(f: File): Promise<void> {
   fileName.value = f.name;
   try {
     const text = await f.text();
+    rawCsv.value = text;
     // 解析は core の実装を使う（web-ui と MCP で行番号の数え方をずらさない）
     const parsed = parseCsv(text);
     header.value = parsed.header;
@@ -169,40 +186,56 @@ async function loadFile(f: File): Promise<void> {
 
 // ---- 取り込み ----
 async function upload(): Promise<void> {
-  if (!props.system || !targetOk.value || rows.value.length === 0) return;
+  if (!props.system) {
+    rejections.value = [{ kind: "other", value: MSG_SYSTEM_GONE }];
+    phase.value = "rejected";
+    return;
+  }
+  if (!targetOk.value || rows.value.length === 0) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    rejections.value = [{ kind: "other", value: e instanceof Error ? e.message : String(e) }];
+    phase.value = "rejected";
+    return;
+  }
+  cancelAll();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
   phase.value = "sending";
   rejections.value = [];
   result.value = undefined;
+  const started = Date.now();
   await run(async () => {
     try {
-      const res = await fetch("/api/host/upload", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          source: { system: props.system },
+      const data = await nativeHostApi.uploadCsv(
+        props.system!,
+        credentials,
+        {
           library: library.value.trim().toUpperCase(),
-          file: file.value.trim().toUpperCase(),
-          columns: header.value,
-          rows: rows.value,
-          ...(emptyAsNull.value ? { emptyAsNull: true } : {})
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        rejections.value = data.rejections ?? [];
-        rejectTruncated.value = Boolean(data.truncated);
-        // 拒否理由が付かない失敗（接続不可など）も「1 行も書いていない」側に寄せる
-        if (rejections.value.length === 0) {
-          rejections.value = [{ kind: "other", value: data.error ?? "取り込めませんでした" }];
-        }
-        phase.value = "rejected";
+          table: file.value.trim().toUpperCase(),
+          csv: rawCsv.value
+        },
+        controller.signal
+      );
+      result.value = {
+        committedRows: data.committed_rows,
+        batchSize: Math.max(data.committed_rows, 1),
+        ms: Date.now() - started
+      };
+      phase.value = "done";
+    } catch (e) {
+      if (isHostApiCancelled(e)) {
+        phase.value = "preview";
         return;
       }
-      result.value = data;
-      phase.value = data.uncertainRange ? "partial" : "done";
-    } catch (e) {
       rejections.value = [{ kind: "other", value: e instanceof Error ? e.message : String(e) }];
       phase.value = "rejected";
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
     }
   });
 }
@@ -213,7 +246,22 @@ const downloadColumns = ref<string[]>([]);
 const downloadError = ref("");
 
 async function download(): Promise<void> {
-  if (!props.system || !targetOk.value) return;
+  if (!props.system) {
+    downloadError.value = MSG_SYSTEM_GONE;
+    return;
+  }
+  if (!targetOk.value) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    downloadError.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  cancelAll();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
   downloadError.value = "";
   downloadRows.value = [];
   await run(async () => {
@@ -224,20 +272,30 @@ async function download(): Promise<void> {
     const cond = where.value.trim();
     const sql = `SELECT * FROM ${lib}.${tbl}${cond ? ` WHERE ${cond}` : ""}`;
     try {
-      const res = await fetch("/api/host/sql", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ source: { system: props.system }, sql, maxRows: 1000 })
+      const data = await nativeHostApi.querySql(
+        props.system!,
+        credentials,
+        { sql, max_rows: 1000 },
+        controller.signal
+      );
+      const cols =
+        data.columns.length > 0
+          ? data.columns.map((c, idx) => c.name || `COL_${idx + 1}`)
+          : (data.rows[0]?.map((_, i) => `COL_${i + 1}`) ?? []);
+      downloadColumns.value = cols;
+      downloadRows.value = data.rows.map((vals) => {
+        const obj: Record<string, unknown> = {};
+        for (let i = 0; i < cols.length; i++) {
+          obj[cols[i]!] = vals[i] ?? null;
+        }
+        return obj;
       });
-      const data = await res.json();
-      if (!res.ok) {
-        downloadError.value = data.error ?? "取得に失敗しました";
-        return;
-      }
-      downloadColumns.value = (data.columns ?? []).map((c: { name: string }) => c.name);
-      downloadRows.value = data.rows ?? [];
     } catch (e) {
+      if (isHostApiCancelled(e)) return;
       downloadError.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
     }
   });
 }
@@ -277,6 +335,7 @@ function rejectionWhere(r: Rejection): string {
 
 <template>
   <div class="transfer admin" tabindex="0" @dragover="onDragOver" @drop="onDrop" @dragleave="dragging = false">
+    <HostCredentialBar :system="props.system" :busy="loading" @cancel="cancelAll" />
     <header>
       <h2>データ転送</h2>
       <div class="seg" role="group" aria-label="転送の向き">
