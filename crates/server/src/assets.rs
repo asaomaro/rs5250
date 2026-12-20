@@ -14,6 +14,7 @@ const MAX_FILES: usize = 4096;
 const MAX_DEPTH: usize = 16;
 const ROOT_FILES: &[&str] = &[
     "index.html",
+    "embed.html",
     "favicon.ico",
     "favicon.svg",
     "apple-touch-icon.png",

@@ -15,7 +15,7 @@ pub(super) const MAX_PDF_BYTES: usize = 4 * 1024 * 1024;
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum PdfError {
+pub(crate) enum PdfError {
     TooLarge,
     UntrustedDirectory,
     Cancelled,
@@ -70,8 +70,22 @@ fn escape_pdf_literal(line: &str) -> String {
     out
 }
 
-/// Render decoded SCS `LogicalPage`s into a bounded, valid PDF 1.4 byte vector using Type1 `/Courier`.
-pub(super) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError> {
+fn encode_utf16be_hex(line: &str) -> String {
+    let mut out = String::with_capacity(line.len().min(MAX_LINE_CHARS) * 4 + 2);
+    for ch in line.chars().take(MAX_LINE_CHARS) {
+        let mut units = [0u16; 2];
+        for unit in ch.encode_utf16(&mut units) {
+            let _ = write!(&mut out, "{unit:04X}");
+        }
+    }
+    out
+}
+
+/// Render decoded SCS `LogicalPage`s into a bounded, valid PDF 1.4 byte vector.
+/// Pure-ASCII lines use Type1 `/Courier` (`/F1`); lines containing non-ASCII / Japanese DBCS
+/// characters use a Type0 CIDFontType0 (`/F2`, `HeiseiKakuGo-W5` / `UniJIS-UTF16-H`) with
+/// UTF-16BE hex strings so Japanese text is preserved without `?` replacement.
+pub(crate) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError> {
     if pages.len() > MAX_PDF_PAGES {
         return Err(PdfError::TooLarge);
     }
@@ -79,10 +93,13 @@ pub(super) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError>
     let active_pages: &[LogicalPage] = if pages.is_empty() { &fallback } else { pages };
 
     let mut out = Vec::with_capacity(4096);
-    push_checked(&mut out, b"%PDF-1.4\n")?;
+    push_checked(&mut out, b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n")?;
 
     let page_count = active_pages.len();
-    let total_objects = 3 + page_count * 2;
+    // Objects 1=Catalog, 2=Pages, 3=Type1 Courier (/F1), 4=Type0 Unicode CJK (/F2),
+    // 5=CIDFontType0 descendant, 6=FontDescriptor. Page objects start at 7.
+    let base_page_obj = 7;
+    let total_objects = (base_page_obj - 1) + page_count * 2;
     let mut offsets = vec![0usize; total_objects + 1];
 
     // 1 0 obj: Catalog
@@ -96,22 +113,43 @@ pub(super) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError>
     offsets[2] = out.len();
     let mut kids = String::new();
     for i in 0..page_count {
-        let page_obj = 4 + i * 2;
+        let page_obj = base_page_obj + i * 2;
         let _ = write!(&mut kids, "{page_obj} 0 R ");
     }
     let pages_obj =
         format!("2 0 obj\n<< /Type /Pages /Kids [ {kids}] /Count {page_count} >>\nendobj\n");
     push_checked(&mut out, pages_obj.as_bytes())?;
 
-    // 3 0 obj: Standard Type1 Courier Font
+    // 3 0 obj: Standard Type1 Courier Font (/F1 for pure ASCII)
     offsets[3] = out.len();
     push_checked(
         &mut out,
         b"3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n",
     )?;
 
+    // 4 0 obj: Type0 Unicode Japanese Font (/F2 for DBCS/non-ASCII lines)
+    offsets[4] = out.len();
+    push_checked(
+        &mut out,
+        b"4 0 obj\n<< /Type /Font /Subtype /Type0 /BaseFont /HeiseiKakuGo-W5 /Encoding /UniJIS-UTF16-H /DescendantFonts [ 5 0 R ] >>\nendobj\n",
+    )?;
+
+    // 5 0 obj: CIDFontType0 descendant
+    offsets[5] = out.len();
+    push_checked(
+        &mut out,
+        b"5 0 obj\n<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HeiseiKakuGo-W5 /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 6 >> /DW 1000 /FontDescriptor 6 0 R >>\nendobj\n",
+    )?;
+
+    // 6 0 obj: FontDescriptor
+    offsets[6] = out.len();
+    push_checked(
+        &mut out,
+        b"6 0 obj\n<< /Type /FontDescriptor /FontName /HeiseiKakuGo-W5 /Flags 4 /FontBBox [-92 -250 1010 922] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 737 /StemV 93 >>\nendobj\n",
+    )?;
+
     for (i, page) in active_pages.iter().enumerate() {
-        let page_obj_id = 4 + i * 2;
+        let page_obj_id = base_page_obj + i * 2;
         let content_obj_id = page_obj_id + 1;
         let landscape = page.cols > 80;
         let (width, height): (u32, u32) = if landscape { (842, 595) } else { (595, 842) };
@@ -120,6 +158,7 @@ pub(super) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError>
         let start_y: f32 = (height as f32) - 36.0;
 
         let mut stream = String::with_capacity(256);
+        let mut active_font = 1u8;
         let _ = writeln!(
             &mut stream,
             "BT\n/F1 {font_size:.1} Tf\n{leading:.1} TL\n24 {start_y:.1} Td"
@@ -128,18 +167,26 @@ pub(super) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError>
             if out.len().saturating_add(stream.len()) > MAX_PDF_BYTES {
                 return Err(PdfError::TooLarge);
             }
-            let escaped = escape_pdf_literal(line);
-            if line_idx == 0 {
-                let _ = writeln!(&mut stream, "({escaped}) Tj");
+            let use_unicode = !line.is_ascii();
+            let target_font = if use_unicode { 2u8 } else { 1u8 };
+            if target_font != active_font {
+                let _ = writeln!(&mut stream, "/F{target_font} {font_size:.1} Tf");
+                active_font = target_font;
+            }
+            let prefix = if line_idx == 0 { "" } else { "T* " };
+            if use_unicode {
+                let hex = encode_utf16be_hex(line);
+                let _ = writeln!(&mut stream, "{prefix}<{hex}> Tj");
             } else {
-                let _ = writeln!(&mut stream, "T* ({escaped}) Tj");
+                let escaped = escape_pdf_literal(line);
+                let _ = writeln!(&mut stream, "{prefix}({escaped}) Tj");
             }
         }
         stream.push_str("ET\n");
 
         offsets[page_obj_id] = out.len();
         let page_obj = format!(
-            "{page_obj_id} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << /Font << /F1 3 0 R >> >> /Contents {content_obj_id} 0 R >>\nendobj\n"
+            "{page_obj_id} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_obj_id} 0 R >>\nendobj\n"
         );
         push_checked(&mut out, page_obj.as_bytes())?;
 
@@ -278,10 +325,24 @@ mod tests {
         let text = String::from_utf8_lossy(&pdf);
         assert!(text.starts_with("%PDF-1.4\n"));
         assert!(text.contains("/BaseFont /Courier"));
+        assert!(text.contains("/BaseFont /HeiseiKakuGo-W5"));
         assert!(text.contains("(INVOICE \\(001\\) \\\\ TEST) Tj"));
         assert!(text.contains("T* (AMOUNT: 123.45) Tj"));
-        assert!(text.contains("\nxref\n0 6\n"));
+        assert!(text.contains("\nxref\n0 9\n"));
         assert!(text.ends_with("%%EOF\n"));
+
+        // Non-ASCII / Japanese DBCS lines use /F2 UTF-16BE hex strings instead of '?'
+        let jp_page = LogicalPage {
+            rows: 66,
+            cols: 80,
+            lines: vec!["請求書 日本語テスト".to_string()],
+            ..LogicalPage::default()
+        };
+        let jp_pdf = render_scs_pdf(&[jp_page]).unwrap();
+        let jp_text = String::from_utf8_lossy(&jp_pdf);
+        assert!(jp_text.contains("/F2 9.5 Tf"));
+        assert!(jp_text.contains("<8ACB6C4266F8002065E5672C8A9E30C630B930C8> Tj"));
+        assert!(!jp_text.contains("???"));
 
         // Over page limit rejected
         let too_many = vec![LogicalPage::default(); MAX_PDF_PAGES + 1];

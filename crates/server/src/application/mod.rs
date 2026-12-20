@@ -2,6 +2,7 @@
 //! Managed writes own their work independently of the caller's response channel.
 mod access;
 mod accounts;
+mod admin;
 mod hllapi;
 mod host;
 mod macros;
@@ -46,6 +47,7 @@ pub(super) struct Api {
     printers: Arc<printer::Registry>,
     host: Arc<host::Registry>,
     hllapi: Arc<hllapi::State>,
+    audit: Arc<admin::AuditLog>,
 }
 
 impl Api {
@@ -65,12 +67,14 @@ impl Api {
             printers,
             host: Arc::new(host::Registry::default()),
             hllapi: Arc::new(hllapi::State::default()),
+            audit: Arc::new(admin::AuditLog::default()),
         }
     }
 
     pub(super) fn routes(&self, direct_terminal: Option<Arc<Terminal>>) -> Router {
         let mut routes = access::routes(self.clone())
             .merge(accounts::routes(self.clone()))
+            .merge(admin::routes(self.clone()))
             .merge(settings::routes(self.clone()))
             .merge(macros::routes(self.clone()))
             .merge(printers::routes(self.clone()))

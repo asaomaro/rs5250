@@ -3,7 +3,7 @@ mod association;
 pub(crate) use association::AssociatedUse;
 mod decision;
 mod os_print;
-mod pdf;
+pub(crate) mod pdf;
 mod report;
 
 use crate::{
@@ -486,6 +486,24 @@ impl Entry {
             .ok_or(Error::Missing)?;
         let bytes = report.artifact.clone().ok_or(Error::Missing)?;
         publish(report.summary.format, bytes)
+    }
+
+    pub(crate) fn publish_pdf<T>(
+        &self,
+        job: u64,
+        publish: impl FnOnce(Bytes) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let current = self.state.lock().map_err(|_| Error::Unavailable)?;
+        if current.closing || current.hidden || !*self.claimed.borrow() {
+            return Err(Error::Missing);
+        }
+        let report = current
+            .reports
+            .iter()
+            .find(|report| report.summary.id == job)
+            .ok_or(Error::Missing)?;
+        let bytes = report.pdf.clone().ok_or(Error::Missing)?;
+        publish(bytes)
     }
 
     pub(crate) fn publish_receipt<T>(&self, publish: impl FnOnce() -> T) -> Result<T, Error> {

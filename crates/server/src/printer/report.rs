@@ -58,6 +58,7 @@ pub(super) struct ReportSummary {
 pub(super) struct Report {
     pub(super) summary: ReportSummary,
     pub(super) artifact: Option<Bytes>,
+    pub(super) pdf: Option<Bytes>,
     pub(super) token: Option<PrinterOutputToken>,
 }
 
@@ -80,7 +81,7 @@ impl Report {
         };
         let job_id = job.id.get();
         let print_timeout = effective_print_timeout();
-        let (format, pages, truncated, artifact, auto_pdf, auto_print) = match job.decoded.content {
+        let (format, pages, truncated, artifact, pdf, auto_pdf, auto_print) = match job.decoded.content {
             PrinterContent::Scs {
                 pages,
                 truncated_tail,
@@ -96,22 +97,26 @@ impl Report {
                             let render = tokio::task::spawn_blocking(move || {
                                 // A delayed renderer still owns its CPU slot after the report times out.
                                 let _permit = permit;
-                                render_spool_html_with_limits(
+                                let html = render_spool_html_with_limits(
                                     &pages,
                                     &SpoolHtmlMeta::default(),
                                     &SpoolHtmlStyle::default(),
                                     SCS_LIMITS,
                                 )
                                 .ok()
-                                .map(|html| Bytes::from(html.into_bytes().into_boxed_slice()))
+                                .map(|html| Bytes::from(html.into_bytes().into_boxed_slice()));
+                                let pdf = render_scs_pdf(&pages)
+                                    .ok()
+                                    .map(|bytes| Bytes::from(bytes.into_boxed_slice()));
+                                (html, pdf)
                             });
                             time::timeout(Duration::from_secs(2), render)
                                 .await
                                 .ok()
                                 .and_then(Result::ok)
-                                .flatten()
+                                .unwrap_or((None, None))
                         }
-                        Err(_) => None,
+                        Err(_) => (None, None),
                     }
                 };
                 // Run auto-PDF and/or auto-print in an isolated spawn_blocking so PDF is rendered once.
@@ -173,12 +178,13 @@ impl Report {
                         ),
                     }
                 };
-                let (artifact, (auto_pdf, auto_print)) = tokio::join!(html_fut, auto_fut);
+                let ((artifact, pdf), (auto_pdf, auto_print)) = tokio::join!(html_fut, auto_fut);
                 (
                     Format::Scs,
                     Some(count),
                     truncated_tail,
                     artifact,
+                    pdf,
                     auto_pdf,
                     auto_print,
                 )
@@ -208,6 +214,7 @@ impl Report {
                     false,
                     Some(raw_artifact),
                     None,
+                    None,
                     auto_print,
                 )
             }
@@ -225,6 +232,7 @@ impl Report {
                 auto_print,
             },
             artifact,
+            pdf,
             token,
         }
     }

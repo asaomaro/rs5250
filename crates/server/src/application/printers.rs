@@ -38,6 +38,7 @@ pub(super) fn routes(api: Api) -> Router {
         .route("/printers/{handle}", get(snapshot).delete(disconnect))
         .route("/printers/{handle}/jobs/{job}/preview", get(preview))
         .route("/printers/{handle}/jobs/{job}/file", get(file))
+        .route("/printers/{handle}/jobs/{job}/pdf", get(pdf_file))
         .route("/printers/{handle}/jobs/{job}/decision", post(decide))
         .with_state(api)
 }
@@ -132,6 +133,36 @@ async fn file(
     job: Job,
 ) -> Result<Response, ApiError> {
     report(&api, access, job, false)
+}
+
+async fn pdf_file(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    job: Job,
+) -> Result<Response, ApiError> {
+    let (actor, entry, job_id) = find_job(&api, access, job)?;
+    let permit = api.printers.reserve_body()?;
+    Ok(entry.publish_pdf(job_id, |bytes| {
+        let mut reply = Response::new(Body::from(leased_bytes(bytes, permit)));
+        let headers = reply.headers_mut();
+        headers.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/pdf"),
+        );
+        headers.insert(
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("no-referrer"),
+        );
+        headers.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-store"),
+        );
+        let disposition =
+            HeaderValue::from_str(&format!("attachment; filename=\"job-{job_id}.pdf\""))
+                .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
+        headers.insert(header::CONTENT_DISPOSITION, disposition);
+        Ok(api.publish_for(&actor, &[entry.creator()], reply))
+    })?)
 }
 
 fn report(api: &Api, access: Access, job: Job, preview: bool) -> Result<Response, ApiError> {
