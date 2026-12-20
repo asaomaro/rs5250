@@ -102,7 +102,10 @@ fn check_inner(api: &Api, request: &Request) -> Result<Access, ApiError> {
         *request.method(),
         Method::GET | Method::HEAD | Method::OPTIONS
     );
-    if !safe && origin.is_none() && !bearer {
+    // Streamable HTTP `/mcp` allows non-browser loopback clients in local mode without an Origin header
+    // (any mismatched Origin header is already rejected above).
+    let local_streamable_mcp = api.authority.is_local() && uri.path() == "/mcp";
+    if !safe && origin.is_none() && !bearer && !local_streamable_mcp {
         return Err(ApiError::InvalidBoundary);
     }
     Ok(Access(principal))
@@ -177,6 +180,8 @@ impl From<Actor> for Identity {
 struct AccessView {
     mode: &'static str,
     user: Option<Identity>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    has_bearer: Option<bool>,
 }
 
 async fn current(State(api): State<Api>, Extension(access): Extension<Access>) -> Response {
@@ -186,17 +191,30 @@ async fn current(State(api): State<Api>, Extension(access): Extension<Access>) -
         "accounts"
     };
     let Some(principal) = access.0 else {
-        return json(StatusCode::OK, AccessView { mode, user: None });
+        return json(
+            StatusCode::OK,
+            AccessView {
+                mode,
+                user: None,
+                has_bearer: None,
+            },
+        );
     };
     let actor = match api.authority.actor(&principal) {
         Ok(actor) => actor,
         Err(error) => return ApiError::from(error).into_response(),
+    };
+    let has_bearer = if api.authority.is_local() {
+        None
+    } else {
+        api.authority.has_own_bearer(&principal).ok()
     };
     let reply = json(
         StatusCode::OK,
         AccessView {
             mode,
             user: Some(actor.into()),
+            has_bearer,
         },
     );
     api.publish(&principal, reply)
@@ -222,11 +240,13 @@ async fn login(State(api): State<Api>, request: Request) -> Result<Response, Api
     let login = result?;
     let actor = api.authority.actor(&login.principal)?;
     let value = login.credential.to_hex();
+    let has_bearer = api.authority.has_own_bearer(&login.principal).ok();
     let mut reply = json(
         StatusCode::CREATED,
         AccessView {
             mode: "accounts",
             user: Some(actor.into()),
+            has_bearer,
         },
     );
     reply.headers_mut().insert(

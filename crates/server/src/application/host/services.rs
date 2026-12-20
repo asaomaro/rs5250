@@ -988,12 +988,38 @@ pub(in crate::application) async fn sql_query(
             let mut truncated = false;
 
             if let Some(meta) = exec.evidence().metadata() {
+                let mut col_budget = WorkBudget::new(DatabaseLimits::default());
+                let mut col_exec = col_budget.execution();
+                let mut col_work = col_exec.operation(&mut col_budget).ok();
                 for rec_idx in 0..meta.record_count() {
                     if let Some(MetadataRecordRef::Descriptors(set)) = meta.record(rec_idx) {
                         for idx in 0..set.len() {
                             if let Some(col) = set.field(idx) {
+                                let mut name = None;
+                                if let (Some(work), Some(count)) =
+                                    (col_work.as_mut(), set.text_record_count(idx))
+                                {
+                                    for ti in 0..count {
+                                        if let Some(tr) = set.text_record(idx, ti)
+                                            && let Ok(len) = tr.decoded_len(work)
+                                            && len > 0
+                                            && len <= 256
+                                        {
+                                            let mut buf = vec![0u8; len];
+                                            if let Ok(written) = tr.decode_into(&mut buf, work)
+                                                && let Ok(s) = std::str::from_utf8(&buf[..written])
+                                            {
+                                                let trimmed = s.trim();
+                                                if !trimmed.is_empty() {
+                                                    name = Some(trimmed.to_owned());
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 columns.push(SqlColumnView {
-                                    name: format!("COL{}", idx + 1),
+                                    name: name.unwrap_or_else(|| format!("COL{}", idx + 1)),
                                     type_code: col.native().sql_type(),
                                 });
                             }

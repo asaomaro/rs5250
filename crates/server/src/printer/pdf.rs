@@ -64,6 +64,9 @@ fn escape_pdf_literal(line: &str) -> String {
             '(' => out.push_str("\\("),
             ')' => out.push_str("\\)"),
             ' '..='~' => out.push(ch),
+            '\u{00A0}'..='\u{00FF}' => {
+                let _ = write!(&mut out, "\\{:03o}", ch as u32);
+            }
             _ => out.push('?'),
         }
     }
@@ -120,25 +123,25 @@ pub(crate) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError>
         format!("2 0 obj\n<< /Type /Pages /Kids [ {kids}] /Count {page_count} >>\nendobj\n");
     push_checked(&mut out, pages_obj.as_bytes())?;
 
-    // 3 0 obj: Standard Type1 Courier Font (/F1 for pure ASCII)
+    // 3 0 obj: Standard Type1 Courier Font (/F1 for ASCII / Latin-1)
     offsets[3] = out.len();
     push_checked(
         &mut out,
-        b"3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>\nendobj\n",
     )?;
 
-    // 4 0 obj: Type0 Unicode Japanese Font (/F2 for DBCS/non-ASCII lines)
+    // 4 0 obj: Type0 Unicode Japanese Font (/F2 for DBCS/CJK lines)
     offsets[4] = out.len();
     push_checked(
         &mut out,
         b"4 0 obj\n<< /Type /Font /Subtype /Type0 /BaseFont /HeiseiKakuGo-W5 /Encoding /UniJIS-UTF16-H /DescendantFonts [ 5 0 R ] >>\nendobj\n",
     )?;
 
-    // 5 0 obj: CIDFontType0 descendant
+    // 5 0 obj: CIDFontType0 descendant with Adobe-Japan1 half-width /W array for ASCII (1..95) & half-width Katakana (231..632)
     offsets[5] = out.len();
     push_checked(
         &mut out,
-        b"5 0 obj\n<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HeiseiKakuGo-W5 /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 6 >> /DW 1000 /FontDescriptor 6 0 R >>\nendobj\n",
+        b"5 0 obj\n<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HeiseiKakuGo-W5 /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 6 >> /DW 1000 /W [ 1 95 500 231 632 500 ] /FontDescriptor 6 0 R >>\nendobj\n",
     )?;
 
     // 6 0 obj: FontDescriptor
@@ -153,24 +156,32 @@ pub(crate) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError>
         let content_obj_id = page_obj_id + 1;
         let landscape = page.cols > 80;
         let (width, height): (u32, u32) = if landscape { (842, 595) } else { (595, 842) };
-        let font_size: f32 = if landscape { 8.0 } else { 9.5 };
-        let leading: f32 = if landscape { 9.0 } else { 11.0 };
-        let start_y: f32 = (height as f32) - 36.0;
+        let margin: f32 = 24.0;
+        let usable_height: f32 = (height as f32) - margin * 2.0;
+        let base_leading: f32 = if landscape { 8.4 } else { 10.5 };
+        let leading: f32 = if page.lines.len() > 1 {
+            base_leading.min(usable_height / (page.lines.len() as f32))
+        } else {
+            base_leading
+        };
+        let base_font: f32 = if landscape { 8.0 } else { 9.5 };
+        let font_size: f32 = base_font.min(leading * 0.92).max(5.0);
+        let start_y: f32 = (height as f32) - margin - font_size;
 
         let mut stream = String::with_capacity(256);
         let mut active_font = 1u8;
         let _ = writeln!(
             &mut stream,
-            "BT\n/F1 {font_size:.1} Tf\n{leading:.1} TL\n24 {start_y:.1} Td"
+            "BT\n/F1 {font_size:.2} Tf\n{leading:.2} TL\n24 {start_y:.2} Td"
         );
         for (line_idx, line) in page.lines.iter().enumerate() {
             if out.len().saturating_add(stream.len()) > MAX_PDF_BYTES {
                 return Err(PdfError::TooLarge);
             }
-            let use_unicode = !line.is_ascii();
+            let use_unicode = !line.chars().all(|c| (c as u32) <= 0xFF);
             let target_font = if use_unicode { 2u8 } else { 1u8 };
             if target_font != active_font {
-                let _ = writeln!(&mut stream, "/F{target_font} {font_size:.1} Tf");
+                let _ = writeln!(&mut stream, "/F{target_font} {font_size:.2} Tf");
                 active_font = target_font;
             }
             let prefix = if line_idx == 0 { "" } else { "T* " };
