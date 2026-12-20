@@ -68,6 +68,7 @@ export interface HostSqlQueryResponse {
   columns: HostSqlColumn[];
   rows: unknown[][];
   truncated: boolean;
+  next_offset?: number;
   update_count: number | null;
 }
 
@@ -125,9 +126,31 @@ export interface HostDtaqAttributesResponse {
   description_base64: string;
 }
 
+export interface HostDtaqSendRequest {
+  library: string;
+  name: string;
+  data_base64?: string;
+  text?: string;
+  text_ccsid?: number;
+  key_base64?: string;
+  ccsid?: number;
+}
+
+export interface HostDtaqReceiveRequest {
+  library: string;
+  name: string;
+  peek?: boolean;
+  wait_seconds?: number;
+  key_order?: "eq" | "ne" | "lt" | "le" | "gt" | "ge";
+  key_base64?: string;
+  ccsid?: number;
+  decode_ccsid?: number;
+}
+
 export interface HostDtaqReceiveResponse {
   status: string;
   data_base64?: string;
+  text?: string;
   key_base64?: string;
   sender_id_base64?: string;
 }
@@ -192,15 +215,23 @@ export interface HostActionResponse {
 }
 
 export type HostProgramParamSpec =
-  | { usage: "input"; data_base64: string }
-  | { usage: "output"; length: number }
-  | { usage: "input_output"; data_base64: string; output_length?: number }
+  | { usage: "input"; data_base64?: string; text?: string; ccsid?: number; length?: number }
+  | { usage: "output"; length: number; decode_ccsid?: number }
+  | {
+      usage: "input_output";
+      data_base64?: string;
+      text?: string;
+      ccsid?: number;
+      output_length?: number;
+      decode_ccsid?: number;
+    }
   | { usage: "null" };
 
 export interface HostProgramOutputView {
   index: number;
   data_base64: string;
   length: number;
+  text?: string;
 }
 
 export interface HostProgramCallResponse {
@@ -727,12 +758,13 @@ export class NativeHostApi {
   async querySql(
     systemRef: string,
     credentials: HostCredentialsInput,
-    query: { sql: string; max_rows?: number; ccsid?: number },
+    query: { sql: string; max_rows?: number; offset?: number; ccsid?: number },
     signal?: AbortSignal
   ): Promise<HostSqlQueryResponse> {
     const target = parseHostTarget(systemRef);
     const body: Record<string, unknown> = { ...target, credentials, sql: query.sql };
     if (query.max_rows !== undefined) body.max_rows = query.max_rows;
+    if (query.offset !== undefined) body.offset = query.offset;
     if (query.ccsid !== undefined) body.ccsid = query.ccsid;
     return this.post("/api/host/sql/query", body, signal);
   }
@@ -789,7 +821,7 @@ export class NativeHostApi {
   async dtaqSend(
     systemRef: string,
     credentials: HostCredentialsInput,
-    query: { library: string; name: string; data_base64: string; key_base64?: string; ccsid?: number },
+    query: HostDtaqSendRequest,
     signal?: AbortSignal
   ): Promise<HostMutationOutcomeResponse> {
     const target = parseHostTarget(systemRef);
@@ -797,9 +829,11 @@ export class NativeHostApi {
       ...target,
       credentials,
       library: query.library,
-      name: query.name,
-      data_base64: query.data_base64
+      name: query.name
     };
+    if (query.data_base64 !== undefined) body.data_base64 = query.data_base64;
+    if (query.text !== undefined) body.text = query.text;
+    if (query.text_ccsid !== undefined) body.text_ccsid = query.text_ccsid;
     if (query.key_base64 !== undefined) body.key_base64 = query.key_base64;
     if (query.ccsid !== undefined) body.ccsid = query.ccsid;
     return this.post("/api/host/dtaq/send", body, signal);
@@ -808,15 +842,7 @@ export class NativeHostApi {
   async dtaqReceive(
     systemRef: string,
     credentials: HostCredentialsInput,
-    query: {
-      library: string;
-      name: string;
-      peek?: boolean;
-      wait_seconds?: number;
-      key_order?: "eq" | "ne" | "lt" | "le" | "gt" | "ge";
-      key_base64?: string;
-      ccsid?: number;
-    },
+    query: HostDtaqReceiveRequest,
     signal?: AbortSignal
   ): Promise<HostDtaqReceiveResponse> {
     const target = parseHostTarget(systemRef);
@@ -826,6 +852,7 @@ export class NativeHostApi {
     if (query.key_order !== undefined) body.key_order = query.key_order;
     if (query.key_base64 !== undefined) body.key_base64 = query.key_base64;
     if (query.ccsid !== undefined) body.ccsid = query.ccsid;
+    if (query.decode_ccsid !== undefined) body.decode_ccsid = query.decode_ccsid;
     return this.post("/api/host/dtaq/receive", body, signal);
   }
 

@@ -18,6 +18,7 @@ import {
   decodeBase64Utf8,
   encodeBytesBase64,
   nativeHostApi,
+  type HostProgramOutputView,
   type HostProgramParamSpec
 } from "../native/host-api.js";
 
@@ -135,9 +136,12 @@ function encodeArgBase64(a: ArgRow): string {
   return "";
 }
 
-function decodeOutputValue(a: ArgRow, dataBase64: string): string {
+function decodeOutputValue(a: ArgRow, out: HostProgramOutputView): string {
+  const dataBase64 = out.data_base64;
   if (a.type === "bytes") return dataBase64;
-  if (a.type === "char") return decodeBase64Utf8(dataBase64).trimEnd();
+  if (a.type === "char") {
+    return (out.text !== undefined ? out.text : decodeBase64Utf8(dataBase64)).trimEnd();
+  }
   const bytes = decodeBase64Bytes(dataBase64);
   if (!bytes) return dataBase64;
   if (a.type === "bin") {
@@ -174,6 +178,13 @@ function decodeOutputValue(a: ArgRow, dataBase64: string): string {
 function toProgramParam(a: ArgRow): HostProgramParamSpec {
   if (a.type === "null") return { usage: "null" };
   const len = argByteLen(a);
+  if (a.type === "char") {
+    if (a.dir === "out") return { usage: "output", length: len, decode_ccsid: 37 };
+    if (a.dir === "inout") {
+      return { usage: "input_output", text: a.value, ccsid: 37, output_length: len, decode_ccsid: 37 };
+    }
+    return { usage: "input", text: a.value, ccsid: 37, length: len };
+  }
   if (a.dir === "out") return { usage: "output", length: len };
   const data_base64 = encodeArgBase64(a);
   if (a.dir === "inout") return { usage: "input_output", data_base64, output_length: len };
@@ -199,7 +210,7 @@ async function run(): Promise<void> {
       program: program.value.trim().toUpperCase(),
       parameters: args.value.map(toProgramParam)
     });
-    const outByIdx = new Map(res.outputs.map((o) => [o.index, o.data_base64]));
+    const outByIdx = new Map(res.outputs.map((o) => [o.index, o]));
     result.value = {
       success: res.return_code === 0,
       returnCode: res.return_code,
@@ -209,8 +220,8 @@ async function run(): Promise<void> {
         ...(m.severity !== null ? { severity: m.severity } : {})
       })),
       outputs: args.value.map((a, idx) => {
-        const b64 = outByIdx.get(idx);
-        return b64 === undefined ? null : decodeOutputValue(a, b64);
+        const out = outByIdx.get(idx);
+        return out === undefined ? null : decodeOutputValue(a, out);
       })
     };
   }).catch((e: unknown) => {

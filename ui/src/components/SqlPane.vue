@@ -95,6 +95,7 @@ interface ResultTab {
   columns: Column[];
   rows: Row[];
   hasMore: boolean;
+  nextOffset?: number;
   resultSetId: string;
   expired: boolean;
   /**
@@ -441,6 +442,7 @@ async function executeOne(
       columns,
       rows: mappedRows,
       hasMore: Boolean(data.truncated),
+      ...(data.next_offset !== undefined ? { nextOffset: data.next_offset } : {}),
       resultSetId: "",
       expired: false,
       ...(isExecute
@@ -480,7 +482,72 @@ function selectTab(id: string): void {
 }
 
 async function loadMore(): Promise<void> {
-  // 現行 Rust `/api/host/sql/query` は単一応答（max_rows 上限付き）のためカーソル継続は未対応。
+  if (!props.system || loadingMore.value) return;
+  const tab = activeTab.value;
+  if (!tab || !tab.hasMore || tab.expired) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  const started = Date.now();
+  const offset = tab.nextOffset ?? tab.rows.length;
+  loadingMore.value = true;
+  error.value = "";
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  try {
+    const data = await nativeHostApi.querySql(
+      props.system,
+      credentials,
+      { sql: tab.sql, max_rows: pageSize.value, offset },
+      controller.signal
+    );
+    const cols = tab.columns;
+    const appended: Row[] = data.rows.map((vals) => {
+      const obj: Row = {};
+      for (let i = 0; i < cols.length; i++) {
+        const v = vals[i];
+        obj[cols[i]!.name] =
+          v === null || v === undefined || typeof v === "string" || typeof v === "number" || typeof v === "boolean"
+            ? (v ?? null)
+            : JSON.stringify(v);
+      }
+      return obj;
+    });
+    tab.rows = [...tab.rows, ...appended];
+    tab.hasMore = Boolean(data.truncated && data.next_offset !== undefined);
+    if (data.next_offset !== undefined) {
+      tab.nextOffset = data.next_offset;
+    } else {
+      delete tab.nextOffset;
+    }
+    record({
+      kind: "more",
+      sql: tab.sql,
+      status: "ok",
+      ms: Date.now() - started,
+      rowCount: appended.length,
+      hasMore: tab.hasMore
+    });
+  } catch (e) {
+    if (isHostApiCancelled(e)) return;
+    error.value = e instanceof Error ? e.message : `追加読み込みに失敗しました: ${String(e)}`;
+    record({
+      kind: "more",
+      sql: tab.sql,
+      status: "error",
+      ms: Date.now() - started,
+      detail: String(error.value)
+    });
+  } finally {
+    hostCredentialsStore.untrackAbort(controller);
+    if (activeController === controller) activeController = undefined;
+    loadingMore.value = false;
+  }
 }
 
 

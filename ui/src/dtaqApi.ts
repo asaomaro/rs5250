@@ -149,10 +149,14 @@ export async function send(
   const system = requireSystem(source);
   try {
     const credentials = hostCredentialsStore.requireFor(system);
+    const payload =
+      opts.encoding === "ebcdic"
+        ? { text: opts.data, text_ccsid: 37 }
+        : { data_base64: encodePayload(opts.data, opts.encoding) };
     await nativeHostApi.dtaqSend(system, credentials, {
       library: library.trim().toUpperCase(),
       name: name.trim().toUpperCase(),
-      data_base64: encodePayload(opts.data, opts.encoding),
+      ...payload,
       ...(opts.key !== undefined ? { key_base64: encodePayload(opts.key, opts.keyEncoding ?? opts.encoding) } : {})
     });
   } catch (e) {
@@ -193,12 +197,19 @@ export async function receive(
       ...(opts.wait !== undefined && opts.wait >= 0 ? { wait_seconds: opts.wait } : {}),
       ...(keyBase64 !== undefined
         ? { key_base64: keyBase64, key_order: mapSearchOrder(opts.search) ?? "eq" }
-        : {})
+        : {}),
+      ...(encoding === "ebcdic" ? { decode_ccsid: 37 } : {})
     });
-    if (res.status !== "entry" || res.data_base64 === undefined) {
+    if (res.status !== "entry" || (res.data_base64 === undefined && res.text === undefined)) {
       return { entry: null };
     }
-    const decoded = decodePayload(res.data_base64, encoding);
+    const decoded =
+      encoding === "ebcdic" && res.text !== undefined
+        ? {
+            data: res.text,
+            bytes: res.data_base64 !== undefined ? (decodeBase64Bytes(res.data_base64)?.length ?? 0) : res.text.length
+          }
+        : decodePayload(res.data_base64 ?? "", encoding);
     const senderInfo = res.sender_id_base64 ? decodeBase64Utf8(res.sender_id_base64) : undefined;
     return {
       entry: {
