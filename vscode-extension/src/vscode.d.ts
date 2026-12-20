@@ -68,7 +68,8 @@ declare module "vscode" {
   export namespace commands {
     export function registerCommand(
       command: string,
-      callback: (...args: unknown[]) => unknown
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      callback: (...args: any[]) => unknown
     ): Disposable;
     export function executeCommand<T = unknown>(command: string, ...rest: unknown[]): Promise<T>;
   }

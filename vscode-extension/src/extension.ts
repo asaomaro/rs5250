@@ -17,6 +17,8 @@ export { resolveNativePaths };
 
 const HEARTBEAT_INTERVAL_MS = 30_000;
 
+let activeServiceManager: ServiceManager | undefined;
+
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const override = vscode.workspace.getConfiguration("rs5250").get<string>("serverBinaryPath");
   const { serverBinaryPath, webRootPath } = resolveNativePaths(context, override);
@@ -34,6 +36,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     windowId: randomUUID(),
     onChildOutput: (chunk) => output.append(chunk),
   });
+  activeServiceManager = serviceManager;
 
   const service = createRefCountedService(
     () => serviceManager.acquire(),
@@ -59,11 +62,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.window.registerCustomEditorProvider(Rs5250EditorProvider.viewType, provider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
-    vscode.commands.registerCommand("rs5250.setPassword", async (uriArg?: unknown) => {
+    vscode.commands.registerCommand("rs5250.setPassword", async (uriArg?: vscode.Uri) => {
       try {
         let targetUri: vscode.Uri | undefined =
-          uriArg && typeof uriArg === "object" && "fsPath" in uriArg
-            ? (uriArg as vscode.Uri)
+          uriArg && typeof uriArg === "object" && typeof uriArg.fsPath === "string"
+            ? uriArg
             : vscode.window.activeTextEditor?.document.uri;
         if (!targetUri) {
           const picked = await vscode.window.showOpenDialog({
@@ -142,6 +145,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 }
 
-export function deactivate(): void {
-  // Panel disposal releases service references cleanly.
+export async function deactivate(): Promise<void> {
+  const manager = activeServiceManager;
+  activeServiceManager = undefined;
+  await manager?.release();
 }

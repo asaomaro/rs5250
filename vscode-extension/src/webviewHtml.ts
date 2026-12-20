@@ -45,7 +45,33 @@ export function buildWebviewHtml(options: WebviewHtmlOptions): string {
   </style>
 </head>
 <body>
-  <iframe id="rs5250-frame" src="${safeSrc}" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals"></iframe>
+  <iframe id="rs5250-frame" src="${safeSrc}" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-popups"></iframe>
+</body>
+</html>`;
+}
+
+/** Generate a strict-CSP HTML error page when a `.rs5250*` document cannot be parsed. */
+export function buildErrorWebviewHtml(message: string, title = "Invalid rs5250 Document"): string {
+  const nonce = randomBytes(16).toString("base64");
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message);
+
+  return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle}</title>
+  <style nonce="${nonce}">
+    body { margin: 0; padding: 24px; font-family: system-ui, sans-serif; background: #1e1e1e; color: #f3f3f3; }
+    h1 { margin: 0 0 12px; font-size: 18px; color: #f48771; }
+    p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <h1>${safeTitle}</h1>
+  <p>${safeMessage}</p>
 </body>
 </html>`;
 }
