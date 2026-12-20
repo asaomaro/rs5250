@@ -2,11 +2,20 @@
 //! Registers cancellation before `Authority::admit` and drops hostserver sockets before releasing permits.
 mod base64;
 mod error;
+mod extended;
 mod ops;
 mod services;
 
+pub(super) use extended::{
+    dtaq_clear, dtaq_create, dtaq_delete, host_action, ifs_delete, ifs_limits, ifs_mkdir,
+    ifs_rename, ifs_write, list_members, pcml_call, pcml_parse, program_call, spool_delete,
+    spool_html, spool_pdf, sql_explain, sql_plans,
+};
 pub(super) use ops::{attributes, signon_verify};
-pub(super) use services::{command, ifs_list, ifs_read, list_objects, sql_query};
+pub(super) use services::{
+    command, dtaq_attributes, dtaq_receive, dtaq_send, ifs_list, ifs_read, list_jobs,
+    list_objects, list_spools, list_users, spool_read, sql_query,
+};
 
 use super::{Api, ApiError, access::Access, decode_with_limit, json, settings};
 use crate::{authority::GrantId, settings::Identifier};
@@ -15,7 +24,7 @@ use axum::{
     extract::Request,
     http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::post,
+    routing::{get, post},
 };
 use error::HostApiError;
 use serde::{Serialize, de::DeserializeOwned};
@@ -158,6 +167,24 @@ pub(super) fn routes(api: Api) -> Router {
         .route("/host/dtaq/attributes", post(services::dtaq_attributes))
         .route("/host/dtaq/send", post(services::dtaq_send))
         .route("/host/dtaq/receive", post(services::dtaq_receive))
+        .route("/host/dtaq/create", post(extended::dtaq_create))
+        .route("/host/dtaq/clear", post(extended::dtaq_clear))
+        .route("/host/dtaq/delete", post(extended::dtaq_delete))
+        .route("/host/ifs/limits", get(extended::ifs_limits))
+        .route("/host/ifs/write", post(extended::ifs_write))
+        .route("/host/ifs/mkdir", post(extended::ifs_mkdir))
+        .route("/host/ifs/rename", post(extended::ifs_rename))
+        .route("/host/ifs/delete", post(extended::ifs_delete))
+        .route("/host/spool/html", post(extended::spool_html))
+        .route("/host/spool/pdf", post(extended::spool_pdf))
+        .route("/host/spool/delete", post(extended::spool_delete))
+        .route("/host/action", post(extended::host_action))
+        .route("/host/program", post(extended::program_call))
+        .route("/host/pcml/parse", post(extended::pcml_parse))
+        .route("/host/pcml/call", post(extended::pcml_call))
+        .route("/host/sql/explain", post(extended::sql_explain))
+        .route("/host/plans", post(extended::sql_plans))
+        .route("/host/lists/members", post(extended::list_members))
         .with_state(api)
 }
 

@@ -407,7 +407,7 @@ fn build_user_selection(
     }
 }
 
-pub(super) async fn list_users(
+pub(in crate::application) async fn list_users(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -557,7 +557,7 @@ fn build_job_query(req: &ListJobsRequest) -> Result<JobQuery, HostApiError> {
     }))
 }
 
-pub(super) async fn list_jobs(
+pub(in crate::application) async fn list_jobs(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -739,7 +739,7 @@ fn spool_status_name(status: SpoolStatus) -> String {
     }
 }
 
-pub(super) async fn list_spools(
+pub(in crate::application) async fn list_spools(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -1401,7 +1401,7 @@ fn build_spool_id(req: &SpoolReadRequest) -> Result<SpoolId, HostApiError> {
     .map_err(|_| ApiError::BadRequest.into())
 }
 
-pub(super) async fn spool_read(
+pub(in crate::application) async fn spool_read(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -1494,7 +1494,7 @@ struct DtaqAttributesResponse {
     description_base64: String,
 }
 
-pub(super) async fn dtaq_attributes(
+pub(in crate::application) async fn dtaq_attributes(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -1573,7 +1573,7 @@ struct DtaqSendResponse {
     outcome: &'static str,
 }
 
-pub(super) async fn dtaq_send(
+pub(in crate::application) async fn dtaq_send(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
@@ -1699,7 +1699,7 @@ struct DtaqReceiveResponse {
     sender_id_base64: Option<String>,
 }
 
-pub(super) async fn dtaq_receive(
+pub(in crate::application) async fn dtaq_receive(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     request: Request,
