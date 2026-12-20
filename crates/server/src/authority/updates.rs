@@ -120,7 +120,18 @@ impl Authority {
         let actor = self.check_owner(principal)?;
         let prior_revision = {
             let state = self.state()?;
-            state.require_admin(actor)?;
+            let active = state.active(actor, std::time::Instant::now())?;
+            let self_bearer = matches!(
+                (&change, &active.actor),
+                (
+                    AccountChange::IssueBearer { id } | AccountChange::RevokeBearer { id },
+                    crate::settings::Actor::User(user)
+                        | crate::settings::Actor::Administrator(user)
+                ) if user == id
+            );
+            if !self_bearer {
+                state.require_admin(actor)?;
+            }
             state.revisions.get(change.target()).copied()
         };
         let (user, effect, prepared) = match change {

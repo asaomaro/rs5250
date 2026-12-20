@@ -480,9 +480,9 @@ fn mcp_stdio_jsonrpc_boundaries_pipelining_and_lifecycle() {
     // Unknown tool
     assert_eq!(replies[7]["id"], 3);
     assert_eq!(replies[7]["error"]["code"], -32602);
-    // tools/list returns all 13 tools
+    // tools/list returns all 45 tools
     assert_eq!(replies[8]["id"], 4);
-    assert_eq!(replies[8]["result"]["tools"].as_array().unwrap().len(), 13);
+    assert_eq!(replies[8]["result"]["tools"].as_array().unwrap().len(), 45);
     // Final line without trailing newline processed cleanly
     assert_eq!(replies[9]["id"], 5);
     assert_eq!(replies[9]["result"], json!({}));

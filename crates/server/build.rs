@@ -9,6 +9,7 @@ use std::{
 
 const ROOT_FILES: &[&str] = &[
     "index.html",
+    "embed.html",
     "favicon.ico",
     "favicon.svg",
     "apple-touch-icon.png",

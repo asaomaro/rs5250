@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { createServer, type AddressInfo, type Server } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,7 +10,7 @@ import { ExtensionSecretCrypto } from "../src/secretCrypto.js";
 import { createRefCountedService, Rs5250EditorProvider } from "../src/rs5250EditorProvider.js";
 import { serializeDocument } from "../src/schema.js";
 
-const REPO_ROOT = resolve(import.meta.dir, "..", "..");
+const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 const SERVER_BIN = join(REPO_ROOT, "target", "debug", "ts5250-server");
 const WEB_ROOT = join(REPO_ROOT, "ui", "dist");
 
@@ -42,34 +43,34 @@ describe("native ts5250-server integration (Node-free PATH)", () => {
     try {
       // Window 1 spawns real Rust ts5250-server with PATH=/no-node-runtime.
       const first = await win1.acquire();
-      expect(first.port).toBeGreaterThan(0);
+      assert.ok(first.port > 0);
       if (process.platform !== "win32") {
-        expect(statSync(stateDir).mode & 0o777).toBe(0o700);
+        assert.equal(statSync(stateDir).mode & 0o777, 0o700);
       }
 
       // Window 2 arbitrates and shares the same running native server.
       const second = await win2.acquire();
-      expect(second.port).toBe(first.port);
-      expect(second.pid).toBe(first.pid);
+      assert.equal(second.port, first.port);
+      assert.equal(second.pid, first.pid);
 
       const client = new NativeServerClient(first.port);
 
       // 1. Health & real built Vue UI asset delivery
       const health = await client.healthz();
-      expect(health.status).toBe("ok");
+      assert.equal(health.status, "ok");
       const rootHtml = await client.fetchRootHtml();
-      expect(rootHtml).toContain('<div id="app">');
+      assert.ok(rootHtml.includes('<div id="app">'));
 
       // 2. Loopback Origin enforcement
       const access = await client.getAccess();
-      expect(access.mode).toBe("local");
+      assert.equal(access.mode, "local");
       let badOriginStatus = 0;
       try {
         await client.getAccess("https://evil.example");
       } catch (err) {
         if (err instanceof NativeHttpError) badOriginStatus = err.status;
       }
-      expect(badOriginStatus).toBe(403);
+      assert.equal(badOriginStatus, 403);
 
       // 3. Native settings CRUD & optimistic-concurrency conflict (409)
       const initial = await client.getSettings();
@@ -83,10 +84,10 @@ describe("native ts5250-server integration (Node-free PATH)", () => {
         ],
         sessions: [],
       });
-      expect(updated.version).not.toBe(initial.version);
+      assert.notEqual(updated.version, initial.version);
       const reloaded = await client.getSettings();
-      expect(reloaded.version).toBe(updated.version);
-      expect(reloaded.configuration.systems.length).toBe(1);
+      assert.equal(reloaded.version, updated.version);
+      assert.equal(reloaded.configuration.systems.length, 1);
 
       let conflictStatus = 0;
       try {
@@ -94,7 +95,7 @@ describe("native ts5250-server integration (Node-free PATH)", () => {
       } catch (err) {
         if (err instanceof NativeHttpError) conflictStatus = err.status;
       }
-      expect(conflictStatus).toBe(409);
+      assert.equal(conflictStatus, 409);
 
       // 3b. Real local synthetic TN5250 host connect -> snapshot -> disconnect -> 404
       const mockTn5250: Server = createServer((socket) => {
@@ -140,8 +141,8 @@ describe("native ts5250-server integration (Node-free PATH)", () => {
           size: "normal",
           profile: "standard",
         });
-        expect(typeof started.handle).toBe("string");
-        expect(started.handle.length).toBeGreaterThan(0);
+        assert.equal(typeof started.handle, "string");
+        assert.ok(started.handle.length > 0);
 
         let snap: Record<string, unknown> = {};
         let firstTwo = "";
@@ -155,8 +156,8 @@ describe("native ts5250-server integration (Node-free PATH)", () => {
           }
           await new Promise((r) => setTimeout(r, 50));
         }
-        expect(snap.state).toBe("open");
-        expect(firstTwo).toBe("OK");
+        assert.equal(snap.state, "open");
+        assert.equal(firstTwo, "OK");
 
         await client.disconnectLocalTerminal(started.handle);
         let goneStatus = 0;
@@ -165,7 +166,7 @@ describe("native ts5250-server integration (Node-free PATH)", () => {
         } catch (err) {
           if (err instanceof NativeHttpError) goneStatus = err.status;
         }
-        expect(goneStatus).toBe(404);
+        assert.equal(goneStatus, 404);
       } finally {
         mockTn5250.close();
       }
@@ -208,18 +209,18 @@ describe("native ts5250-server integration (Node-free PATH)", () => {
         },
         panel
       );
-      expect(panel.webview.html).toContain(`http://127.0.0.1:${first.port}/`);
+      assert.ok(panel.webview.html.includes(`http://127.0.0.1:${first.port}/?kind=display&amp;host=127.0.0.1&amp;port=23&amp;protocol=tn5250`));
 
       // Disposing panel releases window 2; server MUST remain alive while window 1 still holds a ref.
       disposePanel?.();
       await new Promise((r) => setTimeout(r, 150));
-      expect((await client.healthz()).status).toBe("ok");
+      assert.equal((await client.healthz()).status, "ok");
 
       // Releasing window 1 shuts down ts5250-server cleanly (exit 0).
       win1.heartbeat();
       const stopped = await win1.release();
-      expect(stopped.stopped).toBe(true);
-      expect(stopped.exitCode).toBe(0);
+      assert.equal(stopped.stopped, true);
+      assert.equal(stopped.exitCode, 0);
     } finally {
       await win2.release().catch(() => {});
       await win1.release().catch(() => {});

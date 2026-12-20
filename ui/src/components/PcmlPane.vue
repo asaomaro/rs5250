@@ -13,7 +13,14 @@
  */
 import { ref, computed } from "vue";
 import LoadingBar from "./LoadingBar.vue";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import {
+  decodeBase64Utf8,
+  nativeHostApi,
+  type HostPcmlFieldView
+} from "../native/host-api.js";
 
 const props = defineProps<{ tabId: string; active?: boolean; system?: string }>();
 
@@ -58,6 +65,7 @@ interface Row {
 const source = ref<"path" | "text">("path");
 const path = ref("");
 const text = ref("");
+const loadedXml = ref("");
 const doc = ref<{ version?: string; programs: Program[] } | undefined>();
 const chosen = ref("");
 const values = ref<Record<string, string>>({});
@@ -219,32 +227,107 @@ const canLoad = computed(() =>
   source.value === "text" ? text.value.trim() !== "" : !!props.system && path.value.trim() !== ""
 );
 
+function mapPcmlField(f: HostPcmlFieldView, prefix: string): Field {
+  const fullPath = f.name ? `${prefix}.${f.name}` : "";
+  const usage: Field["usage"] =
+    f.usage === "output" ? "output" : f.usage === "inputoutput" ? "inputoutput" : "input";
+  const type = f.data_type ?? (f.kind === "struct" ? "struct" : "char");
+  const children = f.children?.length ? f.children.map((c) => mapPcmlField(c, fullPath || prefix)) : undefined;
+  return {
+    name: f.name,
+    path: fullPath,
+    type,
+    usage,
+    ...(f.length !== undefined ? { length: f.length } : {}),
+    ...(f.precision !== undefined ? { precision: f.precision } : {}),
+    ...(f.count !== undefined ? { count: f.count } : {}),
+    ...(children ? { fields: children } : {})
+  };
+}
+
+function coerceScalarInput(f: Field, raw: string): unknown {
+  if (f.type === "int") {
+    const n = Number.parseInt(raw.trim() || "0", 10);
+    return Number.isNaN(n) ? 0 : n;
+  }
+  if (f.type === "float") {
+    const n = Number.parseFloat(raw.trim() || "0");
+    return Number.isNaN(n) ? 0 : n;
+  }
+  return raw;
+}
+
+function buildPcmlInputForField(f: Field, prefix: string): unknown {
+  const base = prefix === "" ? f.path : `${prefix}.${f.name}`;
+  if (f.count !== undefined) {
+    const n = countOf(f) ?? 0;
+    const arr: unknown[] = [];
+    for (let i = 0; i < n; i++) {
+      const here = `${base}(${i + 1})`;
+      if (f.type === "struct") {
+        const obj: Record<string, unknown> = {};
+        for (const child of f.fields ?? []) {
+          if (!child.name || child.usage === "output") continue;
+          obj[child.name] = buildPcmlInputForField(child, here);
+        }
+        arr.push(obj);
+      } else {
+        arr.push(coerceScalarInput(f, values.value[here] ?? ""));
+      }
+    }
+    return arr;
+  }
+  if (f.type === "struct") {
+    const obj: Record<string, unknown> = {};
+    for (const child of f.fields ?? []) {
+      if (!child.name || child.usage === "output") continue;
+      obj[child.name] = buildPcmlInputForField(child, base);
+    }
+    return obj;
+  }
+  return coerceScalarInput(f, values.value[base] ?? "");
+}
+
+function flattenPcmlOutputs(prefix: string, value: unknown, out: Record<string, string>): void {
+  if (Array.isArray(value)) {
+    value.forEach((item, idx) => flattenPcmlOutputs(`${prefix}(${idx + 1})`, item, out));
+  } else if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      flattenPcmlOutputs(`${prefix}.${k}`, v, out);
+    }
+  } else if (value !== null && value !== undefined) {
+    out[prefix] = String(value);
+  }
+}
+
 async function load(): Promise<void> {
   if (!canLoad.value || busy.value) return;
   error.value = "";
   result.value = undefined;
   doc.value = undefined;
   await withBusy(async () => {
-    const res = await fetch("/api/host/pcml/parse", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(
-        // **貼り付けでも接続を添える**——`minvrm` を持つ記述はホストの版が要る
-        source.value === "text"
-          ? { ...(props.system ? { source: { system: props.system } } : {}), text: text.value }
-          : { source: { system: props.system }, path: path.value.trim() }
-      )
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      error.value = `${body.code ?? "エラー"}: ${body.error ?? res.statusText}`;
-      return;
+    let xml = text.value;
+    if (source.value === "path") {
+      if (!props.system) throw new Error("接続先システムが未指定です");
+      const credentials = hostCredentialsStore.requireFor(props.system);
+      const file = await nativeHostApi.readIfs(props.system, credentials, {
+        path: path.value.trim(),
+        mode: "text"
+      });
+      if (!file.text) throw new Error("IFS から PCML ファイルを読み込めませんでした");
+      xml = file.text;
     }
-    doc.value = body;
-    chosen.value = body.programs?.[0]?.name ?? "";
-    // **見えているものがそのまま送られる**ようにする。
-    // 記述の `init` があればそれを、無ければ空を置く——空欄を「未指定」にすると、
-    // 空白 20 桁を送りたいだけの欄でサーバーに断られ、理由が画面から分からない
+    const parsed = await nativeHostApi.parsePcml(xml);
+    loadedXml.value = xml;
+    doc.value = {
+      programs: parsed.programs.map((p) => ({
+        name: p.name,
+        path: p.library ? `/QSYS.LIB/${p.library}.LIB/${p.target_name}.PGM` : p.target_name,
+        ...(p.entrypoint ? { entrypoint: p.entrypoint } : {}),
+        fields: p.fields.map((f) => mapPcmlField(f, p.name))
+      }))
+    };
+    chosen.value = doc.value.programs[0]?.name ?? "";
     values.value = {};
     for (const r of rows.value) {
       if (!editable(r)) continue;
@@ -258,26 +341,39 @@ async function load(): Promise<void> {
 const canCall = computed(() => !!props.system && !!program.value && !program.value.entrypoint);
 
 async function call(): Promise<void> {
-  if (!canCall.value || busy.value) return;
+  if (!canCall.value || busy.value || !props.system || !program.value) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
   error.value = "";
   result.value = undefined;
   await withBusy(async () => {
-    const res = await fetch("/api/host/pcml/call", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        source: { system: props.system },
-        ...(source.value === "text" ? { text: text.value } : { path: path.value.trim() }),
-        program: chosen.value,
-        values: values.value
-      })
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      error.value = `${body.code ?? "エラー"}: ${body.error ?? res.statusText}`;
-      return;
+    const inputs: Record<string, unknown> = {};
+    for (const f of program.value!.fields) {
+      if (!f.name || f.usage === "output") continue;
+      inputs[f.name] = buildPcmlInputForField(f, "");
     }
-    result.value = body;
+    const res = await nativeHostApi.callPcml(props.system!, credentials, {
+      xml: loadedXml.value || text.value,
+      program: chosen.value,
+      inputs
+    });
+    const flatValues: Record<string, string> = {};
+    flattenPcmlOutputs(chosen.value, res.outputs, flatValues);
+    result.value = {
+      success: res.return_code === 0,
+      returnCode: res.return_code,
+      ...(program.value?.path ? { called: program.value.path } : {}),
+      messages: res.messages.map((m) => ({
+        id: `0x${m.code_point.toString(16)}`,
+        text: m.fields_base64.map(decodeBase64Utf8).filter(Boolean).join(" ")
+      })),
+      values: flatValues
+    };
   }).catch((e: unknown) => {
     error.value = e instanceof Error ? e.message : String(e);
   });
@@ -286,6 +382,7 @@ async function call(): Promise<void> {
 
 <template>
   <div class="pane" :data-tab="props.tabId">
+    <HostCredentialBar :system="props.system" :busy="busy" />
     <LoadingBar v-if="loading" />
     <div class="head">
       <b>PCML から呼び出し</b>

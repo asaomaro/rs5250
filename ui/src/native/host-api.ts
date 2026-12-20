@@ -111,6 +111,183 @@ export interface HostCommandResponse {
   messages: HostCommandMessage[];
 }
 
+export interface HostMutationOutcomeResponse {
+  outcome: string;
+}
+
+export interface HostDtaqAttributesResponse {
+  max_entry_length: number;
+  keyed: boolean;
+  key_length: number;
+  sender_id: boolean;
+  force_storage: boolean;
+  sequence: "fifo" | "lifo" | "keyed" | string;
+  description_base64: string;
+}
+
+export interface HostDtaqReceiveResponse {
+  status: string;
+  data_base64?: string;
+  key_base64?: string;
+  sender_id_base64?: string;
+}
+
+export interface HostIfsLimitsResponse {
+  max_read_bytes: number;
+  max_write_bytes: number;
+  default_write_bytes: number;
+  max_request_body_bytes: number;
+}
+
+export interface HostIfsWriteResponse {
+  open: string;
+  status: string;
+  acknowledged_bytes: number;
+  unwritten_in_last_request?: number;
+}
+
+export interface HostSpoolTarget {
+  spool_name: string;
+  spool_number: number;
+  job_name: string;
+  job_user: string;
+  job_number: string;
+  system_name: string;
+  created_date: string;
+  created_time: string;
+  max_bytes?: number;
+  ccsid?: number;
+}
+
+export interface HostSpoolHtmlResponse {
+  html: string;
+  pages: number;
+  truncated_tail: boolean;
+  bytes_read: number;
+  eof: boolean;
+}
+
+export interface HostSpoolPdfResponse {
+  pdf_base64: string;
+  pages: number;
+  truncated_tail: boolean;
+  bytes_read: number;
+  eof: boolean;
+}
+
+export type HostActionKind =
+  | "hold_job"
+  | "release_job"
+  | "end_job"
+  | "hold_spool"
+  | "release_spool"
+  | "delete_spool";
+
+export interface HostActionResponse {
+  command: string;
+  return_code: number;
+  disposition: string;
+  messages: HostCommandMessage[];
+}
+
+export type HostProgramParamSpec =
+  | { usage: "input"; data_base64: string }
+  | { usage: "output"; length: number }
+  | { usage: "input_output"; data_base64: string; output_length?: number }
+  | { usage: "null" };
+
+export interface HostProgramOutputView {
+  index: number;
+  data_base64: string;
+  length: number;
+}
+
+export interface HostProgramCallResponse {
+  return_code: number;
+  disposition: string;
+  outputs: HostProgramOutputView[];
+  messages: HostCommandMessage[];
+}
+
+export interface HostPcmlFieldView {
+  name: string;
+  kind: string;
+  data_type?: string;
+  usage?: string;
+  length?: number;
+  precision?: number;
+  count?: number;
+  children?: HostPcmlFieldView[];
+}
+
+export interface HostPcmlProgramView {
+  name: string;
+  target_name: string;
+  library?: string;
+  entrypoint?: string;
+  fields: HostPcmlFieldView[];
+}
+
+export interface HostPcmlParseResponse {
+  programs: HostPcmlProgramView[];
+}
+
+export interface HostPcmlCallResponse {
+  return_code: number;
+  disposition: string;
+  outputs: Record<string, unknown>;
+  messages: HostCommandMessage[];
+}
+
+export interface HostPlanNodeView {
+  record_id: number;
+  label: string;
+  table?: string;
+  estimated_rows?: number;
+}
+
+export interface HostPlanSummaryView {
+  statement_id: string;
+  statement: string;
+  tables: string[];
+  record_count: number;
+}
+
+export interface HostPlanDetailView {
+  statement_id: string;
+  statement: string;
+  tables: string[];
+  nodes: HostPlanNodeView[];
+  record_count: number;
+}
+
+export interface HostSqlExplainResponse {
+  detail?: HostPlanDetailView;
+  record_count: number;
+}
+
+export interface HostSqlPlansResponse {
+  status: "available" | "unavailable" | string;
+  reason?: string;
+  items: HostPlanSummaryView[];
+  details: HostPlanDetailView[];
+  record_count: number;
+}
+
+export interface HostMemberEntry {
+  name: string;
+  source_type: string;
+  text: string;
+  records: number | null;
+  last_change: string;
+}
+
+export interface HostListMembersResponse {
+  library: string;
+  file: string;
+  items: HostMemberEntry[];
+}
+
 export interface LogicalPage {
   rows: number;
   cols: number;
@@ -240,7 +417,21 @@ const EBCDIC_037: Record<number, string> = {
   0xf0: "0", 0xf1: "1", 0xf2: "2", 0xf3: "3", 0xf4: "4", 0xf5: "5", 0xf6: "6", 0xf7: "7", 0xf8: "8", 0xf9: "9"
 };
 
-function decodeBase64Bytes(encoded: string): Uint8Array | null {
+export function encodeBytesBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    const slice = bytes.subarray(i, i + chunk);
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
+}
+
+export function encodeUtf8Base64(text: string): string {
+  return encodeBytesBase64(new TextEncoder().encode(text));
+}
+
+export function decodeBase64Bytes(encoded: string): Uint8Array | null {
   try {
     const binary = atob(encoded);
     const bytes = new Uint8Array(binary.length);
@@ -249,6 +440,12 @@ function decodeBase64Bytes(encoded: string): Uint8Array | null {
   } catch {
     return null;
   }
+}
+
+export function decodeBase64Utf8(encoded: string): string {
+  const bytes = decodeBase64Bytes(encoded);
+  if (!bytes) return "";
+  return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
 }
 
 /** Decode base64 SCS or UTF-8 spool bytes into `LogicalPage[]` for `ReportText.vue`. */
@@ -328,6 +525,38 @@ export class NativeHostApi {
     private readonly baseUrl = "",
     private readonly fetcher: typeof fetch = fetch
   ) {}
+
+  private async get<T>(path: string, signal?: AbortSignal): Promise<T> {
+    if (!path.startsWith("/api/host/")) {
+      throw new HostApiError(0, "INVALID_PATH", "不正なホスト API パスです");
+    }
+    let response: Response;
+    const doFetch = this.fetcher;
+    try {
+      response = await doFetch(`${this.baseUrl}${path}`, {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        ...(signal ? { signal } : {})
+      });
+    } catch (error) {
+      if (signal?.aborted || isHostApiCancelled(error)) {
+        throw new HostApiCancelledError();
+      }
+      throw new HostApiError(0, "NETWORK_ERROR", "サーバーへ接続できませんでした");
+    }
+    const parsed = await response.json().catch(() => null);
+    if (signal?.aborted) {
+      throw new HostApiCancelledError();
+    }
+    if (!response.ok) {
+      throw classifyHostError(response.status, parsed);
+    }
+    if (!isObject(parsed)) {
+      throw new HostApiError(response.status, "INVALID_REPLY", "サーバー応答の形式が不正です");
+    }
+    return parsed as T;
+  }
 
   private async post<T>(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
     if (!path.startsWith("/api/host/")) {
@@ -497,6 +726,340 @@ export class NativeHostApi {
     const body: Record<string, unknown> = { ...target, credentials, command: query.command };
     if (query.message_option) body.message_option = query.message_option;
     return this.post("/api/host/command", body, signal);
+  }
+
+  async dtaqAttributes(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: { library: string; name: string; ccsid?: number },
+    signal?: AbortSignal
+  ): Promise<HostDtaqAttributesResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = { ...target, credentials, library: query.library, name: query.name };
+    if (query.ccsid !== undefined) body.ccsid = query.ccsid;
+    return this.post("/api/host/dtaq/attributes", body, signal);
+  }
+
+  async dtaqSend(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: { library: string; name: string; data_base64: string; key_base64?: string; ccsid?: number },
+    signal?: AbortSignal
+  ): Promise<HostMutationOutcomeResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = {
+      ...target,
+      credentials,
+      library: query.library,
+      name: query.name,
+      data_base64: query.data_base64
+    };
+    if (query.key_base64 !== undefined) body.key_base64 = query.key_base64;
+    if (query.ccsid !== undefined) body.ccsid = query.ccsid;
+    return this.post("/api/host/dtaq/send", body, signal);
+  }
+
+  async dtaqReceive(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: {
+      library: string;
+      name: string;
+      peek?: boolean;
+      wait_seconds?: number;
+      key_order?: "eq" | "ne" | "lt" | "le" | "gt" | "ge";
+      key_base64?: string;
+      ccsid?: number;
+    },
+    signal?: AbortSignal
+  ): Promise<HostDtaqReceiveResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = { ...target, credentials, library: query.library, name: query.name };
+    if (query.peek !== undefined) body.peek = query.peek;
+    if (query.wait_seconds !== undefined) body.wait_seconds = query.wait_seconds;
+    if (query.key_order !== undefined) body.key_order = query.key_order;
+    if (query.key_base64 !== undefined) body.key_base64 = query.key_base64;
+    if (query.ccsid !== undefined) body.ccsid = query.ccsid;
+    return this.post("/api/host/dtaq/receive", body, signal);
+  }
+
+  async dtaqCreate(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: {
+      library: string;
+      name: string;
+      max_entry_length: number;
+      sequence?: "fifo" | "lifo" | "keyed";
+      key_length?: number;
+      authority?: "all" | "change" | "exclude" | "use" | "libcrtaut";
+      sender_id?: boolean;
+      force_storage?: boolean;
+      description?: string;
+      ccsid?: number;
+    },
+    signal?: AbortSignal
+  ): Promise<HostMutationOutcomeResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = {
+      ...target,
+      credentials,
+      library: query.library,
+      name: query.name,
+      max_entry_length: query.max_entry_length
+    };
+    if (query.sequence !== undefined) body.sequence = query.sequence;
+    if (query.key_length !== undefined) body.key_length = query.key_length;
+    if (query.authority !== undefined) body.authority = query.authority;
+    if (query.sender_id !== undefined) body.sender_id = query.sender_id;
+    if (query.force_storage !== undefined) body.force_storage = query.force_storage;
+    if (query.description !== undefined) body.description = query.description;
+    if (query.ccsid !== undefined) body.ccsid = query.ccsid;
+    return this.post("/api/host/dtaq/create", body, signal);
+  }
+
+  async dtaqClear(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: { library: string; name: string; key_base64?: string; ccsid?: number },
+    signal?: AbortSignal
+  ): Promise<HostMutationOutcomeResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = { ...target, credentials, library: query.library, name: query.name };
+    if (query.key_base64 !== undefined) body.key_base64 = query.key_base64;
+    if (query.ccsid !== undefined) body.ccsid = query.ccsid;
+    return this.post("/api/host/dtaq/clear", body, signal);
+  }
+
+  async dtaqDelete(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: { library: string; name: string; ccsid?: number },
+    signal?: AbortSignal
+  ): Promise<HostMutationOutcomeResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = { ...target, credentials, library: query.library, name: query.name };
+    if (query.ccsid !== undefined) body.ccsid = query.ccsid;
+    return this.post("/api/host/dtaq/delete", body, signal);
+  }
+
+  async ifsLimits(signal?: AbortSignal): Promise<HostIfsLimitsResponse> {
+    return this.get("/api/host/ifs/limits", signal);
+  }
+
+  async writeIfs(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: {
+      path: string;
+      mode?: "create_new" | "replace_existing" | "update_existing";
+      offset?: number;
+      bytes_base64?: string;
+      text?: string;
+      ccsid?: number;
+      force_to_storage?: boolean;
+    },
+    signal?: AbortSignal
+  ): Promise<HostIfsWriteResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = { ...target, credentials, path: query.path };
+    if (query.mode !== undefined) body.mode = query.mode;
+    if (query.offset !== undefined) body.offset = query.offset;
+    if (query.bytes_base64 !== undefined) body.bytes_base64 = query.bytes_base64;
+    if (query.text !== undefined) body.text = query.text;
+    if (query.ccsid !== undefined) body.ccsid = query.ccsid;
+    if (query.force_to_storage !== undefined) body.force_to_storage = query.force_to_storage;
+    return this.post("/api/host/ifs/write", body, signal);
+  }
+
+  async mkdirIfs(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    path: string,
+    signal?: AbortSignal
+  ): Promise<HostMutationOutcomeResponse> {
+    const target = parseHostTarget(systemRef);
+    return this.post("/api/host/ifs/mkdir", { ...target, credentials, path }, signal);
+  }
+
+  async renameIfs(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: { source: string; destination: string; replace?: boolean },
+    signal?: AbortSignal
+  ): Promise<HostMutationOutcomeResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = {
+      ...target,
+      credentials,
+      source: query.source,
+      destination: query.destination
+    };
+    if (query.replace !== undefined) body.replace = query.replace;
+    return this.post("/api/host/ifs/rename", body, signal);
+  }
+
+  async deleteIfs(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: { path: string; directory?: boolean },
+    signal?: AbortSignal
+  ): Promise<HostMutationOutcomeResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = { ...target, credentials, path: query.path };
+    if (query.directory !== undefined) body.directory = query.directory;
+    return this.post("/api/host/ifs/delete", body, signal);
+  }
+
+  async spoolHtml(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    targetSpool: HostSpoolTarget,
+    signal?: AbortSignal
+  ): Promise<HostSpoolHtmlResponse> {
+    const target = parseHostTarget(systemRef);
+    return this.post("/api/host/spool/html", { ...target, credentials, ...targetSpool }, signal);
+  }
+
+  async spoolPdf(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    targetSpool: HostSpoolTarget,
+    signal?: AbortSignal
+  ): Promise<HostSpoolPdfResponse> {
+    const target = parseHostTarget(systemRef);
+    return this.post("/api/host/spool/pdf", { ...target, credentials, ...targetSpool }, signal);
+  }
+
+  async spoolDelete(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    targetSpool: HostSpoolTarget,
+    signal?: AbortSignal
+  ): Promise<HostMutationOutcomeResponse> {
+    const target = parseHostTarget(systemRef);
+    return this.post("/api/host/spool/delete", { ...target, credentials, ...targetSpool }, signal);
+  }
+
+  async hostAction(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: {
+      action: HostActionKind;
+      job_name: string;
+      job_user: string;
+      job_number: string;
+      spool_name?: string;
+      spool_number?: number;
+      end_option?: "cntrld" | "immed";
+    },
+    signal?: AbortSignal
+  ): Promise<HostActionResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = {
+      ...target,
+      credentials,
+      action: query.action,
+      job_name: query.job_name,
+      job_user: query.job_user,
+      job_number: query.job_number
+    };
+    if (query.spool_name !== undefined) body.spool_name = query.spool_name;
+    if (query.spool_number !== undefined) body.spool_number = query.spool_number;
+    if (query.end_option !== undefined) body.end_option = query.end_option;
+    return this.post("/api/host/action", body, signal);
+  }
+
+  async callProgram(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: {
+      library: string;
+      program: string;
+      parameters: HostProgramParamSpec[];
+      message_option?: "none" | "last" | "all";
+    },
+    signal?: AbortSignal
+  ): Promise<HostProgramCallResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = {
+      ...target,
+      credentials,
+      library: query.library,
+      program: query.program,
+      parameters: query.parameters
+    };
+    if (query.message_option !== undefined) body.message_option = query.message_option;
+    return this.post("/api/host/program", body, signal);
+  }
+
+  async parsePcml(xml: string, signal?: AbortSignal): Promise<HostPcmlParseResponse> {
+    return this.post("/api/host/pcml/parse", { xml }, signal);
+  }
+
+  async callPcml(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: {
+      xml: string;
+      program: string;
+      inputs: Record<string, unknown>;
+      message_option?: "none" | "last" | "all";
+    },
+    signal?: AbortSignal
+  ): Promise<HostPcmlCallResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = {
+      ...target,
+      credentials,
+      xml: query.xml,
+      program: query.program,
+      inputs: query.inputs
+    };
+    if (query.message_option !== undefined) body.message_option = query.message_option;
+    return this.post("/api/host/pcml/call", body, signal);
+  }
+
+  async explainSql(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: { sql: string; max_rows?: number },
+    signal?: AbortSignal
+  ): Promise<HostSqlExplainResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = { ...target, credentials, sql: query.sql };
+    if (query.max_rows !== undefined) body.max_rows = query.max_rows;
+    return this.post("/api/host/sql/explain", body, signal);
+  }
+
+  async listPlans(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: { top_n?: number; max_rows?: number } = {},
+    signal?: AbortSignal
+  ): Promise<HostSqlPlansResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = { ...target, credentials };
+    if (query.top_n !== undefined) body.top_n = query.top_n;
+    if (query.max_rows !== undefined) body.max_rows = query.max_rows;
+    return this.post("/api/host/plans", body, signal);
+  }
+
+  async listMembers(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: { library: string; file: string; max_entries?: number },
+    signal?: AbortSignal
+  ): Promise<HostListMembersResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = {
+      ...target,
+      credentials,
+      library: query.library,
+      file: query.file
+    };
+    if (query.max_entries !== undefined) body.max_entries = query.max_entries;
+    return this.post("/api/host/lists/members", body, signal);
   }
 }
 

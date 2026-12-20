@@ -33,6 +33,10 @@ const nativeFileUrl = computed(() => {
   const c = session.value?.client, job = selectedNativeJob.value;
   return c?.kind === "native-printer" && job && job.available ? c.fileUrl(job.id) : undefined;
 });
+const nativePdfUrl = computed(() => {
+  const c = session.value?.client, job = selectedNativeJob.value;
+  return c?.kind === "native-printer" && job && job.format === "scs" && job.available ? c.pdfUrl(job.id) : undefined;
+});
 const nativeFrameEl = ref<HTMLIFrameElement | null>(null);
 const reports = computed(() => session.value?.reports ?? []);
 
@@ -428,6 +432,14 @@ function printReport(): void {
           download=""
         >ファイル取得</a>
         <button v-else disabled data-native-printer-download>ファイル取得</button>
+        <a
+          v-if="nativePdfUrl"
+          class="native-download-link"
+          data-native-printer-pdf
+          :href="nativePdfUrl"
+          download=""
+        >PDF ダウンロード</a>
+        <button v-else disabled data-native-printer-pdf>PDF ダウンロード</button>
         <button ref="printBtnEl" data-native-printer-print :disabled="!nativePreviewUrl" @click="printReport">印刷</button>
         <button v-if="nativePreviewUrl" data-native-printer-reload @click="reloadNativePreview">プレビュー再読込</button>
       </template>

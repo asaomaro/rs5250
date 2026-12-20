@@ -14,7 +14,7 @@ import type { IfsEntry, IfsListResult } from "@ts5250/hostserver";
 import type { LineEnding } from "@ts5250/ebcdic/catalog";
 import { MSG_NATIVE_UNAVAILABLE } from "./composables/opMessages.js";
 import { hostCredentialsStore } from "./stores/hostCredentials.js";
-import { HostApiError, nativeHostApi } from "./native/host-api.js";
+import { HostApiError, decodeBase64Bytes, nativeHostApi } from "./native/host-api.js";
 
 /** サーバーが返すエラー本文 */
 export interface IfsError {
@@ -190,16 +190,28 @@ export interface IfsLimits {
   deleteMaxDirectories: number;
 }
 
-/** 現行 Rust API には `/api/host/ifs/limits` が無いため、安全な既定上限を返し旧 URL へ通信しない。 */
+/** Rust `/api/host/ifs/limits` から読み書きの上限を取得する。 */
 export async function fetchLimits(): Promise<IfsLimits> {
-  return {
-    readMaxBytes: 64 * 1024,
-    zipMaxBytes: 0,
-    zipMaxFiles: 0,
-    zipMaxDirectories: 0,
-    deleteMaxEntries: 0,
-    deleteMaxDirectories: 0
-  };
+  try {
+    const res = await nativeHostApi.ifsLimits();
+    return {
+      readMaxBytes: res.max_read_bytes,
+      zipMaxBytes: 0,
+      zipMaxFiles: 0,
+      zipMaxDirectories: 0,
+      deleteMaxEntries: 1000,
+      deleteMaxDirectories: 100
+    };
+  } catch {
+    return {
+      readMaxBytes: 256 * 1024,
+      zipMaxBytes: 0,
+      zipMaxFiles: 0,
+      zipMaxDirectories: 0,
+      deleteMaxEntries: 1000,
+      deleteMaxDirectories: 100
+    };
+  }
 }
 
 export interface ListOptions {
@@ -279,18 +291,52 @@ export interface WriteTextOptions {
   bom?: boolean;
 }
 
-export async function writeFile(
-  _source: IfsSource,
-  _path: string,
-  _content: string,
-  _encoding: "utf8" | "base64" = "utf8",
-  _opts: WriteTextOptions = {}
-): Promise<{ bytes: number; substituted?: number }> {
-  unsupported();
+function requireIfsSystem(source: IfsSource): string {
+  if (!source.system) {
+    throw new IfsRequestError(400, { code: "INVALID_SYSTEM", error: "接続先システムが未指定です" });
+  }
+  return source.system;
 }
 
-export async function makeDirectory(_source: IfsSource, _path: string): Promise<void> {
-  unsupported();
+function wrapIfsError(e: unknown): never {
+  if (e instanceof IfsRequestError) throw e;
+  if (e instanceof HostApiError) {
+    throw new IfsRequestError(e.status, { code: e.code, error: e.message });
+  }
+  throw e;
+}
+
+export async function writeFile(
+  source: IfsSource,
+  path: string,
+  content: string,
+  encoding: "utf8" | "base64" = "utf8",
+  opts: WriteTextOptions = {}
+): Promise<{ bytes: number; substituted?: number }> {
+  const system = requireIfsSystem(source);
+  const credentials = hostCredentialsStore.requireFor(system);
+  try {
+    const res = await nativeHostApi.writeIfs(system, credentials, {
+      path,
+      mode: "replace_existing",
+      ...(encoding === "base64"
+        ? { bytes_base64: content }
+        : { text: content, ...(opts.ccsid !== undefined ? { ccsid: opts.ccsid } : {}) })
+    });
+    return { bytes: res.acknowledged_bytes };
+  } catch (e) {
+    wrapIfsError(e);
+  }
+}
+
+export async function makeDirectory(source: IfsSource, path: string): Promise<void> {
+  const system = requireIfsSystem(source);
+  const credentials = hostCredentialsStore.requireFor(system);
+  try {
+    await nativeHostApi.mkdirIfs(system, credentials, path);
+  } catch (e) {
+    wrapIfsError(e);
+  }
 }
 
 export type IfsUploadEntry =
@@ -304,12 +350,39 @@ export interface IfsUploadResult {
   failed: { path: string; error: string; code: string }[];
 }
 
+function joinIfsPath(base: string, rel: string): string {
+  const cleanBase = base === "/" ? "" : base.replace(/\/+$/, "");
+  const cleanRel = rel.replace(/^\/+/, "");
+  return `${cleanBase}/${cleanRel}`;
+}
+
 export async function uploadTree(
-  _source: IfsSource,
-  _base: string,
-  _entries: readonly IfsUploadEntry[]
+  source: IfsSource,
+  base: string,
+  entries: readonly IfsUploadEntry[]
 ): Promise<IfsUploadResult> {
-  unsupported();
+  let directories = 0;
+  let files = 0;
+  let bytes = 0;
+  const failed: { path: string; error: string; code: string }[] = [];
+  for (const entry of entries) {
+    const fullPath = joinIfsPath(base, entry.path);
+    try {
+      if (entry.kind === "directory") {
+        await makeDirectory(source, fullPath);
+        directories += 1;
+      } else {
+        const res = await writeFile(source, fullPath, entry.content, "base64");
+        files += 1;
+        bytes += res.bytes;
+      }
+    } catch (e) {
+      const code = e instanceof IfsRequestError ? (e.body.code ?? "HOST_ERROR") : "HOST_ERROR";
+      const error = e instanceof Error ? e.message : String(e);
+      failed.push({ path: entry.path, error, code });
+    }
+  }
+  return { directories, files, bytes, failed };
 }
 
 export interface IfsDeleteResult {
@@ -318,11 +391,19 @@ export interface IfsDeleteResult {
 }
 
 export async function deleteFile(
-  _source: IfsSource,
-  _path: string,
-  _opts: { recursive?: boolean } = {}
+  source: IfsSource,
+  path: string,
+  opts: { recursive?: boolean; directory?: boolean } = {}
 ): Promise<IfsDeleteResult> {
-  unsupported();
+  const system = requireIfsSystem(source);
+  const credentials = hostCredentialsStore.requireFor(system);
+  const isDir = Boolean(opts.directory || opts.recursive);
+  try {
+    await nativeHostApi.deleteIfs(system, credentials, { path, directory: isDir });
+    return isDir ? { files: 0, directories: 1 } : { files: 1, directories: 0 };
+  } catch (e) {
+    wrapIfsError(e);
+  }
 }
 
 export interface IfsDeletePlan {
@@ -334,20 +415,49 @@ export interface IfsDeletePlan {
   code?: string;
 }
 
-export async function deletePlan(_source: IfsSource, _path: string): Promise<IfsDeletePlan> {
-  unsupported();
+export async function deletePlan(source: IfsSource, path: string): Promise<IfsDeletePlan> {
+  const list = await listFiles(source, path, { maxCount: 200 });
+  let files = 0;
+  let directories = 1;
+  for (const entry of list.entries) {
+    if (entry.isDirectory) directories += 1;
+    else files += 1;
+  }
+  return { files, directories };
 }
 
 export async function renamePath(
-  _source: IfsSource,
-  _path: string,
-  _newName: string
+  source: IfsSource,
+  path: string,
+  newName: string
 ): Promise<{ path: string }> {
-  unsupported();
+  const trimmed = newName.trim();
+  if (!trimmed || trimmed.includes("/")) {
+    throw new IfsRequestError(400, { code: "INVALID_NAME", error: "名前にパス区切り（/）は使えません。" });
+  }
+  const system = requireIfsSystem(source);
+  const credentials = hostCredentialsStore.requireFor(system);
+  const idx = path.lastIndexOf("/");
+  const parent = idx <= 0 ? "" : path.slice(0, idx);
+  const destination = `${parent}/${trimmed}`;
+  try {
+    await nativeHostApi.renameIfs(system, credentials, { source: path, destination, replace: false });
+    return { path: destination };
+  } catch (e) {
+    wrapIfsError(e);
+  }
 }
 
-export async function download(_source: IfsSource, _path: string): Promise<Blob> {
-  unsupported();
+export async function download(source: IfsSource, path: string): Promise<Blob> {
+  const system = requireIfsSystem(source);
+  const credentials = hostCredentialsStore.requireFor(system);
+  try {
+    const res = await nativeHostApi.readIfs(system, credentials, { path, mode: "bytes" });
+    const bytes = decodeBase64Bytes(res.bytes_base64 ?? "") ?? new Uint8Array(0);
+    return new Blob([bytes as BlobPart], { type: "application/octet-stream" });
+  } catch (e) {
+    wrapIfsError(e);
+  }
 }
 
 export async function zipFolder(_source: IfsSource, _path: string): Promise<Blob> {

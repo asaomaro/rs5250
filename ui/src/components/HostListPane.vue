@@ -3,7 +3,12 @@ import { ref, computed, onMounted, onUnmounted } from "vue";
 import { systemsStore } from "../stores/systems.js";
 import { hostCredentialsStore } from "../stores/hostCredentials.js";
 import { MSG_NATIVE_UNAVAILABLE, MSG_SYSTEM_GONE } from "../composables/opMessages.js";
-import { isHostApiCancelled, nativeHostApi } from "../native/host-api.js";
+import {
+  isHostApiCancelled,
+  nativeHostApi,
+  type HostActionKind,
+  type HostMemberEntry
+} from "../native/host-api.js";
 import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
@@ -64,6 +69,8 @@ const { visible: slowLoading, busy: loading, run } = useDelayedLoading();
 const error = ref("");
 /** 操作の結果。成功でもメッセージが出るため配列で持つ */
 const actionResult = ref<{ ok: boolean; text: string } | undefined>();
+const membersTarget = ref<{ library: string; file: string } | undefined>();
+const memberRows = ref<HostMemberEntry[]>([]);
 
 // 絞り込み
 const jobUser = ref("");
@@ -181,9 +188,85 @@ async function load(): Promise<void> {
   });
 }
 
-/** 未結線サブ操作（/api/host/action）は旧 API へ送らず明示抑止する */
-async function act(_action: string, _target: Record<string, string>, _confirmText?: string): Promise<void> {
-  actionResult.value = { ok: false, text: MSG_NATIVE_UNAVAILABLE };
+/** ジョブ操作（Rust `POST /api/host/action`） */
+async function act(action: string, target: Record<string, string>, confirmText?: string): Promise<void> {
+  if (!props.system) {
+    actionResult.value = { ok: false, text: MSG_SYSTEM_GONE };
+    return;
+  }
+  const kindMap: Record<string, HostActionKind> = {
+    "job-hold": "hold_job",
+    "job-release": "release_job",
+    "job-end": "end_job"
+  };
+  const hostAction = kindMap[action];
+  if (!hostAction) {
+    actionResult.value = { ok: false, text: MSG_NATIVE_UNAVAILABLE };
+    return;
+  }
+  if (confirmText && typeof confirm === "function" && !confirm(confirmText)) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    actionResult.value = { ok: false, text: e instanceof Error ? e.message : String(e) };
+    return;
+  }
+  actionResult.value = undefined;
+  await run(async () => {
+    try {
+      const res = await nativeHostApi.hostAction(props.system!, credentials, {
+        action: hostAction,
+        job_name: target["jobName"] ?? "",
+        job_user: target["jobUser"] ?? "",
+        job_number: target["jobNumber"] ?? "",
+        ...(hostAction === "end_job" ? { end_option: "cntrld" } : {})
+      });
+      actionResult.value = {
+        ok: res.return_code === 0,
+        text:
+          res.return_code === 0
+            ? `${res.command} を実行しました`
+            : `${res.command} が失敗しました（戻りコード ${res.return_code}）`
+      };
+      if (res.return_code === 0) void load();
+    } catch (e) {
+      actionResult.value = {
+        ok: false,
+        text: e instanceof Error ? e.message : `操作に失敗しました: ${String(e)}`
+      };
+    }
+  });
+}
+
+/** ソース/物理ファイルのメンバー一覧（Rust `POST /api/host/lists/members`） */
+async function loadMembers(library: string, file: string): Promise<void> {
+  if (!props.system) {
+    error.value = MSG_SYSTEM_GONE;
+    return;
+  }
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  error.value = "";
+  membersTarget.value = { library, file };
+  memberRows.value = [];
+  await run(async () => {
+    try {
+      const res = await nativeHostApi.listMembers(props.system!, credentials, {
+        library,
+        file,
+        max_entries: 500
+      });
+      memberRows.value = res.items;
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : `メンバー取得に失敗しました: ${String(e)}`;
+    }
+  });
 }
 
 const jobRows = computed(() => rows.value as JobRow[]);
@@ -252,13 +335,12 @@ onMounted(() => {
           <td>{{ j.number }}</td><td>{{ j.user }}</td><td>{{ j.name }}</td>
           <td>{{ j.status }}</td><td>{{ j.type }}{{ j.subtype }}</td>
           <td class="actions">
-            <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="act('job-hold', { jobName: j.name, jobUser: j.user, jobNumber: j.number })">保留</button>
-            <button disabled :title="MSG_NATIVE_UNAVAILABLE" @click="act('job-release', { jobName: j.name, jobUser: j.user, jobNumber: j.number })">解放</button>
+            <button :disabled="loading" @click="act('job-hold', { jobName: j.name, jobUser: j.user, jobNumber: j.number })">保留</button>
+            <button :disabled="loading" @click="act('job-release', { jobName: j.name, jobUser: j.user, jobNumber: j.number })">解放</button>
             <button
               class="danger"
-              disabled
-              :title="MSG_NATIVE_UNAVAILABLE"
-              @click="act('job-end', { jobName: j.name, jobUser: j.user, jobNumber: j.number })"
+              :disabled="loading"
+              @click="act('job-end', { jobName: j.name, jobUser: j.user, jobNumber: j.number }, `ジョブ ${j.number}/${j.user}/${j.name} を終了しますか？`)"
             >終了</button>
           </td>
         </tr>
@@ -272,6 +354,11 @@ onMounted(() => {
           <td>{{ o.library }}</td><td>{{ o.name }}</td><td>{{ o.type }}</td>
           <td class="actions">
             <button
+              v-if="o.type === '*FILE' || o.type === 'FILE'"
+              :disabled="loading"
+              @click="loadMembers(o.library, o.name)"
+            >メンバー</button>
+            <button
               class="danger"
               disabled
               :title="MSG_NATIVE_UNAVAILABLE"
@@ -281,6 +368,26 @@ onMounted(() => {
         </tr>
       </tbody>
     </table>
+
+    <section v-if="kind === 'objects' && membersTarget" class="members-sec">
+      <div class="members-head">
+        <strong>{{ membersTarget.library }}/{{ membersTarget.file }} のメンバー（{{ memberRows.length }} 件）</strong>
+        <button @click="membersTarget = undefined">閉じる</button>
+      </div>
+      <table v-if="memberRows.length">
+        <thead><tr><th>メンバー</th><th>ソース種別</th><th>レコード数</th><th>最終更新</th><th>テキスト</th></tr></thead>
+        <tbody>
+          <tr v-for="m in memberRows" :key="m.name">
+            <td>{{ m.name }}</td>
+            <td>{{ m.source_type }}</td>
+            <td>{{ m.records ?? "" }}</td>
+            <td>{{ m.last_change }}</td>
+            <td>{{ m.text }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-else-if="!loading" class="empty">メンバーはありません。</p>
+    </section>
 
     <table v-else-if="kind === 'users' && userRows.length">
       <thead><tr><th>名前</th><th>種類</th><th>グループ</th><th>説明</th></tr></thead>
@@ -336,4 +443,6 @@ th {
 .error { color: #c62828; }
 .ok { color: var(--accent); }
 .empty { color: var(--muted); text-align: center; }
+.members-sec { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+.members-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 12px; }
 </style>

@@ -1,12 +1,12 @@
 //! Automatic OS printer dispatch:
-//! - Linux (`T13.auto-print-linux`): `lp` with `0600` temp files, RAII cleanup,
+//! - Linux & macOS (`T13.auto-print-linux`, CUPS): `lp` with `0600` temp files, RAII cleanup,
 //!   `--` option termination, null stdio, and timeout/cancel kill+reap.
 //! - Windows (`T13.auto-print-windows`): native Win32 Spooler API (`winspool.drv`)
 //!   with bounded 64 KiB chunks, timeout/cancel `AbortPrinter`, and RAII `ClosePrinter`.
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use crate::settings::validate_printer_name;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::{
     fs::{self, OpenOptions},
     io::Write,
@@ -15,40 +15,40 @@ use std::{
     process::{Command, Stdio},
     sync::atomic::AtomicU64,
 };
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 use std::{sync::atomic::Ordering, time::Instant};
 use std::{sync::atomic::AtomicBool, time::Duration};
 
 pub(super) const DEFAULT_PRINT_TIMEOUT: Duration = Duration::from_secs(30);
 const MIN_PRINT_TIMEOUT_MS: u64 = 100;
 const MAX_PRINT_TIMEOUT_MS: u64 = 30_000;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum OsPrintError {
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     Cancelled,
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     InvalidPrinterName,
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     EmptyPayload,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     TempFileFailed,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     SpawnFailed,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     NonZeroExit,
     #[cfg(target_os = "windows")]
     OpenPrinterFailed,
     #[cfg(target_os = "windows")]
     SpoolerFailed,
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     TimedOut,
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
     UnsupportedPlatform,
 }
 
@@ -66,12 +66,12 @@ pub(super) fn effective_print_timeout() -> Duration {
     DEFAULT_PRINT_TIMEOUT
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 struct TempFileGuard {
     path: PathBuf,
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 impl Drop for TempFileGuard {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.path);
@@ -98,7 +98,7 @@ pub(super) fn print_raw_bytes(
     dispatch_os(printer, raw_bytes, "prn", true, cancelled, timeout)
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 fn dispatch_os(
     _printer: &str,
     _bytes: &[u8],
@@ -110,7 +110,7 @@ fn dispatch_os(
     Err(OsPrintError::UnsupportedPlatform)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn dispatch_os(
     printer: &str,
     bytes: &[u8],
@@ -180,7 +180,7 @@ fn dispatch_os(
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn create_secure_temp(bytes: &[u8], ext: &str) -> Result<TempFileGuard, OsPrintError> {
     let dir = std::env::temp_dir();
     let pid = std::process::id();
@@ -679,7 +679,7 @@ mod windows_tests {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;

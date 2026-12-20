@@ -17,11 +17,10 @@ use axum::{
     http::{HeaderValue, header},
 };
 use serde_json::{Value, json};
+#[cfg(any(unix, windows))]
+use std::io::IsTerminal;
 #[cfg(unix)]
-use std::{
-    io::IsTerminal,
-    process::{Command, Stdio},
-};
+use std::process::{Command, Stdio};
 use std::{
     ffi::OsString,
     fmt,
@@ -212,9 +211,39 @@ pub fn parse_args(input: &[OsString]) -> Result<TuiArgs, TuiArgError> {
     }))
 }
 
+#[cfg(windows)]
+mod win_console {
+    use std::ffi::c_void;
+
+    pub const STD_INPUT_HANDLE: u32 = (-10i32) as u32;
+    pub const STD_OUTPUT_HANDLE: u32 = (-11i32) as u32;
+    pub const INVALID_HANDLE_VALUE: *mut c_void = (-1isize) as *mut c_void;
+
+    // Input console mode flags
+    pub const ENABLE_PROCESSED_INPUT: u32 = 0x0001;
+    pub const ENABLE_LINE_INPUT: u32 = 0x0002;
+    pub const ENABLE_ECHO_INPUT: u32 = 0x0004;
+    pub const ENABLE_VIRTUAL_TERMINAL_INPUT: u32 = 0x0200;
+
+    // Output console mode flags
+    pub const ENABLE_PROCESSED_OUTPUT: u32 = 0x0001;
+    pub const ENABLE_VIRTUAL_TERMINAL_PROCESSING: u32 = 0x0004;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        pub fn GetStdHandle(nStdHandle: u32) -> *mut c_void;
+        pub fn GetConsoleMode(hConsoleHandle: *mut c_void, lpMode: *mut u32) -> i32;
+        pub fn SetConsoleMode(hConsoleHandle: *mut c_void, dwMode: u32) -> i32;
+    }
+}
+
 struct RawTermGuard {
     #[cfg(unix)]
     saved: Option<String>,
+    #[cfg(windows)]
+    saved_in: Option<(usize, u32)>,
+    #[cfg(windows)]
+    saved_out: Option<(usize, u32)>,
 }
 
 impl RawTermGuard {
@@ -265,7 +294,55 @@ impl RawTermGuard {
             }
             Ok(Self { saved: Some(saved) })
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        {
+            use win_console::*;
+            if !io::stdin().is_terminal() {
+                return Ok(Self {
+                    saved_in: None,
+                    saved_out: None,
+                });
+            }
+            // SAFETY: Standard Win32 console handle queries and mode updates on inherited stdio.
+            unsafe {
+                let in_handle = GetStdHandle(STD_INPUT_HANDLE);
+                if in_handle.is_null() || in_handle == INVALID_HANDLE_VALUE {
+                    return Err(TuiError::Tty);
+                }
+                let mut orig_in: u32 = 0;
+                if GetConsoleMode(in_handle, &mut orig_in) == 0 {
+                    return Err(TuiError::Tty);
+                }
+                let raw_base =
+                    orig_in & !(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT);
+                let raw_vt = raw_base | ENABLE_VIRTUAL_TERMINAL_INPUT;
+                if SetConsoleMode(in_handle, raw_vt) == 0
+                    && SetConsoleMode(in_handle, raw_base) == 0
+                {
+                    return Err(TuiError::Tty);
+                }
+
+                let mut saved_out = None;
+                let out_handle = GetStdHandle(STD_OUTPUT_HANDLE);
+                if !out_handle.is_null() && out_handle != INVALID_HANDLE_VALUE {
+                    let mut orig_out: u32 = 0;
+                    if GetConsoleMode(out_handle, &mut orig_out) != 0 {
+                        let vt_out = orig_out
+                            | ENABLE_PROCESSED_OUTPUT
+                            | ENABLE_VIRTUAL_TERMINAL_PROCESSING;
+                        if SetConsoleMode(out_handle, vt_out) != 0 {
+                            saved_out = Some((out_handle as usize, orig_out));
+                        }
+                    }
+                }
+
+                Ok(Self {
+                    saved_in: Some((in_handle as usize, orig_in)),
+                    saved_out,
+                })
+            }
+        }
+        #[cfg(not(any(unix, windows)))]
         {
             Ok(Self {})
         }
@@ -290,6 +367,29 @@ impl Drop for RawTermGuard {
             let mut stdout = io::stdout();
             let _ = stdout.write_all(b"\x1b[?25h\x1b[0m\r\n");
             let _ = stdout.flush();
+        }
+        #[cfg(windows)]
+        {
+            use std::ffi::c_void;
+            use win_console::SetConsoleMode;
+            let had_console = self.saved_in.is_some() || self.saved_out.is_some();
+            if let Some((handle, mode)) = self.saved_in.take() {
+                // SAFETY: Restores the exact console handle and mode saved during `enter()`.
+                unsafe {
+                    let _ = SetConsoleMode(handle as *mut c_void, mode);
+                }
+            }
+            if had_console {
+                let mut stdout = io::stdout();
+                let _ = stdout.write_all(b"\x1b[?25h\x1b[0m\r\n");
+                let _ = stdout.flush();
+            }
+            if let Some((handle, mode)) = self.saved_out.take() {
+                // SAFETY: Restores the exact console handle and mode saved during `enter()`.
+                unsafe {
+                    let _ = SetConsoleMode(handle as *mut c_void, mode);
+                }
+            }
         }
     }
 }
@@ -647,6 +747,7 @@ pub(crate) enum TuiKey {
     BackTab,
     Backspace,
     Delete,
+    Insert,
     Home,
     End,
     PageUp,
@@ -656,6 +757,18 @@ pub(crate) enum TuiKey {
     ArrowLeft,
     ArrowRight,
     Function(u8),
+    FieldExit,
+    FieldPlus,
+    FieldMinus,
+    EraseEof,
+    Reset,
+    Attn,
+    SysReq,
+    Clear,
+    Dup,
+    Help,
+    Print,
+    Control(char),
     Text(String),
 }
 
@@ -732,6 +845,14 @@ impl KeyParser {
                         b'\r' | b'\n' => Some(TuiKey::Enter),
                         b'\t' => Some(TuiKey::Tab),
                         0x08 | 0x7f => Some(TuiKey::Backspace),
+                        0x01 => Some(TuiKey::Attn),
+                        0x04 => Some(TuiKey::Dup),
+                        0x05 => Some(TuiKey::FieldExit),
+                        0x0b => Some(TuiKey::EraseEof),
+                        0x0c => Some(TuiKey::Clear),
+                        0x12 => Some(TuiKey::Reset),
+                        0x13 => Some(TuiKey::SysReq),
+                        0x02..=0x1a => Some(TuiKey::Control((b'a' + first - 1) as char)),
                         _ => None,
                     };
                     if let Some(key) = key {
@@ -833,6 +954,7 @@ fn parse_escape(buf: &[u8]) -> EscParse {
                         b"H" | b"1~" => Some(TuiKey::Home),
                         b"F" | b"4~" => Some(TuiKey::End),
                         b"Z" => Some(TuiKey::BackTab),
+                        b"2~" => Some(TuiKey::Insert),
                         b"3~" => Some(TuiKey::Delete),
                         b"5~" => Some(TuiKey::PageUp),
                         b"6~" => Some(TuiKey::PageDown),
@@ -848,6 +970,19 @@ fn parse_escape(buf: &[u8]) -> EscParse {
                         b"21~" => Some(TuiKey::Function(10)),
                         b"23~" => Some(TuiKey::Function(11)),
                         b"24~" => Some(TuiKey::Function(12)),
+                        // F13–F24: xterm Shift+F1..F12 and VT220/rxvt sequences
+                        b"1;2P" | b"11;2~" | b"25~" => Some(TuiKey::Function(13)),
+                        b"1;2Q" | b"12;2~" | b"26~" => Some(TuiKey::Function(14)),
+                        b"1;2R" | b"13;2~" | b"28~" => Some(TuiKey::Function(15)),
+                        b"1;2S" | b"14;2~" | b"29~" => Some(TuiKey::Function(16)),
+                        b"15;2~" | b"31~" => Some(TuiKey::Function(17)),
+                        b"17;2~" | b"32~" => Some(TuiKey::Function(18)),
+                        b"18;2~" | b"33~" => Some(TuiKey::Function(19)),
+                        b"19;2~" | b"34~" => Some(TuiKey::Function(20)),
+                        b"20;2~" => Some(TuiKey::Function(21)),
+                        b"21;2~" => Some(TuiKey::Function(22)),
+                        b"23;2~" => Some(TuiKey::Function(23)),
+                        b"24;2~" => Some(TuiKey::Function(24)),
                         _ => None,
                     };
                     return match key {
@@ -862,6 +997,10 @@ fn parse_escape(buf: &[u8]) -> EscParse {
             }
             EscParse::Incomplete
         }
+        b'+' => EscParse::Key(TuiKey::FieldPlus, 2),
+        b'-' => EscParse::Key(TuiKey::FieldMinus, 2),
+        b'h' | b'H' => EscParse::Key(TuiKey::Help, 2),
+        b'p' | b'P' => EscParse::Key(TuiKey::Print, 2),
         _ => EscParse::Unknown(2),
     }
 }
@@ -878,48 +1017,87 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
         None | Some("tn5250") => {
             let version = view.get("version")?.as_str()?;
             let action = match key {
-                TuiKey::Quit => return None,
+                TuiKey::Quit | TuiKey::Control(_) => return None,
                 TuiKey::Text(text) => json!({ "type": "text", "text": text }),
                 TuiKey::Enter => json!({ "type": "aid", "key": "Enter" }),
                 TuiKey::Function(n) => json!({ "type": "aid", "key": format!("F{n}") }),
                 TuiKey::PageUp => json!({ "type": "aid", "key": "PageUp" }),
                 TuiKey::PageDown => json!({ "type": "aid", "key": "PageDown" }),
+                TuiKey::Clear => json!({ "type": "aid", "key": "Clear" }),
+                TuiKey::Attn => json!({ "type": "aid", "key": "Attn" }),
+                TuiKey::SysReq => json!({ "type": "aid", "key": "SysReq" }),
+                TuiKey::Help => json!({ "type": "aid", "key": "Help" }),
+                TuiKey::Print => json!({ "type": "aid", "key": "Print" }),
                 TuiKey::Tab => json!({ "type": "key", "key": "tab" }),
                 TuiKey::BackTab => json!({ "type": "key", "key": "back_tab" }),
                 TuiKey::Backspace => json!({ "type": "key", "key": "backspace" }),
                 TuiKey::Delete => json!({ "type": "key", "key": "delete" }),
+                TuiKey::Insert => json!({ "type": "key", "key": "insert" }),
                 TuiKey::Home => json!({ "type": "key", "key": "home" }),
                 TuiKey::End => json!({ "type": "key", "key": "end" }),
                 TuiKey::ArrowUp => json!({ "type": "key", "key": "up" }),
                 TuiKey::ArrowDown => json!({ "type": "key", "key": "down" }),
                 TuiKey::ArrowLeft => json!({ "type": "key", "key": "left" }),
                 TuiKey::ArrowRight => json!({ "type": "key", "key": "right" }),
+                TuiKey::FieldExit => json!({ "type": "key", "key": "field_exit" }),
+                TuiKey::FieldPlus => json!({ "type": "key", "key": "field_plus" }),
+                TuiKey::FieldMinus => json!({ "type": "key", "key": "field_minus" }),
+                TuiKey::EraseEof => json!({ "type": "key", "key": "erase_eof" }),
+                TuiKey::Reset => json!({ "type": "key", "key": "reset" }),
+                TuiKey::Dup => json!({ "type": "key", "key": "dup" }),
             };
             Some(json!({ "version": version, "action": action }))
         }
         Some("tn3270") => {
             let version = view.get("version")?.as_str()?;
             let action = match key {
-                TuiKey::Quit | TuiKey::End | TuiKey::PageUp | TuiKey::PageDown => return None,
+                TuiKey::Quit
+                | TuiKey::End
+                | TuiKey::PageUp
+                | TuiKey::PageDown
+                | TuiKey::FieldExit
+                | TuiKey::FieldPlus
+                | TuiKey::FieldMinus
+                | TuiKey::Reset
+                | TuiKey::Attn
+                | TuiKey::SysReq
+                | TuiKey::Help
+                | TuiKey::Print
+                | TuiKey::Control(_) => return None,
                 TuiKey::Text(text) => json!({ "type": "text", "text": text }),
                 TuiKey::Enter => json!({ "type": "aid", "key": "Enter" }),
+                TuiKey::Clear => json!({ "type": "aid", "key": "Clear" }),
                 TuiKey::Function(n) => json!({ "type": "aid", "key": format!("F{n}") }),
                 TuiKey::Tab => json!({ "type": "key", "key": "tab" }),
                 TuiKey::BackTab => json!({ "type": "key", "key": "back_tab" }),
                 TuiKey::Backspace => json!({ "type": "key", "key": "backspace" }),
                 TuiKey::Delete => json!({ "type": "key", "key": "delete" }),
+                TuiKey::Insert => json!({ "type": "key", "key": "insert" }),
                 TuiKey::Home => json!({ "type": "key", "key": "home" }),
                 TuiKey::ArrowUp => json!({ "type": "key", "key": "up" }),
                 TuiKey::ArrowDown => json!({ "type": "key", "key": "down" }),
                 TuiKey::ArrowLeft => json!({ "type": "key", "key": "left" }),
                 TuiKey::ArrowRight => json!({ "type": "key", "key": "right" }),
+                TuiKey::EraseEof => json!({ "type": "key", "key": "erase_eof" }),
+                TuiKey::Dup => json!({ "type": "key", "key": "dup" }),
             };
             Some(json!({ "version": version, "action": action }))
         }
         Some("vt") => {
             let version = view.get("input_version")?.as_str()?;
+            let ctrl = |ch: char| {
+                json!({
+                    "type": "key",
+                    "key": ch.to_string(),
+                    "modifiers": { "shift": false, "alt": false, "control": true }
+                })
+            };
             let action = match key {
-                TuiKey::Quit => return None,
+                TuiKey::Quit
+                | TuiKey::FieldPlus
+                | TuiKey::FieldMinus
+                | TuiKey::Help
+                | TuiKey::Print => return None,
                 TuiKey::Text(text) => json!({ "type": "text", "text": text }),
                 TuiKey::Enter => json!({ "type": "key", "key": "enter" }),
                 TuiKey::Tab => json!({ "type": "key", "key": "tab" }),
@@ -930,6 +1108,7 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
                 }),
                 TuiKey::Backspace => json!({ "type": "key", "key": "backspace" }),
                 TuiKey::Delete => json!({ "type": "key", "key": "delete" }),
+                TuiKey::Insert => json!({ "type": "key", "key": "insert" }),
                 TuiKey::Home => json!({ "type": "key", "key": "home" }),
                 TuiKey::End => json!({ "type": "key", "key": "end" }),
                 TuiKey::PageUp => json!({ "type": "key", "key": "page_up" }),
@@ -938,11 +1117,136 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
                 TuiKey::ArrowDown => json!({ "type": "key", "key": "down" }),
                 TuiKey::ArrowLeft => json!({ "type": "key", "key": "left" }),
                 TuiKey::ArrowRight => json!({ "type": "key", "key": "right" }),
-                TuiKey::Function(n) => json!({ "type": "key", "key": format!("F{n}") }),
+                TuiKey::Function(n) if (1..=20).contains(n) => {
+                    json!({ "type": "key", "key": format!("F{n}") })
+                }
+                TuiKey::Function(_) => return None,
+                // Pass Ctrl+key chords through cleanly to VT sessions
+                TuiKey::Attn => ctrl('a'),
+                TuiKey::Dup => ctrl('d'),
+                TuiKey::FieldExit => ctrl('e'),
+                TuiKey::EraseEof => ctrl('k'),
+                TuiKey::Clear => ctrl('l'),
+                TuiKey::Reset => ctrl('r'),
+                TuiKey::SysReq => ctrl('s'),
+                TuiKey::Control(ch) => ctrl(*ch),
             };
             Some(json!({ "version": version, "action": action }))
         }
         _ => None,
+    }
+}
+
+/// Build ANSI SGR parameter sequence (without leading `\x1b[` or trailing `m`) for a cell.
+/// Returns `None` when the cell has no SGR attributes (default appearance or minimal 2-elem cell).
+fn cell_sgr_params(cell: &[Value]) -> Option<String> {
+    if cell.len() == 4 {
+        // TN5250 Cell(text, width, color_u8, style_u8)
+        let color = cell[2].as_u64().unwrap_or(0);
+        let style = cell[3].as_u64().unwrap_or(0);
+        if color == 0 && style == 0 {
+            return None;
+        }
+        let mut params = String::new();
+        let push = |p: &mut String, code: &str| {
+            if !p.is_empty() {
+                p.push(';');
+            }
+            p.push_str(code);
+        };
+        if style & 1 != 0 {
+            push(&mut params, "7"); // reverse
+        }
+        if style & 2 != 0 {
+            push(&mut params, "4"); // underline
+        }
+        if style & 4 != 0 {
+            push(&mut params, "5"); // blink
+        }
+        match color {
+            1 => {
+                // High-intensity White
+                push(&mut params, "1");
+                push(&mut params, "37");
+            }
+            2 => push(&mut params, "31"), // Red
+            3 => push(&mut params, "36"), // Turquoise / Cyan
+            4 => push(&mut params, "33"), // Yellow
+            5 => push(&mut params, "35"), // Pink / Magenta
+            6 => push(&mut params, "34"), // Blue
+            _ => {}                       // 0 = default Green
+        }
+        return (!params.is_empty()).then_some(params);
+    }
+
+    if cell.len() >= 5 {
+        // TN3270 / VT Cell(text, width, fg_ink, bg_ink, style_u16)
+        let fg = &cell[2];
+        let bg = &cell[3];
+        let style = cell[4].as_u64().unwrap_or(0);
+        if fg.is_null() && bg.is_null() && style == 0 {
+            return None;
+        }
+        let mut params = String::new();
+        let push = |p: &mut String, code: &str| {
+            if !p.is_empty() {
+                p.push(';');
+            }
+            p.push_str(code);
+        };
+        if style & (1 << 3) != 0 {
+            push(&mut params, "1"); // bold
+        }
+        if style & (1 << 4) != 0 {
+            push(&mut params, "2"); // dim
+        }
+        if style & (1 << 5) != 0 {
+            push(&mut params, "3"); // italic
+        }
+        if style & (1 << 1) != 0 {
+            push(&mut params, "4"); // underline
+        }
+        if style & (1 << 2) != 0 {
+            push(&mut params, "5"); // blink
+        }
+        if style & (1 << 0) != 0 {
+            push(&mut params, "7"); // reverse
+        }
+        if style & (1 << 6) != 0 {
+            push(&mut params, "9"); // strikethrough
+        }
+        append_ink_sgr(&mut params, fg, false);
+        append_ink_sgr(&mut params, bg, true);
+        return (!params.is_empty()).then_some(params);
+    }
+
+    None
+}
+
+fn append_ink_sgr(params: &mut String, ink: &Value, is_bg: bool) {
+    let push = |p: &mut String, code: &str| {
+        if !p.is_empty() {
+            p.push(';');
+        }
+        p.push_str(code);
+    };
+    if let Some(idx) = ink.as_u64() {
+        let code = if idx < 8 {
+            format!("{}", (if is_bg { 40 } else { 30 }) + idx)
+        } else if idx < 16 {
+            format!("{}", (if is_bg { 100 } else { 90 }) + (idx - 8))
+        } else if idx <= 255 {
+            format!("{};5;{idx}", if is_bg { 48 } else { 38 })
+        } else {
+            return;
+        };
+        push(params, &code);
+    } else if let Some(rgb) = ink.as_array()
+        && rgb.len() == 3
+        && let (Some(r), Some(g), Some(b)) = (rgb[0].as_u64(), rgb[1].as_u64(), rgb[2].as_u64())
+    {
+        let code = format!("{};2;{r};{g};{b}", if is_bg { 48 } else { 38 });
+        push(params, &code);
     }
 }
 
@@ -968,15 +1272,31 @@ pub(crate) fn render_frame(session_label: &str, snapshot: &Value) -> String {
     {
         for r in 0..rows {
             let start = r.saturating_mul(cols);
+            let mut active_sgr: Option<String> = None;
             for c in 0..cols {
                 let Some(cell) = cells.get(start.saturating_add(c)).and_then(Value::as_array)
                 else {
+                    if active_sgr.take().is_some() {
+                        out.push_str("\x1b[0m");
+                    }
                     out.push(' ');
                     continue;
                 };
                 let width = cell.get(1).and_then(Value::as_u64).unwrap_or(1) as usize;
                 if width == 0 {
                     continue;
+                }
+                let next_sgr = cell_sgr_params(cell);
+                if next_sgr != active_sgr {
+                    match &next_sgr {
+                        Some(params) => {
+                            out.push_str("\x1b[0;");
+                            out.push_str(params);
+                            out.push('m');
+                        }
+                        None => out.push_str("\x1b[0m"),
+                    }
+                    active_sgr = next_sgr;
                 }
                 match cell.first().and_then(Value::as_str) {
                     Some(text) if !text.is_empty() => {
@@ -990,6 +1310,9 @@ pub(crate) fn render_frame(session_label: &str, snapshot: &Value) -> String {
                         }
                     }
                 }
+            }
+            if active_sgr.is_some() {
+                out.push_str("\x1b[0m");
             }
             out.push_str("\r\n");
         }
@@ -1180,5 +1503,164 @@ mod tests {
         assert!(frame.contains("A B\r\nC D\r\n"));
         assert!(frame.contains("[ts5250-tui] vt1 | vt | v2 | (2,2)"));
         assert!(frame.ends_with("\x1b[2;2H"));
+    }
+
+    #[test]
+    fn key_parser_decodes_f13_to_f24_and_5250_keys_and_vt_ctrl() {
+        let now = Instant::now();
+        let mut p = KeyParser::default();
+
+        // F13–F24 xterm Shift+F1..F12
+        let xterm_f13_f24 = b"\x1b[1;2P\x1b[1;2Q\x1b[1;2R\x1b[1;2S\x1b[15;2~\x1b[17;2~\x1b[18;2~\x1b[19;2~\x1b[20;2~\x1b[21;2~\x1b[23;2~\x1b[24;2~";
+        let expected: Vec<TuiKey> = (13..=24).map(TuiKey::Function).collect();
+        assert_eq!(p.push(xterm_f13_f24, now), expected);
+
+        // VT220/rxvt F13–F20 (\x1b[25~..\x1b[34~)
+        let vt220_f13_f20 = b"\x1b[25~\x1b[26~\x1b[28~\x1b[29~\x1b[31~\x1b[32~\x1b[33~\x1b[34~";
+        let expected_vt220: Vec<TuiKey> = (13..=20).map(TuiKey::Function).collect();
+        assert_eq!(p.push(vt220_f13_f20, now), expected_vt220);
+
+        // 5250 keys: FieldExit (Ctrl+E), FieldPlus (Alt++), FieldMinus (Alt+-),
+        // EraseEof (Ctrl+K), Insert (\x1b[2~), Reset (Ctrl+R), Attn (Ctrl+A),
+        // SysReq (Ctrl+S), Clear (Ctrl+L), Dup (Ctrl+D), Help (Alt+H), Print (Alt+P)
+        let seq = b"\x05\x1b+\x1b-\x0b\x1b[2~\x12\x01\x13\x0c\x04\x1bh\x1bp";
+        assert_eq!(
+            p.push(seq, now),
+            vec![
+                TuiKey::FieldExit,
+                TuiKey::FieldPlus,
+                TuiKey::FieldMinus,
+                TuiKey::EraseEof,
+                TuiKey::Insert,
+                TuiKey::Reset,
+                TuiKey::Attn,
+                TuiKey::SysReq,
+                TuiKey::Clear,
+                TuiKey::Dup,
+                TuiKey::Help,
+                TuiKey::Print,
+            ]
+        );
+
+        // Generic Ctrl+key for VT pass-through (Ctrl+Z = 0x1a, Ctrl+U = 0x15)
+        assert_eq!(
+            p.push(&[0x1a, 0x15], now),
+            vec![TuiKey::Control('z'), TuiKey::Control('u')]
+        );
+    }
+
+    #[test]
+    fn key_to_input_body_maps_5250_keys_and_vt_ctrl_passthrough() {
+        let tn5250 = json!({ "state": "open", "view": { "version": "9" } });
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::Function(24)),
+            Some(json!({ "version": "9", "action": { "type": "aid", "key": "F24" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::FieldExit),
+            Some(json!({ "version": "9", "action": { "type": "key", "key": "field_exit" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::FieldPlus),
+            Some(json!({ "version": "9", "action": { "type": "key", "key": "field_plus" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::FieldMinus),
+            Some(json!({ "version": "9", "action": { "type": "key", "key": "field_minus" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::EraseEof),
+            Some(json!({ "version": "9", "action": { "type": "key", "key": "erase_eof" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::Insert),
+            Some(json!({ "version": "9", "action": { "type": "key", "key": "insert" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::Reset),
+            Some(json!({ "version": "9", "action": { "type": "key", "key": "reset" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::Attn),
+            Some(json!({ "version": "9", "action": { "type": "aid", "key": "Attn" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::SysReq),
+            Some(json!({ "version": "9", "action": { "type": "aid", "key": "SysReq" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::Clear),
+            Some(json!({ "version": "9", "action": { "type": "aid", "key": "Clear" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::Dup),
+            Some(json!({ "version": "9", "action": { "type": "key", "key": "dup" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::Help),
+            Some(json!({ "version": "9", "action": { "type": "aid", "key": "Help" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn5250, &TuiKey::Print),
+            Some(json!({ "version": "9", "action": { "type": "aid", "key": "Print" } }))
+        );
+
+        let vt = json!({ "state": "open", "protocol": "vt", "view": { "version": "3", "input_version": "vt-4" } });
+        assert_eq!(
+            key_to_input_body(&vt, &TuiKey::Control('z')),
+            Some(json!({
+                "version": "vt-4",
+                "action": { "type": "key", "key": "z", "modifiers": { "shift": false, "alt": false, "control": true } }
+            }))
+        );
+        assert_eq!(
+            key_to_input_body(&vt, &TuiKey::Clear),
+            Some(json!({
+                "version": "vt-4",
+                "action": { "type": "key", "key": "l", "modifiers": { "shift": false, "alt": false, "control": true } }
+            }))
+        );
+    }
+
+    #[test]
+    fn render_frame_emits_sgr_attributes_for_tn5250_and_vt_cells() {
+        // TN5250 4-elem cells: [char, width, color_u8, style_u8]
+        // color 1 = high-intensity white (1;37), color 2 = red (31), style 1 = reverse (7), style 2 = underline (4)
+        let tn5250 = json!({
+            "state": "open",
+            "view": {
+                "version": "1",
+                "rows": 1,
+                "cols": 4,
+                "cursor": 0,
+                "cells": [
+                    ["N", 1, 0, 0],
+                    ["R", 1, 2, 1],
+                    ["U", 1, 0, 2],
+                    ["W", 1, 1, 0]
+                ]
+            }
+        });
+        let frame = render_frame("disp1", &tn5250);
+        assert!(frame.contains("N\x1b[0;7;31mR\x1b[0;4mU\x1b[0;1;37mW\x1b[0m\r\n"));
+
+        // VT 5-elem cells: [text, width, fg_ink, bg_ink, style_u16]
+        // style: bit 0 = reverse, bit 1 = underline, bit 3 = bold
+        let vt = json!({
+            "state": "open",
+            "protocol": "vt",
+            "view": {
+                "version": "1",
+                "rows": 1,
+                "cols": 2,
+                "cursor": 0,
+                "cells": [
+                    ["B", 1, 1, null, 8],
+                    ["X", 1, null, null, 0]
+                ]
+            }
+        });
+        let vt_frame = render_frame("vt1", &vt);
+        assert!(vt_frame.contains("\x1b[0;1;31mB\x1b[0mX\r\n"));
     }
 }

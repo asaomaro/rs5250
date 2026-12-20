@@ -9,6 +9,7 @@
 import { ref, computed } from "vue";
 import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
 import LoadingBar from "./LoadingBar.vue";
+import HostCredentialBar from "./HostCredentialBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
 import {
   send,
@@ -201,6 +202,7 @@ defineExpose({ onSend, onReceive, onCreate, onClear, onDelete, onAttributes, onL
 
 <template>
   <section class="dtaq">
+    <HostCredentialBar :system="props.system" :busy="busy" />
     <header class="head">
       <h2>データ待ち行列</h2>
       <label>ライブラリー

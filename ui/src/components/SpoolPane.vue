@@ -3,8 +3,13 @@ import { ref, computed, onMounted, onUnmounted } from "vue";
 import ReportText from "./ReportText.vue";
 import { systemsStore } from "../stores/systems.js";
 import { hostCredentialsStore } from "../stores/hostCredentials.js";
-import { MSG_NATIVE_UNAVAILABLE, MSG_SYSTEM_GONE } from "../composables/opMessages.js";
-import { decodeSpoolPages, isHostApiCancelled, nativeHostApi } from "../native/host-api.js";
+import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
+import {
+  decodeBase64Bytes,
+  decodeSpoolPages,
+  isHostApiCancelled,
+  nativeHostApi
+} from "../native/host-api.js";
 import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
 import PaneSplitter from "./PaneSplitter.vue";
@@ -297,15 +302,98 @@ const selectedText = computed(() =>
     .join("\n" + "─".repeat(20) + " (改ページ) " + "─".repeat(20) + "\n")
 );
 
+function spoolTargetOf(r: SpoolRow) {
+  return {
+    spool_name: r.fileName,
+    spool_number: r.fileNumber,
+    job_name: r.jobName,
+    job_user: r.jobUser,
+    job_number: r.jobNumber,
+    system_name: r.systemName,
+    created_date: r.dateOpened,
+    created_time: r.timeOpened,
+    ...(spoolCcsid.value !== undefined ? { ccsid: spoolCcsid.value } : {})
+  };
+}
+
 /**
- * スプールをファイルに落とす。**PDF と HTML で経路を分けない**——違うのは
- * 呼ぶルートと拡張子だけなので、同じ手順を 2 本書くと片方だけ直す事故が起きる。
- *
- * 使い分け: PDF は紙に落とす・配る用（ページサイズと字形が確定する）。
- * HTML は画面で読む・探す・差分を取る用（サーバーに CJK フォントが要らず、実測で PDF の約 4 割）。
+ * スプールをファイルに落とす（Rust `POST /api/host/spool/{pdf,html}`）。
  */
-async function download(_kind: "pdf" | "html"): Promise<void> {
-  contentError.value = MSG_NATIVE_UNAVAILABLE;
+async function download(kind: "pdf" | "html"): Promise<void> {
+  const r = selected.value;
+  if (!r || !props.system) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    contentError.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  contentError.value = "";
+  await runContent(async () => {
+    try {
+      const target = spoolTargetOf(r);
+      let blob: Blob;
+      if (kind === "pdf") {
+        const res = await nativeHostApi.spoolPdf(props.system!, credentials, target);
+        const bytes = decodeBase64Bytes(res.pdf_base64) ?? new Uint8Array(0);
+        blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+      } else {
+        const res = await nativeHostApi.spoolHtml(props.system!, credentials, target);
+        blob = new Blob([res.html], { type: "text/html;charset=utf-8" });
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${r.fileName}-${r.fileNumber}.${kind}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      contentError.value = e instanceof Error ? e.message : `ダウンロードに失敗しました: ${String(e)}`;
+    }
+  });
+}
+
+/** スプール操作（保留・解放は `/api/host/action`、削除は `/api/host/spool/delete`） */
+async function spoolAction(kind: "hold" | "release" | "delete"): Promise<void> {
+  const r = selected.value;
+  if (!r || !props.system) return;
+  if (
+    kind === "delete" &&
+    typeof confirm === "function" &&
+    !confirm(`スプール ${r.fileName} (#${r.fileNumber}) を削除しますか？`)
+  ) {
+    return;
+  }
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    contentError.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  contentError.value = "";
+  await runContent(async () => {
+    try {
+      if (kind === "delete") {
+        await nativeHostApi.spoolDelete(props.system!, credentials, spoolTargetOf(r));
+        selected.value = undefined;
+        pages.value = [];
+      } else {
+        await nativeHostApi.hostAction(props.system!, credentials, {
+          action: kind === "hold" ? "hold_spool" : "release_spool",
+          job_name: r.jobName,
+          job_user: r.jobUser,
+          job_number: r.jobNumber,
+          spool_name: r.fileName,
+          spool_number: r.fileNumber
+        });
+      }
+      void load();
+    } catch (e) {
+      contentError.value = e instanceof Error ? e.message : `スプール操作に失敗しました: ${String(e)}`;
+    }
+  });
 }
 
 /**
@@ -445,19 +533,20 @@ onMounted(() => {
           @click="split.toggleMaximize()">
           {{ split.maximized.value ? "◱ 元に戻す" : "⛶ 最大化" }}
         </button>
-        <button
-          disabled
-          :title="MSG_NATIVE_UNAVAILABLE"
-          @click="download('pdf')"
-        >
+        <button :disabled="contentLoading" @click="download('pdf')">
           PDF
         </button>
-        <button
-          disabled
-          :title="MSG_NATIVE_UNAVAILABLE"
-          @click="download('html')"
-        >
+        <button :disabled="contentLoading" @click="download('html')">
           HTML
+        </button>
+        <button :disabled="contentLoading" @click="spoolAction('hold')">
+          保留
+        </button>
+        <button :disabled="contentLoading" @click="spoolAction('release')">
+          解放
+        </button>
+        <button class="danger" :disabled="contentLoading" @click="spoolAction('delete')">
+          削除
         </button>
       </div>
       <p v-if="contentError" class="error">{{ contentError }}</p>

@@ -24,6 +24,7 @@ pub(super) fn routes(api: Api) -> Router {
             "/accounts/{id}/bearer",
             post(change_bearer).delete(change_bearer),
         )
+        .route("/me/token", post(change_my_bearer).delete(change_my_bearer))
         .with_state(api)
 }
 
@@ -159,6 +160,25 @@ async fn change_bearer(
         AccountChange::RevokeBearer { id }
     };
     update(api, actor, change).await
+}
+
+/// Self-service Bearer token issue/rotate (`POST /api/me/token`) and revoke (`DELETE /api/me/token`).
+async fn change_my_bearer(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    method: Method,
+) -> Result<Response, ApiError> {
+    let principal = access.require()?;
+    let id = match api.authority.actor(&principal)? {
+        Actor::User(id) | Actor::Administrator(id) => id,
+        Actor::Local => return Err(ApiError::Forbidden),
+    };
+    let change = if method == Method::POST {
+        AccountChange::IssueBearer { id }
+    } else {
+        AccountChange::RevokeBearer { id }
+    };
+    update(api, principal, change).await
 }
 
 fn administrator(api: &Api, access: Access) -> Result<Principal, ApiError> {

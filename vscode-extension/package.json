@@ -14,9 +14,21 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onCustomEditor:rs5250.editor"
+    "onCustomEditor:rs5250.editor",
+    "onCommand:rs5250.setPassword",
+    "onCommand:rs5250.openConnection"
   ],
   "contributes": {
+    "commands": [
+      {
+        "command": "rs5250.setPassword",
+        "title": "rs5250: Set Encrypted Password"
+      },
+      {
+        "command": "rs5250.openConnection",
+        "title": "rs5250: New Display Connection"
+      }
+    ],
     "customEditors": [
       {
         "viewType": "rs5250.editor",
@@ -56,6 +68,7 @@
     }
   },
   "scripts": {
-    "test": "bun test"
+    "build": "tsc -p tsconfig.json",
+    "test": "node --experimental-transform-types --import ./test/ts-loader.mjs --test test/unit.test.ts test/native-integration.test.ts"
   }
 }

@@ -19,7 +19,9 @@ export type {
   PlanCapture,
   IndexAdvice
 } from "@ts5250/hostserver";
-import type { QueryPlan } from "@ts5250/hostserver";
+import type { PlanCapture, PlanNode, PlanNodeKind, QueryPlan } from "@ts5250/hostserver";
+import { hostCredentialsStore } from "./stores/hostCredentials.js";
+import { nativeHostApi, type HostPlanDetailView, type HostPlanNodeView } from "./native/host-api.js";
 
 export interface ExplainResponse {
   plan: QueryPlan;
@@ -52,19 +54,93 @@ export interface PlanListResponse {
 /** 採取モード。**`no-rows` は「実行しない」ではない**（行を返さないだけ） */
 export type CaptureMode = "run" | "no-rows";
 
-async function jsonOrThrow<T>(res: Response): Promise<T> {
-  const data = (await res.json()) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-  return data;
+function recordKindOf(recordId: number): PlanNodeKind {
+  switch (recordId) {
+    case 1000: return "sql-information";
+    case 3000: return "table-scan";
+    case 3001: return "index-used";
+    case 3002: return "index-created";
+    case 3003: return "sort";
+    case 3004: return "temp-table";
+    case 3006: return "access-plan-rebuilt";
+    case 3007: return "optimizer-timeout";
+    case 3008: return "subquery";
+    case 3010: return "host-variable";
+    case 3014: return "generic-info";
+    case 3015: return "statistics";
+    case 3020: return "index-advised";
+    case 3021: return "bitmap-created";
+    case 3023: return "temp-hash-table";
+    case 3025: return "distinct";
+    case 3026: return "set-operation";
+    case 3028: return "grouping";
+    default: return "other";
+  }
 }
 
+function splitQualifiedTable(raw: string): { schema: string; name: string } {
+  const parts = raw.split(/[./]/);
+  if (parts.length >= 2) {
+    return { schema: parts[0]!, name: parts.slice(1).join(".") };
+  }
+  return { schema: "", name: raw };
+}
+
+function toPlanNode(n: HostPlanNodeView, idx: number): PlanNode {
+  const kind = recordKindOf(n.record_id);
+  const category =
+    kind === "generic-info" || kind === "access-plan-rebuilt" || kind === "statistics" || kind === "sql-information"
+      ? "info"
+      : "step";
+  const attributes: PlanNode["attributes"] = [
+    { label: "記録種別 (QQRID)", value: String(n.record_id), column: "QQRID" }
+  ];
+  if (n.table) {
+    attributes.push({ label: "対象表", value: n.table, group: "表・索引" });
+  }
+  if (n.estimated_rows !== undefined) {
+    attributes.push({ label: "推定行数", value: String(n.estimated_rows), group: "見積もり" });
+  }
+  return {
+    id: `1-${idx + 1}`,
+    kind,
+    category,
+    recordType: n.record_id,
+    label: n.label,
+    ...(n.table ? { table: splitQualifiedTable(n.table) } : {}),
+    ...(n.estimated_rows !== undefined ? { estimatedRows: n.estimated_rows } : {}),
+    attributes
+  };
+}
+
+function detailToQueryPlan(detail: HostPlanDetailView, captured: PlanCapture): QueryPlan {
+  const nodes = detail.nodes.map(toPlanNode);
+  const stepCount = nodes.filter((n) => n.category === "step").length;
+  const unknownRecordTypes = Array.from(
+    new Set(nodes.filter((n) => n.kind === "other").map((n) => n.recordType))
+  ).sort((a, b) => a - b);
+  return {
+    statement: detail.statement,
+    captured,
+    at: new Date().toISOString(),
+    blocks: [{ number: 1, nodes }],
+    advice: [],
+    summary: {
+      nodeCount: nodes.length,
+      stepCount,
+      blockCount: 1,
+      tables: detail.tables,
+      indexes: [],
+      adviceCount: 0
+    },
+    unknownRecordTypes
+  };
+}
+
+const planDetailCache = new Map<string, QueryPlan>();
+
 /**
- * 計画を採る。
- *
- * **`source` はシステム参照の文字列で受け、`{ system }` に包んで送る。**
- * サーバーの `sourceSchema` はオブジェクト（`{ system?, session? }`）で、
- * 文字列のまま送ると `Invalid input: expected object, received string` で 400 になる
- * ——実ブラウザ検証で踏んだ（単体テストは `fetch` を偽装していたので形が検証されていなかった）。
+ * 計画を採る（Rust `POST /api/host/sql/explain`）。
  */
 export async function explainSql(args: {
   source: string;
@@ -72,47 +148,63 @@ export async function explainSql(args: {
   mode: CaptureMode;
   maxRows?: number;
 }): Promise<ExplainResponse> {
-  const res = await fetch("/api/host/sql/explain", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      source: { system: args.source },
-      sql: args.sql,
-      mode: args.mode,
-      ...(args.maxRows !== undefined ? { maxRows: args.maxRows } : {})
-    })
+  const credentials = hostCredentialsStore.requireFor(args.source);
+  const res = await nativeHostApi.explainSql(args.source, credentials, {
+    sql: args.sql,
+    ...(args.maxRows !== undefined ? { max_rows: Math.min(args.maxRows, 200) } : {})
   });
-  return jsonOrThrow<ExplainResponse>(res);
+  const detail: HostPlanDetailView = res.detail ?? {
+    statement_id: "1",
+    statement: args.sql,
+    tables: [],
+    nodes: [],
+    record_count: res.record_count
+  };
+  return {
+    plan: detailToQueryPlan(detail, args.mode)
+  };
 }
 
 /**
- * 助言の索引を作る。**専用の入口を作らず既存の SQL 経路へ送る**——
- * SQL 欄に同じ文を打てば通るので新しい権限を増やさず、監査もそのまま乗る。
+ * 助言の索引を作る。**専用の入口を作らず既存の SQL 経路（`/api/host/sql/query`）へ送る**。
  */
 export async function runSql(args: { source: string; sql: string }): Promise<void> {
-  const res = await fetch("/api/host/sql", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ source: { system: args.source }, sql: args.sql })
-  });
-  await jsonOrThrow<unknown>(res);
+  const credentials = hostCredentialsStore.requireFor(args.source);
+  await nativeHostApi.querySql(args.source, credentials, { sql: args.sql });
 }
 
 /**
- * プランキャッシュ一覧。**権限が無いときも例外にならない**——
+ * プランキャッシュ一覧（Rust `POST /api/host/plans`）。**権限が無いときも例外にならない**——
  * `available:false` と `reason` が返る（画面は理由を出して履歴側へ切り替える）。
  */
 export async function fetchPlanList(args: { source: string; topN?: number }): Promise<PlanListResponse> {
-  // **クエリは文字列しか運べない**ので、接続先は `system` として渡す（`host-plan.ts` の注記）
-  const q = new URLSearchParams({ system: args.source });
-  if (args.topN !== undefined) q.set("topN", String(args.topN));
-  const res = await fetch(`/api/host/plans?${q.toString()}`);
-  return jsonOrThrow<PlanListResponse>(res);
+  const credentials = hostCredentialsStore.requireFor(args.source);
+  const res = await nativeHostApi.listPlans(args.source, credentials, {
+    ...(args.topN !== undefined ? { top_n: args.topN } : {})
+  });
+  for (const d of res.details) {
+    planDetailCache.set(`${args.source}:${d.statement_id}`, detailToQueryPlan(d, "plan-cache"));
+  }
+  const available = res.status === "available";
+  return {
+    available,
+    ...(res.reason !== undefined ? { reason: res.reason } : {}),
+    items: res.items.map((it) => ({
+      id: it.statement_id,
+      statement: it.statement,
+      tables: it.tables,
+      recordCount: it.record_count
+    }))
+  };
 }
 
 export async function fetchPlan(args: { source: string; id: string; topN?: number }): Promise<QueryPlan> {
-  const q = new URLSearchParams({ system: args.source });
-  if (args.topN !== undefined) q.set("topN", String(args.topN));
-  const res = await fetch(`/api/host/plans/${encodeURIComponent(args.id)}?${q.toString()}`);
-  return (await jsonOrThrow<{ plan: QueryPlan }>(res)).plan;
+  const cached = planDetailCache.get(`${args.source}:${args.id}`);
+  if (cached) return cached;
+  await fetchPlanList({ source: args.source, ...(args.topN !== undefined ? { topN: args.topN } : {}) });
+  const reloaded = planDetailCache.get(`${args.source}:${args.id}`);
+  if (!reloaded) {
+    throw new Error("指定された実行計画が見つかりませんでした（キャッシュから消えた可能性があります）");
+  }
+  return reloaded;
 }

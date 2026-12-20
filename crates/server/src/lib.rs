@@ -175,7 +175,8 @@ impl RunningServer {
             let app = Router::new()
                 .fallback(handle)
                 .with_state(snapshot)
-                .nest("/api", api.routes(terminal.clone()));
+                .nest("/api", api.routes(terminal.clone()))
+                .merge(api.mcp_streamable_routes());
             let expiry = tokio::spawn(api.clone().sweep());
             let _ = axum::serve(listener, app)
                 .with_graceful_shutdown(async move {

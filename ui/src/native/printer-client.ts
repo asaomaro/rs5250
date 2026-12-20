@@ -33,6 +33,10 @@ export class NativePrinterClient {
     return this.handle ? `/api/printers/${this.handle}/jobs/${jobId}/file` : undefined;
   }
 
+  pdfUrl(jobId: number): string | undefined {
+    return this.handle ? `/api/printers/${this.handle}/jobs/${jobId}/pdf` : undefined;
+  }
+
   async connect(session: string, scope: NativeScope): Promise<NativePrinterSummary> {
     if (this.phase !== 'new') throw new NativeRequestError(0, 'INVALID_STATE');
     this.phase = 'connecting';
