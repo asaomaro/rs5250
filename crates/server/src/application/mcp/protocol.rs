@@ -1,4 +1,4 @@
-//! Native MCP JSON-RPC 2.0 protocol framing, validation, and 13-tool catalog.
+//! Native MCP JSON-RPC 2.0 protocol framing, validation, and 45-tool catalog.
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -277,7 +277,41 @@ fn host_base_props(allow_service: bool, with_credentials: bool) -> serde_json::M
     props
 }
 
-/// Complete catalog of the 13 native MCP tools exposed by `ts5250-server`.
+fn spool_target_props(with_ccsid: bool) -> serde_json::Map<String, Value> {
+    let mut p = host_base_props(true, true);
+    p.insert("spool_name".to_owned(), json!({ "type": "string" }));
+    p.insert("spool_number".to_owned(), json!({ "type": "integer" }));
+    p.insert("job_name".to_owned(), json!({ "type": "string" }));
+    p.insert("job_user".to_owned(), json!({ "type": "string" }));
+    p.insert("job_number".to_owned(), json!({ "type": "string" }));
+    p.insert("system_name".to_owned(), json!({ "type": "string" }));
+    p.insert("created_date".to_owned(), json!({ "type": "string" }));
+    p.insert("created_time".to_owned(), json!({ "type": "string" }));
+    p.insert(
+        "max_bytes".to_owned(),
+        json!({ "type": "integer", "minimum": 1 }),
+    );
+    if with_ccsid {
+        p.insert(
+            "ccsid".to_owned(),
+            json!({ "type": "integer", "minimum": 1, "maximum": 65535 }),
+        );
+    }
+    p
+}
+
+fn dtaq_base_props() -> serde_json::Map<String, Value> {
+    let mut p = host_base_props(true, true);
+    p.insert("library".to_owned(), json!({ "type": "string" }));
+    p.insert("name".to_owned(), json!({ "type": "string" }));
+    p.insert(
+        "ccsid".to_owned(),
+        json!({ "type": "integer", "minimum": 1, "maximum": 65535 }),
+    );
+    p
+}
+
+/// Complete catalog of the 45 native MCP tools exposed by `ts5250-server`.
 pub(crate) fn tool_catalog() -> Value {
     let command_props = {
         let mut p = host_base_props(true, true);
@@ -559,22 +593,72 @@ pub(crate) fn tool_catalog() -> Value {
             {
                 "name": "host_list_users",
                 "description": "List IBM i user profiles via QGY on a saved system.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("name".to_owned(), json!({ "type": "string" }));
+                        p.insert("kind".to_owned(), json!({ "type": "string" }));
+                        p.insert("group".to_owned(), json!({ "type": "string" }));
+                        p.insert("max_entries".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 1000 }));
+                        p.insert("page_size".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 128 }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_list_jobs",
                 "description": "List IBM i jobs via QGY on a saved system.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("current".to_owned(), json!({ "type": "boolean" }));
+                        p.insert("name".to_owned(), json!({ "type": "string" }));
+                        p.insert("user".to_owned(), json!({ "type": "string" }));
+                        p.insert("number".to_owned(), json!({ "type": "string" }));
+                        p.insert("job_type".to_owned(), json!({ "type": "string" }));
+                        p.insert("max_entries".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 1000 }));
+                        p.insert("page_size".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 128 }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_list_spools",
                 "description": "List IBM i spooled files via QGY on a saved system.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("user".to_owned(), json!({ "type": "string" }));
+                        p.insert("output_queue".to_owned(), json!({ "type": "string" }));
+                        p.insert("output_queue_library".to_owned(), json!({ "type": "string" }));
+                        p.insert("form_type".to_owned(), json!({ "type": "string" }));
+                        p.insert("user_data".to_owned(), json!({ "type": "string" }));
+                        p.insert("max_entries".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 1000 }));
+                        p.insert("page_size".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 128 }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_list_members",
                 "description": "List source or physical file members via QSYS2.SYSPARTITIONSTAT.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "file"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "file"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("file".to_owned(), json!({ "type": "string" }));
+                        p.insert("max_entries".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 500 }));
+                        p
+                    })
+                }
             }
         ])
     {
@@ -584,87 +668,219 @@ pub(crate) fn tool_catalog() -> Value {
             {
                 "name": "host_spool_read",
                 "description": "Read raw bytes of a spooled file via NetPrint.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
+                    "properties": Value::Object(spool_target_props(false))
+                }
             },
             {
                 "name": "host_spool_html",
                 "description": "Read and render a spooled SCS file as HTML.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
+                    "properties": Value::Object(spool_target_props(true))
+                }
             },
             {
                 "name": "host_spool_pdf",
                 "description": "Read and render a spooled SCS file as PDF (base64).",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
+                    "properties": Value::Object(spool_target_props(true))
+                }
             },
             {
                 "name": "host_spool_delete",
                 "description": "Delete a spooled file via NetPrint.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
+                    "properties": Value::Object(spool_target_props(true))
+                }
             },
             {
                 "name": "host_dtaq_attributes",
                 "description": "Query attributes of an IBM i Data Queue.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "name"],
+                    "properties": Value::Object(dtaq_base_props())
+                }
             },
             {
                 "name": "host_dtaq_send",
                 "description": "Send an entry to an IBM i Data Queue.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name", "data_base64"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "name", "data_base64"],
+                    "properties": Value::Object({
+                        let mut p = dtaq_base_props();
+                        p.insert("data_base64".to_owned(), json!({ "type": "string" }));
+                        p.insert("key_base64".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_dtaq_receive",
                 "description": "Receive or peek an entry from an IBM i Data Queue.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "name"],
+                    "properties": Value::Object({
+                        let mut p = dtaq_base_props();
+                        p.insert("peek".to_owned(), json!({ "type": "boolean" }));
+                        p.insert("wait_seconds".to_owned(), json!({ "type": "integer", "minimum": 0, "maximum": 30 }));
+                        p.insert("key_order".to_owned(), json!({ "type": "string" }));
+                        p.insert("key_base64".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_dtaq_create",
                 "description": "Create an IBM i Data Queue.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name", "max_entry_length"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "name", "max_entry_length"],
+                    "properties": Value::Object({
+                        let mut p = dtaq_base_props();
+                        p.insert("max_entry_length".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 65536 }));
+                        p.insert("sequence".to_owned(), json!({ "type": "string", "enum": ["fifo", "lifo", "keyed"] }));
+                        p.insert("key_length".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 256 }));
+                        p.insert("authority".to_owned(), json!({ "type": "string", "enum": ["all", "change", "exclude", "use", "libcrtaut"] }));
+                        p.insert("sender_id".to_owned(), json!({ "type": "boolean" }));
+                        p.insert("force_storage".to_owned(), json!({ "type": "boolean" }));
+                        p.insert("description".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_dtaq_clear",
                 "description": "Clear all or keyed entries of an IBM i Data Queue.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "name"],
+                    "properties": Value::Object({
+                        let mut p = dtaq_base_props();
+                        p.insert("key_base64".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_dtaq_delete",
                 "description": "Delete an IBM i Data Queue.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "name"],
+                    "properties": Value::Object(dtaq_base_props())
+                }
             },
             {
                 "name": "host_ifs_limits",
                 "description": "Return configured IFS transfer byte limits.",
-                "inputSchema": { "type": "object", "properties": {} }
+                "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} }
             },
             {
                 "name": "host_ifs_write",
                 "description": "Create or write an IFS file on a saved IBM i system.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "path"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "path"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("path".to_owned(), json!({ "type": "string" }));
+                        p.insert("mode".to_owned(), json!({ "type": "string" }));
+                        p.insert("offset".to_owned(), json!({ "type": "integer", "minimum": 0 }));
+                        p.insert("bytes_base64".to_owned(), json!({ "type": "string" }));
+                        p.insert("text".to_owned(), json!({ "type": "string" }));
+                        p.insert("ccsid".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 65535 }));
+                        p.insert("force_to_storage".to_owned(), json!({ "type": "boolean" }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_ifs_mkdir",
                 "description": "Create an IFS directory on a saved IBM i system.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "path"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "path"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("path".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_ifs_rename",
                 "description": "Rename or move an IFS file or directory.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "source", "destination"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "source", "destination"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("source".to_owned(), json!({ "type": "string" }));
+                        p.insert("destination".to_owned(), json!({ "type": "string" }));
+                        p.insert("replace".to_owned(), json!({ "type": "boolean" }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_ifs_delete",
                 "description": "Delete an IFS file or empty directory.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "path"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "path"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("path".to_owned(), json!({ "type": "string" }));
+                        p.insert("directory".to_owned(), json!({ "type": "boolean" }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_action",
                 "description": "Run a validated IBM i job or spool lifecycle action (hold/release/end/delete).",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "action", "job_name", "job_user", "job_number"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "action", "job_name", "job_user", "job_number"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("action".to_owned(), json!({ "type": "string" }));
+                        p.insert("job_name".to_owned(), json!({ "type": "string" }));
+                        p.insert("job_user".to_owned(), json!({ "type": "string" }));
+                        p.insert("job_number".to_owned(), json!({ "type": "string" }));
+                        p.insert("spool_name".to_owned(), json!({ "type": "string" }));
+                        p.insert("spool_number".to_owned(), json!({ "type": "integer" }));
+                        p.insert("end_option".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_program_call",
                 "description": "Invoke an IBM i *PGM with raw base64 parameters.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "program"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "program"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("program".to_owned(), json!({ "type": "string" }));
+                        p.insert("parameters".to_owned(), json!({ "type": "array", "items": { "type": "object" } }));
+                        p.insert("message_option".to_owned(), json!({ "type": "string", "enum": ["none", "last", "all"] }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_pcml_parse",
@@ -674,17 +890,46 @@ pub(crate) fn tool_catalog() -> Value {
             {
                 "name": "host_pcml_call",
                 "description": "Execute an IBM i program using a PCML XML definition and JSON inputs.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "xml", "program"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "xml", "program"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("xml".to_owned(), json!({ "type": "string" }));
+                        p.insert("program".to_owned(), json!({ "type": "string" }));
+                        p.insert("inputs".to_owned(), json!({ "type": "object" }));
+                        p.insert("message_option".to_owned(), json!({ "type": "string", "enum": ["none", "last", "all"] }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_sql_explain",
                 "description": "Capture the SQL execution plan for a query via self-job DBMON.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials", "sql"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "sql"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("sql".to_owned(), json!({ "type": "string" }));
+                        p.insert("max_rows".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 1000 }));
+                        p
+                    })
+                }
             },
             {
                 "name": "host_sql_plans",
                 "description": "Dump and summarize the IBM i SQL plan cache.",
-                "inputSchema": { "type": "object", "required": ["system", "credentials"] }
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("top_n".to_owned(), json!({ "type": "integer", "minimum": 1 }));
+                        p.insert("max_rows".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 200 }));
+                        p
+                    })
+                }
             }
         ])
     {
@@ -712,5 +957,20 @@ mod tests {
 
         let unknown_field = parse_request(br#"{"jsonrpc":"2.0","id":1,"method":"ping","extra":1}"#);
         assert!(unknown_field.is_err());
+    }
+
+    #[test]
+    fn every_tool_schema_defines_explicit_properties_object() {
+        let catalog = tool_catalog();
+        let tools = catalog["tools"].as_array().expect("tools array");
+        assert_eq!(tools.len(), 45);
+        for tool in tools {
+            let name = tool["name"].as_str().expect("tool name");
+            let props = tool["inputSchema"].get("properties");
+            assert!(
+                props.is_some_and(Value::is_object),
+                "tool {name} must define inputSchema.properties object"
+            );
+        }
     }
 }

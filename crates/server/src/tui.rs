@@ -675,7 +675,18 @@ async fn serve_loop<W: Write>(
                 }
             },
             _ = tokio::time::sleep(POLL_INTERVAL) => {
-                parser.flush_expired_escape(Instant::now());
+                if let Some(key) = parser.flush_expired_escape(Instant::now())
+                    && let Some(body) = key_to_input_body(&last_snapshot, &key)
+                    && let Ok(req) = json_request(body)
+                {
+                    let _ = terminals::call_input(
+                        api.clone(),
+                        principal.clone(),
+                        handle.to_owned(),
+                        req,
+                    )
+                    .await;
+                }
                 let snap = fetch_snapshot(api, principal, handle).await?;
                 match snap.get("state").and_then(Value::as_str) {
                     Some("closed") => return Ok(()),
@@ -742,6 +753,7 @@ fn write_frame<W: Write>(writer: &mut W, text: &str) -> Result<WriteOutcome, Tui
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum TuiKey {
     Quit,
+    Escape,
     Enter,
     Tab,
     BackTab,
@@ -780,20 +792,27 @@ pub(crate) struct KeyParser {
 }
 
 impl KeyParser {
-    pub(crate) fn flush_expired_escape(&mut self, now: Instant) {
+    pub(crate) fn flush_expired_escape(&mut self, now: Instant) -> Option<TuiKey> {
         if self.buf.first() == Some(&0x1b)
             && self
                 .esc_since
                 .is_some_and(|since| now.saturating_duration_since(since) >= ESC_FLUSH_DELAY)
         {
+            let standalone = self.buf.len() == 1;
             self.buf.clear();
             self.esc_since = None;
+            if standalone {
+                return Some(TuiKey::Escape);
+            }
         }
+        None
     }
 
     pub(crate) fn push(&mut self, chunk: &[u8], now: Instant) -> Vec<TuiKey> {
-        self.flush_expired_escape(now);
         let mut out = Vec::new();
+        if let Some(esc) = self.flush_expired_escape(now) {
+            out.push(esc);
+        }
         let mut text = String::new();
         let mut text_chars = 0usize;
 
@@ -841,7 +860,7 @@ impl KeyParser {
                 if first < 0x20 || first == 0x7f {
                     self.buf.remove(0);
                     let key = match first {
-                        0x03 | 0x11 => Some(TuiKey::Quit),
+                        0x11 => Some(TuiKey::Quit),
                         b'\r' | b'\n' => Some(TuiKey::Enter),
                         b'\t' => Some(TuiKey::Tab),
                         0x08 | 0x7f => Some(TuiKey::Backspace),
@@ -1017,7 +1036,7 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
         None | Some("tn5250") => {
             let version = view.get("version")?.as_str()?;
             let action = match key {
-                TuiKey::Quit | TuiKey::Control(_) => return None,
+                TuiKey::Quit | TuiKey::Escape | TuiKey::Control(_) => return None,
                 TuiKey::Text(text) => json!({ "type": "text", "text": text }),
                 TuiKey::Enter => json!({ "type": "aid", "key": "Enter" }),
                 TuiKey::Function(n) => json!({ "type": "aid", "key": format!("F{n}") }),
@@ -1052,6 +1071,7 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
             let version = view.get("version")?.as_str()?;
             let action = match key {
                 TuiKey::Quit
+                | TuiKey::Escape
                 | TuiKey::End
                 | TuiKey::PageUp
                 | TuiKey::PageDown
@@ -1099,6 +1119,7 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
                 | TuiKey::Help
                 | TuiKey::Print => return None,
                 TuiKey::Text(text) => json!({ "type": "text", "text": text }),
+                TuiKey::Escape => json!({ "type": "key", "key": "escape" }),
                 TuiKey::Enter => json!({ "type": "key", "key": "enter" }),
                 TuiKey::Tab => json!({ "type": "key", "key": "tab" }),
                 TuiKey::BackTab => json!({
@@ -1431,18 +1452,32 @@ mod tests {
             vec![TuiKey::Text("A".repeat(64)), TuiKey::Text("A".repeat(6))]
         );
 
-        // Standalone ESC flushes only after ESC_FLUSH_DELAY.
+        // Standalone ESC flushes as TuiKey::Escape only after ESC_FLUSH_DELAY.
         assert_eq!(p.push(&[0x1b], now), vec![]);
-        p.flush_expired_escape(now + Duration::from_millis(10));
+        assert_eq!(p.flush_expired_escape(now + Duration::from_millis(10)), None);
         assert_eq!(
             p.push(b"OP", now + Duration::from_millis(10)),
             vec![TuiKey::Function(1)]
         );
         assert_eq!(p.push(&[0x1b], now), vec![]);
-        p.flush_expired_escape(now + Duration::from_millis(60));
+        assert_eq!(
+            p.flush_expired_escape(now + Duration::from_millis(60)),
+            Some(TuiKey::Escape)
+        );
         assert_eq!(
             p.push(b"x", now + Duration::from_millis(60)),
             vec![TuiKey::Text("x".to_owned())]
+        );
+        // Standalone ESC followed by delayed text emits Escape then Text via push().
+        assert_eq!(p.push(&[0x1b], now), vec![]);
+        assert_eq!(
+            p.push(b"i", now + Duration::from_millis(60)),
+            vec![TuiKey::Escape, TuiKey::Text("i".to_owned())]
+        );
+        // Ctrl+C (0x03) maps to Control('c') for VT SIGINT; Ctrl+Q (0x11) remains Quit.
+        assert_eq!(
+            p.push(&[0x03, 0x11], now),
+            vec![TuiKey::Control('c'), TuiKey::Quit]
         );
     }
 
@@ -1620,6 +1655,22 @@ mod tests {
                 "action": { "type": "key", "key": "l", "modifiers": { "shift": false, "alt": false, "control": true } }
             }))
         );
+        assert_eq!(
+            key_to_input_body(&vt, &TuiKey::Control('c')),
+            Some(json!({
+                "version": "vt-4",
+                "action": { "type": "key", "key": "c", "modifiers": { "shift": false, "alt": false, "control": true } }
+            }))
+        );
+        assert_eq!(
+            key_to_input_body(&vt, &TuiKey::Escape),
+            Some(json!({
+                "version": "vt-4",
+                "action": { "type": "key", "key": "escape" }
+            }))
+        );
+        assert_eq!(key_to_input_body(&tn5250, &TuiKey::Control('c')), None);
+        assert_eq!(key_to_input_body(&tn5250, &TuiKey::Escape), None);
     }
 
     #[test]

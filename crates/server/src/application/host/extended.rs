@@ -3374,6 +3374,9 @@ mod tests {
             spool_name: None,
             spool_number: None,
             end_option: Some(EndJobOption::Immed),
+            object_library: None,
+            object_name: None,
+            object_type: None,
         };
         assert_eq!(
             build_action_command(&req).ok().as_deref(),

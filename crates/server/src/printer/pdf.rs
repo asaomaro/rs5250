@@ -351,7 +351,8 @@ mod tests {
         };
         let jp_pdf = render_scs_pdf(&[jp_page]).unwrap();
         let jp_text = String::from_utf8_lossy(&jp_pdf);
-        assert!(jp_text.contains("/F2 9.5 Tf"));
+        assert!(jp_text.contains("/F2 9.50 Tf"));
+        assert!(jp_text.contains("/W [ 1 95 500 231 632 500 ]"));
         assert!(jp_text.contains("<8ACB6C4266F8002065E5672C8A9E30C630B930C8> Tj"));
         assert!(!jp_text.contains("???"));
 

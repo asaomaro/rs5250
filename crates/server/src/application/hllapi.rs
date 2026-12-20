@@ -74,7 +74,9 @@ const HF_SET_CURSOR: i32 = 40;
 const HRC_OK: i32 = 0;
 const HRC_NOT_CONNECTED: i32 = 1;
 const HRC_PARAMETER_ERROR: i32 = 2;
+const HRC_TIMEOUT: i32 = 4;
 const HRC_INPUT_INHIBITED: i32 = 5;
+const HRC_TRUNCATED: i32 = 6;
 const HRC_SYSTEM_ERROR: i32 = 9;
 const HRC_FUNCTION_UNAVAILABLE: i32 = 10;
 const HRC_HOST_PS_UPDATED: i32 = 21;
@@ -128,6 +130,8 @@ struct Connection {
     handle: String,
     /// 1-based logical cursor position (`1..=rows*cols`).
     cursor: usize,
+    /// True only when `HF_SET_CURSOR` requested an explicit cursor move not yet sent.
+    cursor_dirty: bool,
     reserved: bool,
     notify_version: Option<u64>,
 }
@@ -266,9 +270,13 @@ fn current_display(entry: &RegisteredTerminal) -> Option<(Arc<DisplayUpdate>, u6
     }
 }
 
-/// Project only masked `PublicScreen` cells into flat screen text (`rows * cols` chars).
+/// Project only masked `PublicScreen` cells into flat cell characters (`rows * cols` slots).
+/// `PublicContent::Trail` is represented as `None` so cell indexing stays exact while string
+/// extraction skips trail placeholders instead of inserting extra spaces.
 /// Non-display (password) cells are already masked to `PublicContent::Blank` by `Screen::snapshot`.
-fn masked_ps_screen(display: &DisplayUpdate) -> Option<(PublicScreen, usize, usize, Vec<char>)> {
+fn masked_ps_screen(
+    display: &DisplayUpdate,
+) -> Option<(PublicScreen, usize, usize, Vec<Option<char>>)> {
     let screen = display.screen.snapshot(&ScreenLimits::default()).ok()?;
     let geom = screen.geometry();
     let rows = geom.rows();
@@ -276,23 +284,27 @@ fn masked_ps_screen(display: &DisplayUpdate) -> Option<(PublicScreen, usize, usi
     let mut chars = Vec::with_capacity(rows * cols);
     for cell in screen.cells() {
         let ch = match cell.content {
-            PublicContent::Glyph { ch, .. } => ch,
+            PublicContent::Glyph { ch, .. } => Some(ch),
+            PublicContent::Trail => None,
             PublicContent::Blank
             | PublicContent::Null
-            | PublicContent::Trail
             | PublicContent::Attribute
             | PublicContent::ShiftOut
             | PublicContent::ShiftIn
-            | PublicContent::Control(_) => ' ',
+            | PublicContent::Control(_) => Some(' '),
         };
         chars.push(ch);
     }
     Some((screen, rows, cols, chars))
 }
 
-fn masked_ps_text(display: &DisplayUpdate) -> Option<(usize, usize, Vec<char>)> {
+fn masked_ps_text(display: &DisplayUpdate) -> Option<(usize, usize, Vec<Option<char>>)> {
     let (_, rows, cols, chars) = masked_ps_screen(display)?;
     Some((rows, cols, chars))
+}
+
+fn cells_to_string(cells: &[Option<char>]) -> String {
+    cells.iter().flatten().copied().collect()
 }
 
 async fn dispatch(
@@ -345,6 +357,7 @@ async fn dispatch(
                 Connection {
                     handle: entry.handle().to_owned(),
                     cursor: initial_cursor,
+                    cursor_dirty: false,
                     reserved: false,
                     notify_version: None,
                 },
@@ -404,7 +417,7 @@ async fn dispatch(
             let Some((_, _, chars)) = masked_ps_text(&display) else {
                 return HllapiResponse::code(HRC_SYSTEM_ERROR);
             };
-            let text: String = chars.into_iter().collect();
+            let text = cells_to_string(&chars);
             HllapiResponse::bytes(text.as_bytes())
         }
         HF_COPY_PS_TO_STR => {
@@ -429,7 +442,7 @@ async fn dispatch(
                 return HllapiResponse::code(HRC_PARAMETER_ERROR);
             }
             let end = start.saturating_add(count).min(chars.len());
-            let slice: String = chars[start..end].iter().collect();
+            let slice = cells_to_string(&chars[start..end]);
             HllapiResponse::bytes(slice.as_bytes())
         }
         HF_QUERY_CURSOR_LOC => {
@@ -439,10 +452,10 @@ async fn dispatch(
             let Ok(entry) = api.terminals.find(&api.authority, actor, &conn.handle) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            if current_display(&entry).is_none() {
+            let Some((display, _)) = current_display(&entry) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
-            }
-            HllapiResponse::with_length(conn.cursor as i32)
+            };
+            HllapiResponse::with_length(display.status.cursor.saturating_add(1) as i32)
         }
         HF_SET_CURSOR => {
             let Some((ps, conn)) = active_connection(&api.hllapi, owner_key) else {
@@ -466,6 +479,7 @@ async fn dispatch(
                 && let Some(slot) = user.connections.get_mut(&ps)
             {
                 slot.cursor = req.pos as usize;
+                slot.cursor_dirty = true;
             }
             HllapiResponse::code(HRC_OK)
         }
@@ -492,7 +506,7 @@ async fn dispatch(
                     return HllapiResponse::code(HRC_OK);
                 }
                 if Instant::now() >= deadline {
-                    return HllapiResponse::code(HRC_INPUT_INHIBITED);
+                    return HllapiResponse::code(HRC_TIMEOUT);
                 }
                 tokio::time::sleep(WAIT_POLL).await;
             }
@@ -679,6 +693,7 @@ async fn dispatch(
                 && let Some(slot) = user.connections.get_mut(&ps)
             {
                 slot.cursor = next_display.status.cursor.saturating_add(1);
+                slot.cursor_dirty = false;
             }
             HllapiResponse::code(HRC_OK)
         }
@@ -892,6 +907,7 @@ async fn dispatch(
             if field.ffw.bypass() {
                 return HllapiResponse::code(HRC_INPUT_INHIBITED);
             }
+            let truncated = text.chars().count() > field.len;
             let mut steps = Vec::with_capacity(field.len.min(text.chars().count()) + 2);
             steps.push(Interaction::Input(InputAction::MoveTo {
                 row: field.start / cols,
@@ -923,8 +939,9 @@ async fn dispatch(
                 && let Some(slot) = user.connections.get_mut(&ps)
             {
                 slot.cursor = next_display.status.cursor.saturating_add(1);
+                slot.cursor_dirty = false;
             }
-            HllapiResponse::code(HRC_OK)
+            HllapiResponse::code(if truncated { HRC_TRUNCATED } else { HRC_OK })
         }
         HF_COPY_FIELD_TO_STR => {
             let Some((_, conn)) = active_connection(&api.hllapi, owner_key) else {
@@ -956,7 +973,7 @@ async fn dispatch(
             if req.length > 0 && (req.length as usize) < field_chars.len() {
                 field_chars.truncate(req.length as usize);
             }
-            let text: String = field_chars.into_iter().collect();
+            let text = cells_to_string(&field_chars);
             HllapiResponse::bytes(text.as_bytes())
         }
         HF_SEND_KEY => {
@@ -986,7 +1003,7 @@ async fn dispatch(
                 Some(Interaction::Input(InputAction::Key(InputKey::Reset)))
             );
             let total = rows * cols;
-            if !starts_with_reset && conn.cursor >= 1 && conn.cursor <= total && cols > 0 {
+            if conn.cursor_dirty && !starts_with_reset && conn.cursor >= 1 && conn.cursor <= total && cols > 0 {
                 let zero = conn.cursor - 1;
                 steps.insert(
                     0,
@@ -1012,12 +1029,14 @@ async fn dispatch(
             if !mutation.is_accepted() {
                 return HllapiResponse::code(HRC_INPUT_INHIBITED);
             }
-            if let Some((next_display, _)) = current_display(&entry)
-                && let Ok(mut guard) = api.hllapi.users.lock()
+            if let Ok(mut guard) = api.hllapi.users.lock()
                 && let Some(user) = guard.get_mut(owner_key)
                 && let Some(slot) = user.connections.get_mut(&ps)
             {
-                slot.cursor = next_display.status.cursor.saturating_add(1);
+                if let Some((next_display, _)) = current_display(&entry) {
+                    slot.cursor = next_display.status.cursor.saturating_add(1);
+                }
+                slot.cursor_dirty = false;
             }
             HllapiResponse::code(HRC_OK)
         }
@@ -1025,13 +1044,17 @@ async fn dispatch(
     }
 }
 
-/// Parse HLLAPI `SEND_KEY` mnemonics (`@E`, `@T`, `@B`, `@C`, `@R`, `@F`, `@H`, arrows, F1-F12, `@@`)
-/// and literal characters into native `ts5250-tn5250` `Interaction` steps.
+/// Parse HLLAPI `SEND_KEY` mnemonics (`@E`, `@T`, `@B`, `@C`, `@R`, `@F`, `@x`, `@A@X`,
+/// `@H`, `@N`, `@I`, `@D`, `@<`, `@+`, `@-`, `@S`, `@J`, `@u`, `@v`, `@P`, `@A@Q`, `@A@R`,
+/// arrows, F1-F24, `@@`) and literal characters into native `ts5250-tn5250` `Interaction` steps.
 fn parse_send_keys(input: &str) -> Option<Vec<Interaction>> {
     let mut out = Vec::new();
     let mut chars = input.chars();
     while let Some(ch) = chars.next() {
         if ch != '@' {
+            if ch.is_control() {
+                return None;
+            }
             out.push(Interaction::Input(InputAction::Character(ch)));
             continue;
         }
@@ -1043,12 +1066,35 @@ fn parse_send_keys(input: &str) -> Option<Vec<Interaction>> {
             'R' => InputAction::Key(InputKey::Reset),
             'T' => InputAction::Key(InputKey::Tab),
             'B' => InputAction::Key(InputKey::BackTab),
-            'F' => InputAction::Key(InputKey::FieldExit),
+            'F' => InputAction::Key(InputKey::EraseEof),
+            'x' => InputAction::Key(InputKey::FieldExit),
             'H' => InputAction::Key(InputKey::Home),
+            'N' => InputAction::Key(InputKey::Newline),
+            'I' => InputAction::Key(InputKey::ToggleInsert),
+            'D' => InputAction::Key(InputKey::Delete),
+            '<' => InputAction::Key(InputKey::Backspace),
+            '+' => InputAction::Key(InputKey::FieldPlus),
+            '-' => InputAction::Key(InputKey::FieldMinus),
+            'S' => InputAction::Key(InputKey::Dup),
+            'J' => InputAction::Key(InputKey::EraseInput),
+            'u' => InputAction::Aid(AidKey::PageUp),
+            'v' => InputAction::Aid(AidKey::PageDown),
+            'P' => InputAction::Aid(AidKey::Print),
             'L' => InputAction::Key(InputKey::Left),
             'Z' => InputAction::Key(InputKey::Right),
             'U' => InputAction::Key(InputKey::Up),
             'V' => InputAction::Key(InputKey::Down),
+            'A' => {
+                if chars.next()? != '@' {
+                    return None;
+                }
+                match chars.next()? {
+                    'X' => InputAction::Key(InputKey::FieldExit),
+                    'Q' => InputAction::Aid(AidKey::SysReq),
+                    'R' => InputAction::Aid(AidKey::Attn),
+                    _ => return None,
+                }
+            }
             '1' => InputAction::Aid(AidKey::F1),
             '2' => InputAction::Aid(AidKey::F2),
             '3' => InputAction::Aid(AidKey::F3),
@@ -1095,9 +1141,10 @@ fn resolve_target_ps(state: &State, owner_key: &str, input: &[u8]) -> Option<(ch
 }
 
 /// Search `haystack` for `needle` starting from 1-based `start_pos` forward or backward.
-/// Returns the 1-based starting position of the match if found.
+/// Skips `None` (`PublicContent::Trail`) slots while preserving 1-based cell coordinates.
+/// Returns the 1-based starting cell position of the match if found.
 fn search_ps_chars(
-    haystack: &[char],
+    haystack: &[Option<char>],
     needle: &[char],
     start_pos: usize,
     forward: bool,
@@ -1105,20 +1152,31 @@ fn search_ps_chars(
     if needle.is_empty() || haystack.len() < needle.len() || start_pos == 0 {
         return None;
     }
-    let max_start = haystack.len() - needle.len();
+    let matches_at = |start: usize| -> bool {
+        if haystack[start].is_none() {
+            return false;
+        }
+        let mut idx = start;
+        for &target in needle {
+            while idx < haystack.len() && haystack[idx].is_none() {
+                idx += 1;
+            }
+            if idx >= haystack.len() || haystack[idx] != Some(target) {
+                return false;
+            }
+            idx += 1;
+        }
+        true
+    };
     let start_idx = (start_pos - 1).min(haystack.len().saturating_sub(1));
     if forward {
-        if start_idx > max_start {
-            return None;
-        }
-        (start_idx..=max_start)
-            .find(|&i| haystack[i..i + needle.len()] == *needle)
+        (start_idx..haystack.len())
+            .find(|&i| matches_at(i))
             .map(|i| i + 1)
     } else {
-        let hi = start_idx.min(max_start);
-        (0..=hi)
+        (0..=start_idx)
             .rev()
-            .find(|&i| haystack[i..i + needle.len()] == *needle)
+            .find(|&i| matches_at(i))
             .map(|i| i + 1)
     }
 }
@@ -1235,7 +1293,7 @@ fn field_contains(field: &FieldSpec, pos: usize, total: usize) -> bool {
 }
 
 /// Extract masked characters for `field` from already-masked `PublicScreen` cells.
-fn extract_field_chars(chars: &[char], field: &FieldSpec) -> Vec<char> {
+fn extract_field_chars(chars: &[Option<char>], field: &FieldSpec) -> Vec<Option<char>> {
     let total = chars.len();
     if total == 0 || field.len == 0 {
         return Vec::new();
@@ -1281,15 +1339,15 @@ fn find_field_by_selector<'a>(
             .min_by_key(|f| f.start),
         (b'P', b' ') => fields
             .iter()
-            .filter(|f| f.start < zero_pos)
+            .filter(|f| f.start.saturating_add(f.len) <= zero_pos)
             .max_by_key(|f| f.start),
         (b'P', b'P') => fields
             .iter()
-            .filter(|f| f.start < zero_pos && f.ffw.bypass())
+            .filter(|f| f.start.saturating_add(f.len) <= zero_pos && f.ffw.bypass())
             .max_by_key(|f| f.start),
         (b'P', b'U') => fields
             .iter()
-            .filter(|f| f.start < zero_pos && !f.ffw.bypass())
+            .filter(|f| f.start.saturating_add(f.len) <= zero_pos && !f.ffw.bypass())
             .max_by_key(|f| f.start),
         _ => None,
     }
@@ -1437,7 +1495,7 @@ mod tests {
 
     #[test]
     fn search_ps_chars_supports_forward_backward_and_bounds() {
-        let screen: Vec<char> = "HELLO WORLD HELLO".chars().collect();
+        let screen: Vec<Option<char>> = "HELLO WORLD HELLO".chars().map(Some).collect();
         let needle: Vec<char> = "HELLO".chars().collect();
         // Forward from start
         assert_eq!(search_ps_chars(&screen, &needle, 1, true), Some(1));
@@ -1453,6 +1511,14 @@ mod tests {
         // Missing needle
         let missing: Vec<char> = "IBM".chars().collect();
         assert_eq!(search_ps_chars(&screen, &missing, 1, true), None);
+
+        // Trail placeholders (None) are skipped in text conversion and search while preserving cell positions
+        let dbcs = vec![Some('漢'), None, Some('字'), None, Some('A')];
+        assert_eq!(cells_to_string(&dbcs), "漢字A");
+        let kanji: Vec<char> = "漢字".chars().collect();
+        assert_eq!(search_ps_chars(&dbcs, &kanji, 1, true), Some(1));
+        let second: Vec<char> = "字".chars().collect();
+        assert_eq!(search_ps_chars(&dbcs, &second, 1, true), Some(3));
     }
 
     #[test]
@@ -1511,7 +1577,7 @@ mod tests {
             find_field_by_selector(&fields, 0, total, b"NP").map(|f| f.start),
             Some(10)
         );
-        // "P " / "PP" / "PU"
+        // "P " / "PP" / "PU" between fields
         assert_eq!(
             find_field_by_selector(&fields, 35, total, b"P ").map(|f| f.start),
             Some(20)
@@ -1524,6 +1590,19 @@ mod tests {
             find_field_by_selector(&fields, 35, total, b"PU").map(|f| f.start),
             Some(20)
         );
+        // "P " / "PP" / "PU" when cursor is INSIDE field 1 (20..26) returns previous field, not current
+        assert_eq!(
+            find_field_by_selector(&fields, 23, total, b"P ").map(|f| f.start),
+            Some(10)
+        );
+        assert_eq!(
+            find_field_by_selector(&fields, 23, total, b"PP").map(|f| f.start),
+            Some(10)
+        );
+        assert_eq!(
+            find_field_by_selector(&fields, 23, total, b"PU").map(|f| f.start),
+            None
+        );
 
         // Attribute encoding
         assert_eq!(encode_field_attr(&fields[0]), 0x20); // protected
@@ -1531,14 +1610,51 @@ mod tests {
         assert_eq!(encode_field_attr(&fields[2]), 0x0C); // non-display
 
         // Field extraction from masked screen chars (non-display field stays blank)
-        let mut chars = vec![' '; 80];
+        let mut chars = vec![Some(' '); 80];
         for (i, ch) in "123456".chars().enumerate() {
-            chars[20 + i] = ch;
+            chars[20 + i] = Some(ch);
         }
-        let extracted: String = extract_field_chars(&chars, &fields[1]).into_iter().collect();
+        let extracted = cells_to_string(&extract_field_chars(&chars, &fields[1]));
         assert_eq!(extracted, "123456");
-        let hidden: String = extract_field_chars(&chars, &fields[2]).into_iter().collect();
+        let hidden = cells_to_string(&extract_field_chars(&chars, &fields[2]));
         assert_eq!(hidden, "        ");
+    }
+
+    #[test]
+    fn parse_send_keys_maps_erase_eof_field_exit_extended_mnemonics_and_rejects_controls() {
+        let steps = parse_send_keys("AB@F@x@A@X@N@I@D@<@+@-@S@J@u@v@P@A@Q@A@R").unwrap();
+        assert_eq!(
+            steps,
+            vec![
+                Interaction::Input(InputAction::Character('A')),
+                Interaction::Input(InputAction::Character('B')),
+                Interaction::Input(InputAction::Key(InputKey::EraseEof)),
+                Interaction::Input(InputAction::Key(InputKey::FieldExit)),
+                Interaction::Input(InputAction::Key(InputKey::FieldExit)),
+                Interaction::Input(InputAction::Key(InputKey::Newline)),
+                Interaction::Input(InputAction::Key(InputKey::ToggleInsert)),
+                Interaction::Input(InputAction::Key(InputKey::Delete)),
+                Interaction::Input(InputAction::Key(InputKey::Backspace)),
+                Interaction::Input(InputAction::Key(InputKey::FieldPlus)),
+                Interaction::Input(InputAction::Key(InputKey::FieldMinus)),
+                Interaction::Input(InputAction::Key(InputKey::Dup)),
+                Interaction::Input(InputAction::Key(InputKey::EraseInput)),
+                Interaction::Input(InputAction::Aid(AidKey::PageUp)),
+                Interaction::Input(InputAction::Aid(AidKey::PageDown)),
+                Interaction::Input(InputAction::Aid(AidKey::Print)),
+                Interaction::Input(InputAction::Aid(AidKey::SysReq)),
+                Interaction::Input(InputAction::Aid(AidKey::Attn)),
+            ]
+        );
+        // Reject ASCII control chars in literal text
+        assert!(parse_send_keys("hello\x00world").is_none());
+        assert!(parse_send_keys("line\nbreak").is_none());
+        // Reject malformed @A sequence
+        assert!(parse_send_keys("@AZ").is_none());
+        assert!(parse_send_keys("@A@Z").is_none());
+        // Verify standard return codes
+        assert_eq!(HRC_TIMEOUT, 4);
+        assert_eq!(HRC_TRUNCATED, 6);
     }
 
     #[test]

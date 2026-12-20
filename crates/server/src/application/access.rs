@@ -55,8 +55,25 @@ pub(super) fn routes(api: Api) -> Router {
         .with_state(api)
 }
 
-pub(super) async fn check(State(api): State<Api>, mut request: Request, next: Next) -> Response {
-    let access = match check_inner(&api, &request) {
+pub(super) async fn check(State(api): State<Api>, request: Request, next: Next) -> Response {
+    check_with_options(api, request, next, false).await
+}
+
+pub(super) async fn check_streamable_mcp(
+    State(api): State<Api>,
+    request: Request,
+    next: Next,
+) -> Response {
+    check_with_options(api, request, next, true).await
+}
+
+async fn check_with_options(
+    api: Api,
+    mut request: Request,
+    next: Next,
+    allow_local_no_origin: bool,
+) -> Response {
+    let access = match check_inner(&api, &request, allow_local_no_origin) {
         Ok(access) => access,
         Err(error) => {
             let mut reply = error.into_response();
@@ -70,7 +87,11 @@ pub(super) async fn check(State(api): State<Api>, mut request: Request, next: Ne
     reply
 }
 
-fn check_inner(api: &Api, request: &Request) -> Result<Access, ApiError> {
+fn check_inner(
+    api: &Api,
+    request: &Request,
+    allow_local_no_origin: bool,
+) -> Result<Access, ApiError> {
     let headers = request.headers();
     let boundary = &api.boundary;
     let uri = request.uri();
@@ -104,7 +125,7 @@ fn check_inner(api: &Api, request: &Request) -> Result<Access, ApiError> {
     );
     // Streamable HTTP `/mcp` allows non-browser loopback clients in local mode without an Origin header
     // (any mismatched Origin header is already rejected above).
-    let local_streamable_mcp = api.authority.is_local() && uri.path() == "/mcp";
+    let local_streamable_mcp = allow_local_no_origin && api.authority.is_local();
     if !safe && origin.is_none() && !bearer && !local_streamable_mcp {
         return Err(ApiError::InvalidBoundary);
     }

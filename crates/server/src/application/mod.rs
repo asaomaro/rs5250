@@ -93,7 +93,10 @@ impl Api {
 
     pub(super) fn mcp_streamable_routes(&self) -> Router {
         mcp::streamable_routes(self.clone())
-            .layer(middleware::from_fn_with_state(self.clone(), access::check))
+            .layer(middleware::from_fn_with_state(
+                self.clone(),
+                access::check_streamable_mcp,
+            ))
     }
 
     pub(super) async fn sweep(self) {
