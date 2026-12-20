@@ -91,6 +91,11 @@ impl Api {
             .layer(middleware::from_fn_with_state(self.clone(), access::check))
     }
 
+    pub(super) fn mcp_streamable_routes(&self) -> Router {
+        mcp::streamable_routes(self.clone())
+            .layer(middleware::from_fn_with_state(self.clone(), access::check))
+    }
+
     pub(super) async fn sweep(self) {
         let mut ticks = tokio::time::interval(Duration::from_secs(1));
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);

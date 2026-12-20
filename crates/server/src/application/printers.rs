@@ -264,6 +264,42 @@ async fn disconnect(
     Ok(api.publish_for(&actor, &[proof], reply))
 }
 
+pub(super) async fn call_list(api: Api, principal: Principal) -> Response {
+    list(State(api), Extension(Access::from_principal(principal)))
+        .await
+        .unwrap_or_else(IntoResponse::into_response)
+}
+
+pub(super) async fn call_start(api: Api, principal: Principal, request: Request) -> Response {
+    start(
+        State(api),
+        Extension(Access::from_principal(principal)),
+        request,
+    )
+    .await
+    .unwrap_or_else(IntoResponse::into_response)
+}
+
+pub(super) async fn call_snapshot(api: Api, principal: Principal, handle: String) -> Response {
+    snapshot(
+        State(api),
+        Extension(Access::from_principal(principal)),
+        Ok(Path(handle)),
+    )
+    .await
+    .unwrap_or_else(IntoResponse::into_response)
+}
+
+pub(super) async fn call_disconnect(api: Api, principal: Principal, handle: String) -> Response {
+    disconnect(
+        State(api),
+        Extension(Access::from_principal(principal)),
+        Ok(Path(handle)),
+    )
+    .await
+    .unwrap_or_else(IntoResponse::into_response)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

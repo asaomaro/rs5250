@@ -32,11 +32,15 @@ pub(crate) struct RpcRequest {
     pub(crate) params: Option<Value>,
 }
 
-/// Parse a raw JSON-RPC 2.0 payload strictly: rejects batch arrays, non-objects,
-/// wrong `jsonrpc`, unknown top-level keys, and explicit `"id": null`.
-pub(crate) fn parse_request(bytes: &[u8]) -> Result<RpcRequest, RpcResponse> {
-    let value: Value = serde_json::from_slice(bytes)
-        .map_err(|_| RpcResponse::error(Value::Null, ERR_PARSE, "Parse error"))?;
+/// Parsed Streamable HTTP JSON-RPC 2.0 payload (either one message or a batch).
+pub(crate) enum StreamablePayload {
+    Single(Result<RpcRequest, RpcResponse>),
+    Batch(Vec<Result<RpcRequest, RpcResponse>>),
+}
+
+const MAX_MCP_BATCH: usize = 32;
+
+fn parse_request_value(value: Value) -> Result<RpcRequest, RpcResponse> {
     let Value::Object(mut map) = value else {
         return Err(RpcResponse::error(
             Value::Null,
@@ -97,6 +101,35 @@ pub(crate) fn parse_request(bytes: &[u8]) -> Result<RpcRequest, RpcResponse> {
         ));
     }
     Ok(RpcRequest { id, method, params })
+}
+
+/// Parse a raw JSON-RPC 2.0 payload strictly: rejects batch arrays, non-objects,
+/// wrong `jsonrpc`, unknown top-level keys, and explicit `"id": null`.
+pub(crate) fn parse_request(bytes: &[u8]) -> Result<RpcRequest, RpcResponse> {
+    let value: Value = serde_json::from_slice(bytes)
+        .map_err(|_| RpcResponse::error(Value::Null, ERR_PARSE, "Parse error"))?;
+    parse_request_value(value)
+}
+
+/// Parse a Streamable HTTP `/mcp` payload supporting both single objects and JSON-RPC 2.0 batches.
+pub(crate) fn parse_streamable_payload(bytes: &[u8]) -> Result<StreamablePayload, RpcResponse> {
+    let value: Value = serde_json::from_slice(bytes)
+        .map_err(|_| RpcResponse::error(Value::Null, ERR_PARSE, "Parse error"))?;
+    match value {
+        Value::Array(items) => {
+            if items.is_empty() || items.len() > MAX_MCP_BATCH {
+                return Err(RpcResponse::error(
+                    Value::Null,
+                    ERR_INVALID_REQUEST,
+                    "Invalid Request",
+                ));
+            }
+            Ok(StreamablePayload::Batch(
+                items.into_iter().map(parse_request_value).collect(),
+            ))
+        }
+        other => Ok(StreamablePayload::Single(parse_request_value(other))),
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -310,8 +343,7 @@ pub(crate) fn tool_catalog() -> Value {
         p
     };
 
-    json!({
-        "tools": [
+    let mut tools = match json!([
             {
                 "name": "settings_list_configuration",
                 "description": "List saved systems and sessions in an authorized settings scope.",
@@ -447,8 +479,218 @@ pub(crate) fn tool_catalog() -> Value {
                     "properties": Value::Object(ifs_read_props)
                 }
             }
-        ]
-    })
+        ]) {
+        Value::Array(items) => items,
+        _ => Vec::new(),
+    };
+    if let Value::Array(extra) = json!([
+            {
+                "name": "terminal_send_key",
+                "description": "Fetch current screen version and send a single key or text input to a terminal session.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["handle", "action"],
+                    "properties": {
+                        "handle": { "type": "string" },
+                        "action": { "type": "object" }
+                    }
+                }
+            },
+            {
+                "name": "terminal_wait_screen",
+                "description": "Wait until a terminal session screen contains the given text substring or timeout expires.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["handle", "text"],
+                    "properties": {
+                        "handle": { "type": "string" },
+                        "text": { "type": "string" },
+                        "timeout_ms": { "type": "integer", "minimum": 100, "maximum": 30000 }
+                    }
+                }
+            },
+            {
+                "name": "terminal_set_fields",
+                "description": "Send a sequence of terminal input actions (text/keys) in order against a terminal session.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["handle", "actions"],
+                    "properties": {
+                        "handle": { "type": "string" },
+                        "actions": { "type": "array", "items": { "type": "object" } }
+                    }
+                }
+            },
+            {
+                "name": "printer_list",
+                "description": "List active virtual printer sessions owned by the current principal.",
+                "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} }
+            },
+            {
+                "name": "printer_connect",
+                "description": "Start a saved virtual printer session.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["session"],
+                    "properties": {
+                        "session": { "type": "string" },
+                        "selection": selection_schema()
+                    }
+                }
+            },
+            {
+                "name": "printer_snapshot",
+                "description": "Retrieve current status and captured print jobs for a virtual printer session.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["handle"],
+                    "properties": { "handle": { "type": "string" } }
+                }
+            },
+            {
+                "name": "printer_disconnect",
+                "description": "Disconnect and close a virtual printer session.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["handle"],
+                    "properties": { "handle": { "type": "string" } }
+                }
+            },
+            {
+                "name": "host_list_users",
+                "description": "List IBM i user profiles via QGY on a saved system.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials"] }
+            },
+            {
+                "name": "host_list_jobs",
+                "description": "List IBM i jobs via QGY on a saved system.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials"] }
+            },
+            {
+                "name": "host_list_spools",
+                "description": "List IBM i spooled files via QGY on a saved system.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials"] }
+            },
+            {
+                "name": "host_list_members",
+                "description": "List source or physical file members via QSYS2.SYSPARTITIONSTAT.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "file"] }
+            }
+        ])
+    {
+        tools.extend(extra);
+    }
+    if let Value::Array(extra) = json!([
+            {
+                "name": "host_spool_read",
+                "description": "Read raw bytes of a spooled file via NetPrint.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"] }
+            },
+            {
+                "name": "host_spool_html",
+                "description": "Read and render a spooled SCS file as HTML.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"] }
+            },
+            {
+                "name": "host_spool_pdf",
+                "description": "Read and render a spooled SCS file as PDF (base64).",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"] }
+            },
+            {
+                "name": "host_spool_delete",
+                "description": "Delete a spooled file via NetPrint.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"] }
+            },
+            {
+                "name": "host_dtaq_attributes",
+                "description": "Query attributes of an IBM i Data Queue.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name"] }
+            },
+            {
+                "name": "host_dtaq_send",
+                "description": "Send an entry to an IBM i Data Queue.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name", "data_base64"] }
+            },
+            {
+                "name": "host_dtaq_receive",
+                "description": "Receive or peek an entry from an IBM i Data Queue.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name"] }
+            },
+            {
+                "name": "host_dtaq_create",
+                "description": "Create an IBM i Data Queue.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name", "max_entry_length"] }
+            },
+            {
+                "name": "host_dtaq_clear",
+                "description": "Clear all or keyed entries of an IBM i Data Queue.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name"] }
+            },
+            {
+                "name": "host_dtaq_delete",
+                "description": "Delete an IBM i Data Queue.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "name"] }
+            },
+            {
+                "name": "host_ifs_limits",
+                "description": "Return configured IFS transfer byte limits.",
+                "inputSchema": { "type": "object", "properties": {} }
+            },
+            {
+                "name": "host_ifs_write",
+                "description": "Create or write an IFS file on a saved IBM i system.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "path"] }
+            },
+            {
+                "name": "host_ifs_mkdir",
+                "description": "Create an IFS directory on a saved IBM i system.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "path"] }
+            },
+            {
+                "name": "host_ifs_rename",
+                "description": "Rename or move an IFS file or directory.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "source", "destination"] }
+            },
+            {
+                "name": "host_ifs_delete",
+                "description": "Delete an IFS file or empty directory.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "path"] }
+            },
+            {
+                "name": "host_action",
+                "description": "Run a validated IBM i job or spool lifecycle action (hold/release/end/delete).",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "action", "job_name", "job_user", "job_number"] }
+            },
+            {
+                "name": "host_program_call",
+                "description": "Invoke an IBM i *PGM with raw base64 parameters.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "library", "program"] }
+            },
+            {
+                "name": "host_pcml_parse",
+                "description": "Parse and compile a PCML XML document and return its program/field metadata.",
+                "inputSchema": { "type": "object", "required": ["xml"], "properties": { "xml": { "type": "string" } } }
+            },
+            {
+                "name": "host_pcml_call",
+                "description": "Execute an IBM i program using a PCML XML definition and JSON inputs.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "xml", "program"] }
+            },
+            {
+                "name": "host_sql_explain",
+                "description": "Capture the SQL execution plan for a query via self-job DBMON.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials", "sql"] }
+            },
+            {
+                "name": "host_sql_plans",
+                "description": "Dump and summarize the IBM i SQL plan cache.",
+                "inputSchema": { "type": "object", "required": ["system", "credentials"] }
+            }
+        ])
+    {
+        tools.extend(extra);
+    }
+    json!({ "tools": tools })
 }
 
 #[cfg(test)]

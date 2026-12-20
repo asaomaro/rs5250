@@ -1,14 +1,16 @@
-# native製品の公開境界と残り
+# native製品の公開境界と実装状況
 
-新規利用者向けの製品であり、旧NodeのREST/WS/MCP/TS API・保存形式・初回移行は実装契約ではありません。必要になった変換は別programとし、今回は作りません。[現設計](../../.aidev/works/20261115-native-fresh-install/design.md)を正典とします。
+新規利用者向けのRust製品です。旧NodeのREST/WS/MCP/TS API・保存形式・初回移行の互換層は本体へ持ちません。
 
-| 境界 | 現在の範囲 / 後続 |
+| 境界 | 現在の実装範囲 |
 |---|---|
-| HTTP | loopbackの`GET /healthz`は`{"status":"ok"}`。既存Vueをビルドした`ui/dist`を配信。旧bootstrap APIと未知`/api/*`は404 |
-| WS / MCP | 製品機能は未実装。旧型witnessや旧schemaとの一致を現在の実装と数えない |
-| TN / SCS | pure Rustの交渉・印字処理。Session/transport/アプリへの結線は後続 |
-| hostserver / HLLAPI等 | 必要機能を新しいRust APIとして設計・実装する。旧Node package/TS公開名を引き継ぐ要件にはしない。外部標準の境界は各機能の設計で確定 |
+| HTTP / 認証 / 管理 | `GET /healthz`、`GET /api/version`、認証・アカウント・個人トークン発行/失効（`/api/me/token`）、管理API（`/api/admin/{sessions,logs}`）、設定・マクロCRUD、既存Vueビルド資産（`ui/dist`、`embed.html`含む）の組込配信 |
+| 端末 / プリンター | TN5250 / TN3270 / VT セッション管理（`/api/terminals/*`, `/api/sessions/{handle}/close`）、仮想プリンター（`/api/printers/*`, 帳票プレビュー/HTML/Unicode・日本語DBCS対応PDFダウンロード、OS印刷 Linux/macOS CUPS・Windows Spooler） |
+| MCP | `POST /api/mcp`、Streamable HTTP `/mcp`（`POST` 単体・バッチ/`Mcp-Session-Id`、`GET` SSE、`DELETE`）、および `ts5250-mcp` stdio。設定・端末・プリンター・Hostserverを網羅する45ツールを提供 |
+| Hostserver | `/api/host/*` 経由で Signon・Command・ProgramCall・PCML（parse/call）・QGY一覧（objects/users/jobs/spools）・メンバー一覧・SQL（query/explain/plans）・IFS（limits/list/read/write/mkdir/rename/delete）・Spool（read/html/pdf/delete）・DTAQ（attributes/send/receive/create/clear/delete）・ジョブ/スプール操作（action）を提供 |
+| HLLAPI / CLI / TUI | `POST /api/hllapi`（28 EHLLAPI関数）、`ts5250ctl` CLI、`ts5250-tui`（Unix/Windows raw mode・ANSI SGR・F13–F24・5250拡張キー・VT Ctrl透過） |
+| Desktop / VS Code | Tauri デスクトップ（ネイティブメニュー・Linux/macOS保存ダイアログ）、VS Code 拡張（`.rs5250*` カスタムエディタ・コマンド・iframe sandbox） |
 
-起動例は`cargo run -p ts5250-server -- --web-root ui/dist`です。`ui/dist`はBunによるNodeなしビルド（`bun ui/build.ts`）で生成します。製品起動にNode.jsは不要です。
+起動例は `cargo run -p ts5250-server -- --web-root ui/dist`（または組込資産利用時は引数省略）です。製品起動にNode.jsは不要です。
 
-[contracts/api](../../contracts/api/README.md)の旧登録・宣言・観測数はアーカイブです。旧5初期API比較やWS witnessは通常試験の合格条件から外します。新機能の認可・秘密・所有・wire/stateの検証は、その機能を実装するworkで定義します。
+[contracts/api](../../contracts/api/README.md) の旧登録・宣言・観測数はアーカイブです。
