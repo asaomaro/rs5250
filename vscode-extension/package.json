@@ -4,6 +4,7 @@
   "description": "IBM i (AS/400) native Rust 5250/3270/VT terminal, printer, spool, SQL, and IFS client for VS Code",
   "version": "0.1.0",
   "publisher": "asaomaro",
+  "icon": "icon.png",
   "license": "Apache-2.0",
   "private": true,
   "engines": {

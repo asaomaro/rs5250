@@ -189,7 +189,7 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     assert.equal(svc.count(), 1);
     assert.ok(disposeCb, "onDidDispose must be registered before acquireService resolves");
 
-    // User closes the tab while ts5250-server is still booting.
+    // User closes the tab while rs5250-server is still booting.
     disposeCb();
     resolveAcquire({ port: 43210 });
 
@@ -239,7 +239,7 @@ describe("paths.ts (resolveNativePaths)", () => {
       undefined,
       "linux"
     );
-    assert.equal(devLinux.serverBinaryPath, "/repo/target/debug/ts5250-server");
+    assert.equal(devLinux.serverBinaryPath, "/repo/target/debug/rs5250-server");
     assert.equal(devLinux.webRootPath, "/repo/ui/dist");
 
     const prodWin = resolveNativePaths(
@@ -247,14 +247,14 @@ describe("paths.ts (resolveNativePaths)", () => {
       undefined,
       "win32"
     );
-    assert.equal(prodWin.serverBinaryPath, "/ext/native-stage/bin/ts5250-server.exe");
+    assert.equal(prodWin.serverBinaryPath, "/ext/native-stage/bin/rs5250-server.exe");
     assert.equal(prodWin.webRootPath, "/ext/native-stage/ui/dist");
 
     const overridden = resolveNativePaths(
       { extensionMode: EXTENSION_MODE_PRODUCTION, extensionUri: { fsPath: "/ext" } },
-      "/custom/bin/ts5250-server",
+      "/custom/bin/rs5250-server",
       "linux"
     );
-    assert.equal(overridden.serverBinaryPath, "/custom/bin/ts5250-server");
+    assert.equal(overridden.serverBinaryPath, "/custom/bin/rs5250-server");
   });
 });

@@ -23,7 +23,7 @@ const SERVER_KEY_DER: &[u8] =
     include_bytes!("../../hostserver/tests/data/client_tls/server-key.der");
 
 fn server_bin() -> &'static str {
-    env!("CARGO_BIN_EXE_ts5250-server")
+    env!("CARGO_BIN_EXE_rs5250-server")
 }
 
 fn state_dir() -> (TempDir, PathBuf) {

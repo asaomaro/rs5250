@@ -13,7 +13,7 @@ export function resolveNativePaths(
   overrideBinary?: string,
   platform = process.platform
 ): { serverBinaryPath: string; webRootPath: string } {
-  const exe = platform === "win32" ? "ts5250-server.exe" : "ts5250-server";
+  const exe = platform === "win32" ? "rs5250-server.exe" : "rs5250-server";
   if (context.extensionMode === EXTENSION_MODE_PRODUCTION) {
     const stage = join(context.extensionUri.fsPath, "native-stage");
     return {

@@ -55,7 +55,7 @@ fn ebcdic37_padded(text: &str, len: usize) -> Vec<u8> {
 }
 
 fn server_bin() -> &'static str {
-    env!("CARGO_BIN_EXE_ts5250-server")
+    env!("CARGO_BIN_EXE_rs5250-server")
 }
 
 fn state_dir() -> (TempDir, PathBuf) {
