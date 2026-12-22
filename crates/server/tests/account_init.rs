@@ -8,7 +8,7 @@ use std::{
 const FIXTURE_PASSWORD: &[u8] = "synthetic-bootstrap-字\r\n".as_bytes();
 
 fn account_init(root: &Path, id: &str, password: &[u8]) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_ts5250-server"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_rs5250-server"))
         .env("PATH", root.join("empty-path"))
         .args(["account-init", "--state-dir"])
         .arg(root)

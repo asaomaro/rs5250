@@ -11,11 +11,11 @@ import { createRefCountedService, Rs5250EditorProvider } from "../src/rs5250Edit
 import { serializeDocument } from "../src/schema.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
-const SERVER_BIN = join(REPO_ROOT, "target", "debug", "ts5250-server");
+const SERVER_BIN = join(REPO_ROOT, "target", "debug", "rs5250-server");
 const WEB_ROOT = join(REPO_ROOT, "ui", "dist");
 
-describe("native ts5250-server integration (Node-free PATH)", () => {
-  test("launches real ts5250-server, serves Vue ui/dist, enforces Origin & settings concurrency, and shuts down cleanly", async () => {
+describe("native rs5250-server integration (Node-free PATH)", () => {
+  test("launches real rs5250-server, serves Vue ui/dist, enforces Origin & settings concurrency, and shuts down cleanly", async () => {
     const scratch = mkdtempSync(join(tmpdir(), "rs5250-vscode-int-"));
     const lockFile = join(scratch, "service.json");
     const stateDir = join(scratch, "state");
@@ -41,7 +41,7 @@ describe("native ts5250-server integration (Node-free PATH)", () => {
     });
 
     try {
-      // Window 1 spawns real Rust ts5250-server with PATH=/no-node-runtime.
+      // Window 1 spawns real Rust rs5250-server with PATH=/no-node-runtime.
       const first = await win1.acquire();
       assert.ok(first.port > 0);
       if (process.platform !== "win32") {
@@ -216,7 +216,7 @@ describe("native ts5250-server integration (Node-free PATH)", () => {
       await new Promise((r) => setTimeout(r, 150));
       assert.equal((await client.healthz()).status, "ok");
 
-      // Releasing window 1 shuts down ts5250-server cleanly (exit 0).
+      // Releasing window 1 shuts down rs5250-server cleanly (exit 0).
       win1.heartbeat();
       const stopped = await win1.release();
       assert.equal(stopped.stopped, true);

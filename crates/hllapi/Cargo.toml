@@ -8,7 +8,7 @@ publish = false
 description = "Thin native C ABI HLLAPI / EHLLAPI bridge for ts5250-server"
 
 [lib]
-name = "ts5250hllapi"
+name = "rs5250hllapi"
 crate-type = ["cdylib", "rlib"]
 
 # Zero external crate dependencies so offline Windows/Linux DLL builds stay self-contained.

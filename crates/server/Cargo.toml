@@ -6,7 +6,11 @@ rust-version.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "ts5250ctl"
+name = "rs5250-server"
+path = "src/main.rs"
+
+[[bin]]
+name = "rs5250ctl"
 path = "src/bin/ts5250ctl.rs"
 
 [dependencies]

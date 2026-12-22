@@ -1689,7 +1689,7 @@ fn native_server_refuses_invalid_state_key_without_logging_its_input() {
     let web = dist();
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().join("state");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_ts5250-server"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_rs5250-server"))
         .arg("--web-root")
         .arg(web.path())
         .arg("--state-dir")
