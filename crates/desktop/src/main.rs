@@ -215,7 +215,7 @@ fn start_worker(
 /// Linux/Windows では端末入力の Ctrl+C/V/X/A/Z/W/R を奪わないためメニューバーを付けない。
 /// Reload には Vue の reloadGuard をバイパスしないようアクセラレータを割り当てない。
 fn build_app_menu(app: &tauri::App) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
-    let app_menu = SubmenuBuilder::new(app, "ts5250")
+    let app_menu = SubmenuBuilder::new(app, "rs5250")
         .item(&PredefinedMenuItem::about(app, None, None)?)
         .separator()
         .item(&PredefinedMenuItem::hide(app, None)?)
@@ -260,8 +260,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         );
         return Ok(());
     }
-    let parsed = ts5250_server::arguments::parse(input, &["--smoke-test", "--smoke-close"])?;
+    let mut parsed = ts5250_server::arguments::parse(input, &["--smoke-test", "--smoke-close"])?;
     let smoke = parsed.switches.contains("--smoke-test");
+    if parsed.options.state_dir.is_none() && !smoke {
+        parsed.options.state_dir = ts5250_server::arguments::default_state_dir();
+    }
     let close_on_ready = parsed.switches.contains("--smoke-close");
     if close_on_ready && !smoke {
         return Err("--smoke-closeは--smoke-testと一緒に指定してください".into());
@@ -310,7 +313,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let download_session = setup_session.clone();
             let pending_downloads = Arc::new(AtomicUsize::new(0));
             let window=WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("ts5250")
+                .title("rs5250")
                 .inner_size(1100.0, 760.0)
                 .incognito(true)
                 .devtools(false)
@@ -415,7 +418,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 if event==Some("vue-ready") && value["vue"]==true && value["health"]==true
                                     && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
                                     println!("{}",serde_json::json!({"event":"vue-ready","vue":true,"health":true}));
-                                    let _=window.set_title("ts5250");
+                                    let _=window.set_title("rs5250");
                                     if close_on_ready { let _=window.close(); }
                                 } else if event==Some("vue-ui")
                                     && matches!(value["role"].as_str(),Some("guest"|"administrator"|"user"|"local"))
@@ -430,7 +433,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     && value["controls"].as_object().is_some_and(|controls| controls.len()==11 && ["user","password","signin","choice","add","edit_name","save","field","close","account","logout"].iter().all(|key| controls.get(*key).is_some_and(|r| r.is_null() || r.as_array().is_some_and(|r| r.len()==4 && r.iter().all(|n| n.as_u64().is_some_and(|n| n<=8192))))))
                                     && expected.as_ref().is_some_and(|url| value["origin"]==url.origin().ascii_serialization()) {
                                     println!("{}",serde_json::json!({"event":"vue-ui","role":value["role"],"phase":value["phase"],"focus":value["focus"],"focused":value["focused"],"fields":value["fields"],"choices":value["choices"],"notice":value["notice"],"rows":value["rows"],"viewport":value["viewport"],"controls":value["controls"]}));
-                                    let _=window.set_title("ts5250");
+                                    let _=window.set_title("rs5250");
                                 } else if matches!(event,Some("status-visible"|"webview-timeout")) {
                                     println!("{}",serde_json::json!({"event":event.unwrap()}));
                                 }

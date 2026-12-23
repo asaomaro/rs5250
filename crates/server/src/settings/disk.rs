@@ -46,6 +46,12 @@ impl DocumentName {
 impl Disk {
     pub(super) fn open(root: &Path) -> Result<Self, SettingsError> {
         let root = std::path::absolute(root).map_err(unavailable)?;
+        if let Some(parent) = root.parent()
+            && !parent.as_os_str().is_empty()
+            && !parent.exists()
+        {
+            fs::create_dir_all(parent).map_err(unavailable)?;
+        }
         #[cfg(unix)]
         let created = {
             use std::os::unix::fs::DirBuilderExt;

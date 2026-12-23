@@ -42,13 +42,16 @@ fn main() -> ExitCode {
         );
         return std::process::ExitCode::SUCCESS;
     }
-    let parsed = match arguments::parse(input, &[]) {
+    let mut parsed = match arguments::parse(input, &[]) {
         Ok(parsed) => parsed,
         Err(error) => {
             eprintln!("{error}");
             return std::process::ExitCode::from(2);
         }
     };
+    if parsed.options.state_dir.is_none() {
+        parsed.options.state_dir = arguments::default_state_dir();
+    }
     let stopped = Arc::new(AtomicBool::new(false));
     let signal = stopped.clone();
     if ctrlc::set_handler(move || {
