@@ -80,3 +80,41 @@ pub fn parse(
         switches: enabled,
     })
 }
+
+/// Resolve the OS-standard per-user state directory when `--state-dir` is omitted.
+/// Allows launching `rs5250-desktop` / `rs5250-server` directly without CLI flags.
+pub fn default_state_dir() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        std::env::var_os("LOCALAPPDATA")
+            .filter(|v| !v.is_empty())
+            .map(|p| PathBuf::from(p).join("rs5250"))
+            .or_else(|| {
+                std::env::var_os("APPDATA")
+                    .filter(|v| !v.is_empty())
+                    .map(|p| PathBuf::from(p).join("rs5250"))
+            })
+            .or_else(|| {
+                std::env::var_os("USERPROFILE")
+                    .filter(|v| !v.is_empty())
+                    .map(|p| PathBuf::from(p).join(".rs5250"))
+            })
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME")
+            .filter(|v| !v.is_empty())
+            .map(|p| PathBuf::from(p).join("Library/Application Support/rs5250"))
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::env::var_os("XDG_DATA_HOME")
+            .filter(|v| !v.is_empty())
+            .map(|p| PathBuf::from(p).join("rs5250"))
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .filter(|v| !v.is_empty())
+                    .map(|p| PathBuf::from(p).join(".local/share/rs5250"))
+            })
+    }
+}
