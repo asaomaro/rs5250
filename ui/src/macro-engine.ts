@@ -26,6 +26,8 @@ import { macroStateOf } from "./macro-record.js";
 const PLAY_WAIT_TIMEOUT_MS = 120_000;
 /** `busy` の監視間隔 */
 const POLL_MS = 25;
+/** promptFields で休止し、利用者が再開したステップ index を記録する（無限休止防止） */
+const promptSatisfiedIndex = new Map<string, number>();
 
 /**
  * 記録時と同じ欄が、同じ座標・同じ長さで**入力可能に**存在するか（spec D4）。
@@ -42,17 +44,18 @@ export function screenMatches(snap: ScreenSnapshot, step: PublicMacroStep): bool
 }
 
 function stop(s: SessionState, reason: MacroStopReason, message?: string): void {
+  promptSatisfiedIndex.delete(s.sessionId);
   s.macro = { mode: "idle", steps: [], index: 0, stopReason: reason, ...(message ? { message } : {}) };
 }
 
-/** `busy` が解けるのを待つ。切断・停止・上限で打ち切る */
+/** `busy` とホストのキーボード施錠が解けるのを待つ。切断・停止・上限で打ち切る */
 async function waitIdle(sessionId: string): Promise<"ok" | "timeout" | "disconnected" | "stopped"> {
   const deadline = Date.now() + PLAY_WAIT_TIMEOUT_MS;
   for (;;) {
     const s = sessionsStore.get(sessionId);
     if (!s || !s.connected) return "disconnected";
     if (s.macro?.mode !== "playing") return "stopped";
-    if (!s.busy) return "ok";
+    if (!s.busy && !s.snapshot?.keyboardLocked) return "ok";
     if (Date.now() > deadline) return "timeout";
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
@@ -69,6 +72,7 @@ export function play(sessionId: string, macroId: string): void {
   if (!s.connected) return stop(s, "disconnected", "切断されています");
   if (s.readOnly) return stop(s, "readonly", "閲覧のみのセッションでは再生できません");
   if (!macrosStore.get(macroId)) return stop(s, "mismatch", "マクロが見つかりません");
+  promptSatisfiedIndex.delete(sessionId);
   s.macro = { mode: "playing", macroId, steps: [], index: 0 };
   void runFrom(sessionId);
 }
@@ -81,6 +85,7 @@ export function pausePlay(sessionId: string): void {
 export function resumePlay(sessionId: string): void {
   const s = sessionsStore.get(sessionId);
   if (s?.macro?.mode !== "playPaused") return;
+  promptSatisfiedIndex.set(sessionId, s.macro.index);
   s.macro.mode = "playing";
   delete s.macro.message;
   void runFrom(sessionId);
@@ -119,16 +124,35 @@ async function runFrom(sessionId: string): Promise<void> {
     }
 
     // 「毎回入力する」欄に来たら自動で休止し、ユーザーの入力と再開を待つ（spec D5）
-    if (step.promptFields && step.promptFields.length > 0) {
+    const hasPrompt = step.promptFields !== undefined && step.promptFields.length > 0;
+    const promptSatisfied = promptSatisfiedIndex.get(sessionId) === rt.index;
+    if (hasPrompt && !promptSatisfied) {
       rt.mode = "playPaused";
       rt.message = `入力してから再開してください（ステップ ${rt.index + 1}）`;
       return;
+    }
+    if (promptSatisfied) {
+      promptSatisfiedIndex.delete(sessionId);
     }
 
     const outgoing: OutgoingField[] = step.fields.map((f) => ({ field: f.field, value: f.value }));
     // 秘密は**値を持たずに参照だけ**送る。サーバーが所有者を確かめて復号し差し替える（spec D11）
     for (const field of step.secretFields ?? []) {
       outgoing.push({ field, secretRef: { macroId: macro.id, step: rt.index, field } });
+    }
+    // 休止中にユーザーが入力した欄（promptFields 含む）を outgoing に合流させる
+    if (promptSatisfied && s.edits.size > 0) {
+      for (const [field, logical] of s.edits) {
+        const value = s.wire?.get(field) ?? logical;
+        const entry: OutgoingField = {
+          field,
+          value,
+          ...(s.eitherDbcsOn?.has(field) ? { eitherDbcsOn: s.eitherDbcsOn.get(field)! } : {})
+        };
+        const existingIdx = outgoing.findIndex((o) => o.field === field);
+        if (existingIdx >= 0) outgoing[existingIdx] = entry;
+        else outgoing.push(entry);
+      }
     }
 
     sendKeyWithFields(sessionId, step.key, step.cursor, outgoing, step.sysReqText);

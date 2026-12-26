@@ -629,7 +629,7 @@ fn mcp_http_auth_boundary_and_jsonrpc_errors() {
     assert_eq!(tools.status, 200);
     assert_eq!(
         tools.json()["result"]["tools"].as_array().unwrap().len(),
-        45
+        56
     );
 
     server.shutdown();

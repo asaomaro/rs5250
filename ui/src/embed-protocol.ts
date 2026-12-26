@@ -39,11 +39,11 @@ export type EmbedAppKind = (typeof EMBED_APP_KINDS)[number];
  * `customEditors`/`languages`はこの表と同じでなければならない（`vscode-extension/test/package-json.test.ts`が突き合わせる）
  */
 export const EMBED_APP_EXTENSIONS: Record<EmbedAppKind, string> = {
-  emulator: ".ts5250emu",
-  printer: ".ts5250prt",
-  spool: ".ts5250spl",
-  sql: ".ts5250sql",
-  ifs: ".ts5250ifs"
+  emulator: ".rs5250emu",
+  printer: ".rs5250prt",
+  spool: ".rs5250spl",
+  sql: ".rs5250sql",
+  ifs: ".rs5250ifs"
 };
 
 /**

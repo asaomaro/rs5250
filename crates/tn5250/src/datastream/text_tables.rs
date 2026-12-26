@@ -3,15 +3,15 @@
 use super::error::DisplayError;
 /// Only canonical code pages measured through both native ACS routes are a current display contract.
 pub(super) fn supports(ccsid: u32) -> bool {
-    matches!(ccsid, 37 | 273 | 930 | 939 | 1399)
+    matches!(ccsid, 37 | 273 | 930 | 931 | 939 | 1399 | 5026 | 5035)
 }
 /// Dense BE16 fallback preserves all special wire units without per-character encoding allocations.
 pub(super) fn fallback(ccsid: u32, unit: u16) -> Result<[u8; 2], DisplayError> {
     let table: &[u8] = match ccsid {
         37 => include_bytes!("data/unicode-fallback-37.bin"),
         273 => include_bytes!("data/unicode-fallback-273.bin"),
-        930 => include_bytes!("data/unicode-fallback-930.bin"),
-        939 => include_bytes!("data/unicode-fallback-939.bin"),
+        930 | 5026 => include_bytes!("data/unicode-fallback-930.bin"),
+        939 | 931 | 5035 => include_bytes!("data/unicode-fallback-939.bin"),
         1399 => include_bytes!("data/unicode-fallback-1399.bin"),
         _ => return Err(DisplayError::Encoding),
     };
@@ -23,8 +23,8 @@ pub(super) fn dbcs(ccsid: u32, pair: u16) -> Result<char, DisplayError> {
     let table: &[u8] = match ccsid {
         37 => include_bytes!("data/dbcs-display-37.bin"),
         273 => include_bytes!("data/dbcs-display-273.bin"),
-        930 => include_bytes!("data/dbcs-display-930.bin"),
-        939 => include_bytes!("data/dbcs-display-939.bin"),
+        930 | 5026 => include_bytes!("data/dbcs-display-930.bin"),
+        939 | 931 | 5035 => include_bytes!("data/dbcs-display-939.bin"),
         1399 => include_bytes!("data/dbcs-display-1399.bin"),
         _ => return Err(DisplayError::Encoding),
     };

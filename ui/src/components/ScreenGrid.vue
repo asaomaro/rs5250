@@ -221,6 +221,8 @@ const props = withDefaults(
     ruleStyle?: RuleLineStyle;
     /** 桁区切り（DSPATR(CS)）の見せ方（ACS「桁区切り文字」。既定 dot） */
     colSep?: ColumnSeparatorStyle;
+    /** 拡張 5250 ポインター（ライトペン / プログラム済みマウス）を有効にするか */
+    enhancedPointer?: boolean;
   }>(),
   {
     linkify: true, buttons: "none", windowFrame: "none", windowBackdrop: "none",
@@ -273,6 +275,7 @@ const emit = defineEmits<{
 }>();
 
 const gui = computed(() => props.snapshot.gui);
+const pointerEnabled = computed(() => props.enhancedPointer ?? props.fieldSignKeys ?? !!gui.value);
 
 /**
  * **入力を受け付けない状態**（`busy` ＋ ホストのキーボード施錠）。
@@ -518,6 +521,15 @@ function guiPos(row: number, col: number): Record<string, string> {
   return { left: col - 1 + "ch", top: (row - 1) * 1.25 + "em" };
 }
 
+/** スクロールバーの位置と実セルスパンに応じた寸法 */
+function scrollbarStyle(bar: { row: number; col: number; horizontal: boolean; size?: number; total: number }): Record<string, string> {
+  const span = Math.max(1, bar.size || bar.total || 1);
+  return {
+    ...guiPos(bar.row, bar.col),
+    ...(bar.horizontal ? { width: `${span}ch`, height: "1.25em" } : { width: "1ch", height: `${span * 1.25}em` })
+  };
+}
+
 /** スクロールバーつまみ位置（総数に対する割合） */
 function thumbStyle(bar: { horizontal: boolean; total: number; sliderPos: number }): Record<string, string> {
   const pct = (bar.total ? (bar.sliderPos / bar.total) * 100 : 0) + "%";
@@ -525,7 +537,15 @@ function thumbStyle(bar: { horizontal: boolean; total: number; sliderPos: number
 }
 
 type GuiScrollBarLike = { id: number; horizontal: boolean; total: number; size: number };
-let activeScrollbarDrag: { barId: number; pointerId: number; from: number; horizontal: boolean; total: number; el: HTMLElement } | null = null;
+let activeScrollbarDrag: {
+  barId: number;
+  pointerId: number;
+  from: number;
+  horizontal: boolean;
+  total: number;
+  el: HTMLElement;
+  startedOnThumb: boolean;
+} | null = null;
 
 function scrollbarOffset(bar: GuiScrollBarLike, el: HTMLElement, ev: MouseEvent): number {
   const rect = el.getBoundingClientRect();
@@ -543,7 +563,16 @@ function onScrollbarPointerDown(bar: GuiScrollBarLike, ev: PointerEvent): void {
   ev.preventDefault();
   ev.stopPropagation();
   const from = scrollbarOffset(bar, el, ev);
-  activeScrollbarDrag = { barId: bar.id, pointerId: ev.pointerId, from, horizontal: bar.horizontal, total: bar.total, el };
+  const startedOnThumb = (ev.target as HTMLElement | null)?.closest(".gui-thumb") !== null;
+  activeScrollbarDrag = {
+    barId: bar.id,
+    pointerId: ev.pointerId,
+    from,
+    horizontal: bar.horizontal,
+    total: bar.total,
+    el,
+    startedOnThumb
+  };
   try { el.setPointerCapture(ev.pointerId); } catch {}
 }
 
@@ -554,7 +583,7 @@ function onScrollbarPointerUp(bar: GuiScrollBarLike, ev: PointerEvent): void {
   ev.preventDefault();
   ev.stopPropagation();
   const to = scrollbarOffset(bar, drag.el, ev);
-  if (to !== drag.from) {
+  if (drag.startedOnThumb && to !== drag.from) {
     emit("gui-scrollbar-drag", bar.id, drag.from, to);
   } else {
     emit("gui-scrollbar-click", bar.id, to);
@@ -5050,26 +5079,58 @@ const rectStyle = computed(() => {
   };
 });
 
-function onGridClick(ev: MouseEvent): void {
-  if (dragMoved) return; // ドラッグ（矩形選択）だったのでクリック処理はしない
+function gridCellFromMouse(ev: MouseEvent): { row: number; col: number } | undefined {
   const el = gridEl.value;
-  if (!el || (ev.target as HTMLElement).tagName === "INPUT") return; // 入力欄は native focus で扱う
+  if (!el) return undefined;
   const rect = el.getBoundingClientRect();
   const lineH = fontPx.value * 1.25;
   const col = Math.floor((ev.clientX - rect.left - GRID_PAD_X) / charWidthPx()) + 1;
   const row = Math.floor((ev.clientY - rect.top - GRID_PAD_Y) / lineH) + 1;
-  if (row < 1 || row > props.snapshot.rows || col < 1 || col > props.snapshot.cols) return;
+  if (row < 1 || row > props.snapshot.rows || col < 1 || col > props.snapshot.cols) return undefined;
+  return roundToDbcsLead({ row, col }, props.snapshot.cells);
+}
+
+function emitPointerIfEnabled(ev: MouseEvent, pos: { row: number; col: number }, button: "left" | "middle" | "right"): void {
+  if (!pointerEnabled.value || (ev.target as HTMLElement).closest(".gui-scrollbar, .gui-choice")) return;
+  const phase = ev.detail === 2 ? "double_click" : "click";
+  emit("gui-pointer", pos.row - 1, pos.col - 1, button, phase, ev.shiftKey);
+}
+
+function onGridClick(ev: MouseEvent): void {
+  if (dragMoved) return; // ドラッグ（矩形選択）だったのでクリック処理はしない
+  const el = gridEl.value;
+  if (!el) return;
+  const pos = gridCellFromMouse(ev);
+  if (!pos) return;
+  const button = ev.button === 1 ? "middle" : ev.button === 2 ? "right" : "left";
+  if ((ev.target as HTMLElement).tagName === "INPUT") {
+    // 入力欄は native focus で扱うが、拡張 5250 のライトペン／ポインター AID は入力欄内でも送る
+    emitPointerIfEnabled(ev, pos, button);
+    return;
+  }
   // 非入力セルへのクリック = free モード。フォーカス中の入力欄を外してオーバーレイを出す
   const active = document.activeElement;
   if (active instanceof HTMLInputElement && el.contains(active)) active.blur();
-  // DBCS 後半桁をクリックしたら前半へ丸める（桁間にはカーソルを置けない）
-  const pos = roundToDbcsLead({ row, col }, props.snapshot.cells);
   emit("cursor", pos.row, pos.col);
-  if (gui.value && !(ev.target as HTMLElement).closest(".gui-scrollbar, .gui-choice")) {
-    const button = ev.button === 1 ? "middle" : ev.button === 2 ? "right" : "left";
-    const phase = ev.detail === 2 ? "double_click" : "click";
-    emit("gui-pointer", pos.row - 1, pos.col - 1, button, phase, ev.shiftKey);
-  }
+  emitPointerIfEnabled(ev, pos, button);
+}
+
+function onGridAuxClick(ev: MouseEvent): void {
+  if (ev.button !== 1 || !pointerEnabled.value) return;
+  if ((ev.target as HTMLElement).closest(".gui-scrollbar, .gui-choice")) return;
+  const pos = gridCellFromMouse(ev);
+  if (!pos) return;
+  ev.preventDefault();
+  emitPointerIfEnabled(ev, pos, "middle");
+}
+
+function onGridContextMenu(ev: MouseEvent): void {
+  if (!pointerEnabled.value || rectSel.value) return;
+  if ((ev.target as HTMLElement).closest(".gui-scrollbar, .gui-choice")) return;
+  const pos = gridCellFromMouse(ev);
+  if (!pos) return;
+  ev.preventDefault();
+  emitPointerIfEnabled(ev, pos, "right");
 }
 
 // ---- フォント自動フィット（ResizeObserver。paneWidth/cols で ch を算出） ----
@@ -5298,6 +5359,8 @@ onBeforeUnmount(() => {
     :data-opt-hints="optHints"
     :data-dt-picker="dtPicker"
     @click="onGridClick"
+    @auxclick="onGridAuxClick"
+    @contextmenu="onGridContextMenu"
     @dblclick="onGridDblclick"
     @mousedown="onGridMousedown"
     @focusin="onGridFocusIn"
@@ -5512,7 +5575,7 @@ onBeforeUnmount(() => {
         class="gui-scrollbar"
         :class="b.horizontal ? 'horizontal' : 'vertical'"
         :data-scrollbar-id="b.id"
-        :style="guiPos(b.row, b.col)"
+        :style="scrollbarStyle(b)"
         :title="`${b.horizontal ? 'horizontal' : 'vertical'} ${b.sliderPos}/${b.total}`"
         @pointerdown="onScrollbarPointerDown(b, $event)"
         @pointerup="onScrollbarPointerUp(b, $event)"
@@ -6461,11 +6524,9 @@ onBeforeUnmount(() => {
 }
 .gui-scrollbar.vertical {
   width: 1ch;
-  height: 8.75em; /* 7 行相当の目安 */
 }
 .gui-scrollbar.horizontal {
   height: 1.25em;
-  width: 20ch;
 }
 .gui-thumb {
   position: absolute;

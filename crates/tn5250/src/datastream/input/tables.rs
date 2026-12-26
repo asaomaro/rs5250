@@ -33,7 +33,7 @@ const LEGACY_WIDE: &[(u16, u16)] = &[
 pub(super) fn legacy_wide(ccsid: u32, unit: u16) -> Result<bool, DisplayError> {
     match ccsid {
         37 | 273 => return Ok(false),
-        930 | 939 | 1399 => {}
+        930 | 5026 | 939 | 931 | 5035 | 1399 => {}
         _ => return Err(DisplayError::Encoding),
     }
     if ccsid == 1399 && unit == 166 {
@@ -138,8 +138,8 @@ pub(super) fn narrow_fallback(ccsid: u32, unit: u16) -> Result<u8, DisplayError>
     let data: &[u8] = match ccsid {
         37 => include_bytes!("sbcs-fallback-37.bin"),
         273 => include_bytes!("sbcs-fallback-273.bin"),
-        930 => include_bytes!("sbcs-fallback-930.bin"),
-        939 => include_bytes!("sbcs-fallback-939.bin"),
+        930 | 5026 => include_bytes!("sbcs-fallback-930.bin"),
+        939 | 931 | 5035 => include_bytes!("sbcs-fallback-939.bin"),
         1399 => include_bytes!("sbcs-fallback-1399.bin"),
         _ => return Err(DisplayError::Encoding),
     };
@@ -208,8 +208,8 @@ pub(super) fn wide_fallback(ccsid: u32, unit: u16) -> Result<[u8; 2], DisplayErr
     let data: &[u8] = match ccsid {
         37 => include_bytes!("dbcs-fallback-37.bin"),
         273 => include_bytes!("dbcs-fallback-273.bin"),
-        930 => include_bytes!("dbcs-fallback-930.bin"),
-        939 => include_bytes!("dbcs-fallback-939.bin"),
+        930 | 5026 => include_bytes!("dbcs-fallback-930.bin"),
+        939 | 931 | 5035 => include_bytes!("dbcs-fallback-939.bin"),
         1399 => include_bytes!("dbcs-fallback-1399.bin"),
         _ => return Err(DisplayError::Encoding),
     };
@@ -245,8 +245,8 @@ pub(super) fn supplementary_fallback(ccsid: u32, ch: char) -> Result<[u8; 2], Di
     let data: &[u8] = match ccsid {
         37 => include_bytes!("supplementary-fallback-37.bin"),
         273 => include_bytes!("supplementary-fallback-273.bin"),
-        930 => include_bytes!("supplementary-fallback-930.bin"),
-        939 => include_bytes!("supplementary-fallback-939.bin"),
+        930 | 5026 => include_bytes!("supplementary-fallback-930.bin"),
+        939 | 931 | 5035 => include_bytes!("supplementary-fallback-939.bin"),
         1399 => include_bytes!("supplementary-fallback-1399.bin"),
         _ => return Err(DisplayError::Encoding),
     };

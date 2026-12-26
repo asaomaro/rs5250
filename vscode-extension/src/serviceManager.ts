@@ -1,12 +1,21 @@
 /**
- * Lifecycle manager for the native Rust `ts5250-server` executable.
- * Spawns `ts5250-server` directly (zero Node.js runtime dependency), arbitrates
- * shared ownership across VS Code windows via a lock file, and shuts down
+ * Lifecycle manager for the native Rust `rs5250-server` executable.
+ * Spawns `rs5250-server` directly (zero Node.js runtime dependency), arbitrates
+ * shared ownership across VS Code windows via an atomic lock file, and shuts down
  * cleanly when the last window releases its reference.
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname } from "node:path";
 
 export interface ServiceManagerOptions {
@@ -20,6 +29,7 @@ export interface ServiceManagerOptions {
   staleWindowMs?: number;
   env?: NodeJS.ProcessEnv;
   onChildOutput?: (chunk: string) => void;
+  onWarning?: (message: string) => void;
 }
 
 interface LockState {
@@ -30,6 +40,7 @@ interface LockState {
 }
 
 const LISTEN_RE = /^listen (http:\/\/127\.0\.0\.1:(\d+)\/?)\r?$/;
+const SHUTDOWN_WAIT_MS = 2_000;
 
 function isProcessAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -41,8 +52,93 @@ function isProcessAlive(pid: number): boolean {
   }
 }
 
+/**
+ * Terminate a process by PID in a cross-platform way.
+ * Windows does not support POSIX SIGINT via `process.kill(pid, "SIGINT")`.
+ */
+async function terminatePid(
+  pid: number,
+  timeoutMs = SHUTDOWN_WAIT_MS,
+  platform = process.platform
+): Promise<void> {
+  if (!isProcessAlive(pid)) return;
+  if (platform === "win32") {
+    try {
+      process.kill(pid);
+    } catch {
+      return;
+    }
+    const deadline = Date.now() + timeoutMs;
+    while (isProcessAlive(pid) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return;
+  }
+
+  try {
+    process.kill(pid, "SIGINT");
+  } catch {
+    return;
+  }
+  const deadline = Date.now() + timeoutMs;
+  while (isProcessAlive(pid) && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  if (isProcessAlive(pid)) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // already exited
+    }
+  }
+}
+
+/**
+ * Terminate a spawned child process cleanly:
+ * - On Windows: `child.kill()` without unsupported `"SIGINT"`.
+ * - On POSIX: `SIGINT`, waiting up to `timeoutMs` before falling back to `SIGKILL`.
+ */
+function terminateChild(
+  child: ChildProcess,
+  timeoutMs = SHUTDOWN_WAIT_MS,
+  platform = process.platform
+): Promise<number | null> {
+  return new Promise<number | null>((resolve) => {
+    if (child.exitCode !== null) {
+      resolve(child.exitCode);
+      return;
+    }
+    const timer = setTimeout(() => {
+      try {
+        if (platform === "win32") {
+          child.kill();
+        } else {
+          child.kill("SIGKILL");
+        }
+      } catch {
+        // already exited
+      }
+    }, timeoutMs);
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      resolve(code);
+    });
+    try {
+      if (platform === "win32") {
+        child.kill();
+      } else {
+        child.kill("SIGINT");
+      }
+    } catch {
+      clearTimeout(timer);
+      resolve(child.exitCode);
+    }
+  });
+}
+
 export class ServiceManager {
   private child: ChildProcess | null = null;
+  private inFlightAcquire: Promise<{ port: number; pid: number }> | null = null;
   private readonly startupTimeoutMs: number;
   private readonly staleWindowMs: number;
 
@@ -71,9 +167,22 @@ export class ServiceManager {
     }
   }
 
+  /** Atomically write the lock file via a temporary sibling file and rename. */
   private writeLock(state: LockState): void {
     mkdirSync(dirname(this.options.lockFilePath), { recursive: true });
-    writeFileSync(this.options.lockFilePath, JSON.stringify(state), "utf8");
+    const rand = randomBytes(6).toString("hex");
+    const tmpPath = `${this.options.lockFilePath}.tmp.${process.pid}.${rand}`;
+    try {
+      writeFileSync(tmpPath, JSON.stringify(state), "utf8");
+      renameSync(tmpPath, this.options.lockFilePath);
+    } catch (err) {
+      try {
+        rmSync(tmpPath, { force: true });
+      } catch {
+        // ignore cleanup failure
+      }
+      throw err;
+    }
   }
 
   private pruneWindows(windows: Record<string, number>, now: number): Record<string, number> {
@@ -84,8 +193,23 @@ export class ServiceManager {
     return out;
   }
 
-  /** Acquire a running native `ts5250-server`, spawning one if needed. */
+  /** Acquire a running native `rs5250-server`, serializing concurrent in-process calls. */
   async acquire(): Promise<{ port: number; pid: number }> {
+    if (this.inFlightAcquire) {
+      return this.inFlightAcquire;
+    }
+    const run = this.acquireInternal();
+    this.inFlightAcquire = run;
+    try {
+      return await run;
+    } finally {
+      if (this.inFlightAcquire === run) {
+        this.inFlightAcquire = null;
+      }
+    }
+  }
+
+  private async acquireInternal(): Promise<{ port: number; pid: number }> {
     const now = Date.now();
     const existing = this.readLock();
     if (existing && isProcessAlive(existing.pid)) {
@@ -99,15 +223,7 @@ export class ServiceManager {
         }
       } else {
         // Stop stale-build native server cleanly before spawning the updated build.
-        try {
-          process.kill(existing.pid, "SIGINT");
-        } catch {
-          // already exited
-        }
-        const deadline = Date.now() + 2_000;
-        while (isProcessAlive(existing.pid) && Date.now() < deadline) {
-          await new Promise((r) => setTimeout(r, 50));
-        }
+        await terminatePid(existing.pid, SHUTDOWN_WAIT_MS);
       }
     }
 
@@ -152,35 +268,9 @@ export class ServiceManager {
     if (this.child && this.child.pid === existing.pid) {
       const child = this.child;
       this.child = null;
-      exitCode = await new Promise<number | null>((resolve) => {
-        if (child.exitCode !== null) {
-          resolve(child.exitCode);
-          return;
-        }
-        const timer = setTimeout(() => {
-          try {
-            child.kill("SIGKILL");
-          } catch {
-            // already exited
-          }
-        }, 5_000);
-        child.once("exit", (code) => {
-          clearTimeout(timer);
-          resolve(code);
-        });
-        try {
-          child.kill("SIGINT");
-        } catch {
-          clearTimeout(timer);
-          resolve(child.exitCode);
-        }
-      });
+      exitCode = await terminateChild(child, SHUTDOWN_WAIT_MS);
     } else if (isProcessAlive(existing.pid)) {
-      try {
-        process.kill(existing.pid, "SIGINT");
-      } catch {
-        // already exited
-      }
+      await terminatePid(existing.pid, SHUTDOWN_WAIT_MS);
     }
 
     try {
@@ -205,16 +295,25 @@ export class ServiceManager {
   }
 
   private spawnNativeServer(): Promise<{ port: number; pid: number }> {
+    if (!existsSync(this.options.serverBinaryPath)) {
+      return Promise.reject(
+        new Error(`rs5250-server binary not found: ${this.options.serverBinaryPath}`)
+      );
+    }
+
+    const args: string[] = [];
+    if (this.options.webRootPath) {
+      if (existsSync(this.options.webRootPath)) {
+        args.push("--web-root", this.options.webRootPath);
+      } else {
+        const warning = `rs5250 webRootPath not found, launching rs5250-server without --web-root: ${this.options.webRootPath}`;
+        this.options.onWarning?.(warning);
+        this.options.onChildOutput?.(`[warn] ${warning}\n`);
+      }
+    }
+    args.push("--port", "0", "--state-dir", this.options.stateDirPath);
+
     return new Promise((resolve, reject) => {
-      const args = [
-        ...(this.options.webRootPath && existsSync(this.options.webRootPath)
-          ? ["--web-root", this.options.webRootPath]
-          : []),
-        "--port",
-        "0",
-        "--state-dir",
-        this.options.stateDirPath,
-      ];
       const child = spawn(this.options.serverBinaryPath, args, {
         stdio: ["ignore", "pipe", "pipe"],
         env: this.options.env ?? process.env,
@@ -227,11 +326,15 @@ export class ServiceManager {
         if (settled) return;
         settled = true;
         try {
-          child.kill("SIGKILL");
+          if (process.platform === "win32") {
+            child.kill();
+          } else {
+            child.kill("SIGKILL");
+          }
         } catch {
           // ignore
         }
-        reject(new Error("Timed out waiting for native ts5250-server to listen"));
+        reject(new Error("Timed out waiting for native rs5250-server to listen"));
       }, this.startupTimeoutMs);
 
       const finish = (err: Error | null, port?: number) => {
@@ -270,7 +373,7 @@ export class ServiceManager {
       child.once("error", (err) => finish(err));
       child.once("exit", (code) => {
         if (!settled) {
-          finish(new Error(`Native ts5250-server exited before listening (code ${code})`));
+          finish(new Error(`Native rs5250-server exited before listening (code ${code})`));
         }
       });
     });

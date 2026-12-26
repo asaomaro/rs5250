@@ -29,6 +29,7 @@ import {
 } from "./composables/opMessages.js";
 import {
   sessionsStore,
+  type MacroStopReason,
   type PcCommandView,
   type SessionState,
   type SessionMeta,
@@ -246,8 +247,8 @@ export function sendNativeVtInput(sessionId: string, msg: Omit<WsVtInput, "type"
   } else if (msg.text !== undefined && msg.text.length > 0) {
     if (modifiers.control && msg.text.length === 1 && msg.text.charCodeAt(0) < 0x80) {
       action = {type: "key", key: msg.text, modifiers};
-    } else if (!modifiers.control && !modifiers.alt && !/[\x00-\x1f\x7f-\x9f]/.test(msg.text)) {
-      action = {type: "text", text: msg.text};
+    } else if (!modifiers.control && !/[\x00-\x1f\x7f-\x9f]/.test(msg.text)) {
+      action = modifiers.alt ? {type: "text", text: msg.text, alt: true} : {type: "text", text: msg.text};
     }
   }
   if (!action) { state.notice = MSG_NATIVE_UNAVAILABLE; return; }
@@ -263,11 +264,32 @@ export function sendNativeVtResize(sessionId: string, rows: number, columns: num
   void sendNativeAction(state, {type: "resize", rows, columns}, false, version);
 }
 
+const EXTRA_3270_AIDS = new Set(["Attn", "SysReq", "Help", "Print", "PageUp", "PageDown"]);
+
 /** Submit edited TN3270 fields and AID sequentially using the server's versioned Tn3270Action contract. */
-async function sendNative3270Key(state: SessionState, key: AidKey, cursor: {row: number; col: number}, carryFields: boolean): Promise<void> {
+async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "Dup" | "FieldMark", cursor: {row: number; col: number}, carryFields: boolean): Promise<void> {
   const client = state.client, snapshot = state.snapshot;
   if (client.kind !== "native" || !snapshot) return;
-  const mappedAid = key === "Enter" || key === "Clear" || /^PA[1-3]$/.test(key) || /^F([1-9]|1\d|2[0-4])$/.test(key) ? key : undefined;
+  if (key === "Reset") {
+    await sendNativeAction(state, {type: "key", key: "reset"}, false);
+    return;
+  }
+  if (key === "Dup") {
+    await sendNativeAction(state, {type: "key", key: "dup"}, false);
+    return;
+  }
+  if (key === "FieldMark") {
+    await sendNativeAction(state, {type: "key", key: "field_mark"}, false);
+    return;
+  }
+  const mappedAid =
+    key === "Enter" ||
+    key === "Clear" ||
+    /^PA[1-3]$/.test(key) ||
+    /^F([1-9]|1\d|2[0-4])$/.test(key) ||
+    EXTRA_3270_AIDS.has(key)
+      ? key
+      : undefined;
   if (!mappedAid) { state.notice = MSG_NATIVE_UNAVAILABLE; return; }
   // Snapshot pending edits before the first round-trip clears state.edits via updateScreen.
   const pendingEdits = carryFields ? [...state.edits.entries()] : [];
@@ -297,10 +319,10 @@ async function sendNative3270Key(state: SessionState, key: AidKey, cursor: {row:
 }
 
 /** Send native Reset to clear host error_mode, insert mode, or an open SysReq overlay. */
-export function sendNativeReset(sessionId: string): void {
+export async function sendNativeReset(sessionId: string): Promise<void> {
   const state = sessionsStore.get(sessionId);
   if (!state || state.client.kind !== "native") return;
-  void sendNativeAction(state, {type: "key", key: "reset"}, false);
+  await sendNativeAction(state, {type: "key", key: "reset"}, false);
 }
 
 /** Send native AcknowledgeMessage to release a held message continuation. */
@@ -1651,10 +1673,10 @@ async function sendNativeMacroStep(
   sysReqText?: string
 ): Promise<void> {
   const client = state.client;
-  const stopMacro = (message: string) => {
+  const stopMacro = (message: string, stopReason: MacroStopReason = "mismatch") => {
     const live = sessionsStore.get(state.sessionId);
     if (live?.client !== client) return;
-    live.macro = { mode: "idle", steps: [], index: 0, stopReason: "mismatch", message };
+    live.macro = { mode: "idle", steps: [], index: 0, stopReason, message };
     live.notice = message;
   };
   try {
@@ -1727,15 +1749,17 @@ async function sendNativeMacroStep(
     else if (outcome === "ignored") stopMacro(MSG_NATIVE_INPUT_IGNORED);
     else if (outcome === "interrupted") stopMacro(MSG_NATIVE_RESULT_UNKNOWN);
   } catch (error) {
-    const message =
-      error instanceof NativeRequestError && error.code === "STALE_DISPLAY"
-        ? MSG_NATIVE_DISPLAY_CHANGED
-        : error instanceof NativeRequestError && error.code === "MISSING_KEY"
-          ? "暗号鍵が設定されていないためマクロを再生できません"
+    if (error instanceof NativeRequestError && error.code === "MISSING_KEY") {
+      stopMacro("暗号鍵が設定されていないためマクロを再生できません", "secret");
+    } else {
+      const message =
+        error instanceof NativeRequestError && error.code === "STALE_DISPLAY"
+          ? MSG_NATIVE_DISPLAY_CHANGED
           : error instanceof NativeRequestError && error.code === "NOT_FOUND"
             ? "マクロが見つかりません"
             : MSG_NATIVE_RESULT_UNKNOWN;
-    stopMacro(message);
+      stopMacro(message);
+    }
   } finally {
     if (sessionsStore.get(state.sessionId)?.client === client) setBusy(state.sessionId, false);
   }

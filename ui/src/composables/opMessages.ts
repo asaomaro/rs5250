@@ -294,7 +294,22 @@ export const MSG_BY_REASON: Record<RejectReason, string> = {
  * 語彙には登録されていない（この型付けで初めて分かった）。利用者にはこの経路が届くので
  * 見出しが要る。語彙に入れるかは `@ts5250/base` の話なので、ここでは union に足すだけにする。
  */
-const NOTICE_BY_ERROR: Partial<Record<ErrorCode | "INTERNAL_ERROR", string>> = {
+type NativeNoticeCode =
+  | "AUTH_REQUIRED"
+  | "INVALID_REQUEST"
+  | "CONFLICT"
+  | "MISSING_KEY"
+  | "PRINTER_BUSY"
+  | "STALE_JOB"
+  | "CAPACITY"
+  | "UNAVAILABLE"
+  | "TOO_LARGE"
+  | "INVALID_INPUT"
+  | "CONNECTION_NOT_FOUND"
+  | "BUSY"
+  | "STALE_DISPLAY";
+
+const NOTICE_BY_ERROR: Partial<Record<ErrorCode | "INTERNAL_ERROR" | NativeNoticeCode, string>> = {
   // **繋ぎ直しの終わり方として一番普通の 2 つ**（`20260908-session-survives-disconnect`）。
   // 起票当時は「入れておかないと『エラー: session 3f2a…-… not found』という**生の英語＋UUID**が
   // 操作員に残る」だった。**いまは message を出さないのでそうはならない**（出るのは
@@ -330,14 +345,28 @@ const NOTICE_BY_ERROR: Partial<Record<ErrorCode | "INTERNAL_ERROR", string>> = {
   CONNECT_FAILED: "ホストに接続できませんでした",
   NEGOTIATION_TIMEOUT: "ホストとの接続手順が完了しませんでした",
   TLS_CERT_INVALID: "ホストの証明書を確認できませんでした",
-  INTERNAL_ERROR: "サーバー側で想定外の問題が起きました"
+  INTERNAL_ERROR: "サーバー側で想定外の問題が起きました",
+  // Rust ApiError / terminal::Error codes
+  AUTH_REQUIRED: "認証が必要です（ログインし直してください）",
+  INVALID_REQUEST: "要求の内容が正しくありません",
+  CONFLICT: "設定または状態が競合したため操作できませんでした",
+  MISSING_KEY: "暗号鍵が設定されていないため実行できません",
+  PRINTER_BUSY: "プリンターが処理中のため操作できませんでした",
+  STALE_JOB: "対象の印刷ジョブは既に更新または終了しています",
+  CAPACITY: "同時実行数の上限に達しています（少し待ってから再試行してください）",
+  UNAVAILABLE: "サーバーが一時的に利用できません",
+  TOO_LARGE: "データサイズの上限を超えています",
+  INVALID_INPUT: "入力が受け付けられませんでした",
+  CONNECTION_NOT_FOUND: "接続が見つかりません（開き直してください）",
+  BUSY: "前の操作を処理中です",
+  STALE_DISPLAY: "画面が更新されたため、未送信の入力を取り消しました"
 };
 
 /**
  * その code の見出し。**テストはリテラルではなくこれを参照する**
  * （`AGENTS.md`「定数は 1 か所へ置き、テストは文言リテラルではなく定数を参照する」）。
  */
-export const noticeFor = (code: ErrorCode | "INTERNAL_ERROR"): string =>
+export const noticeFor = (code: ErrorCode | "INTERNAL_ERROR" | NativeNoticeCode): string =>
   // 同じ表は同じ引き方で引く（`wsErrorNotice` と揃える）
   Object.hasOwn(NOTICE_BY_ERROR, code) ? NOTICE_BY_ERROR[code]! : MSG_UNKNOWN_ERROR;
 

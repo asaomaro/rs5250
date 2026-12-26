@@ -1,4 +1,4 @@
-//! Native MCP JSON-RPC 2.0 protocol framing, validation, and 45-tool catalog.
+//! Native MCP JSON-RPC 2.0 protocol framing, validation, and 56-tool catalog.
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -209,7 +209,7 @@ pub(crate) fn initialize_result() -> Value {
             "tools": {}
         },
         "serverInfo": {
-            "name": "ts5250-server",
+            "name": "rs5250-server",
             "version": env!("CARGO_PKG_VERSION")
         }
     })
@@ -311,7 +311,7 @@ fn dtaq_base_props() -> serde_json::Map<String, Value> {
     p
 }
 
-/// Complete catalog of the 45 native MCP tools exposed by `ts5250-server`.
+/// Complete catalog of the 56 native MCP tools exposed by `rs5250-server`.
 pub(crate) fn tool_catalog() -> Value {
     let command_props = {
         let mut p = host_base_props(true, true);
@@ -930,6 +930,169 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
+            },
+            {
+                "name": "ifs_zip",
+                "description": "Download an IFS directory or file subtree as a bounded base64 ZIP archive.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "path"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("path".to_owned(), json!({ "type": "string" }));
+                        p.insert("max_files".to_owned(), json!({ "type": "integer", "minimum": 1 }));
+                        p.insert("max_bytes".to_owned(), json!({ "type": "integer", "minimum": 1 }));
+                        p
+                    })
+                }
+            },
+            {
+                "name": "messages_list",
+                "description": "List messages in an IBM i message queue via QSYS2.MESSAGE_QUEUE_INFO.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("queue".to_owned(), json!({ "type": "string" }));
+                        p.insert("max_entries".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 500 }));
+                        p
+                    })
+                }
+            },
+            {
+                "name": "messages_send",
+                "description": "Send an informational or inquiry message to an IBM i message queue.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "queue", "text"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("queue".to_owned(), json!({ "type": "string" }));
+                        p.insert("text".to_owned(), json!({ "type": "string" }));
+                        p.insert("inquiry".to_owned(), json!({ "type": "boolean" }));
+                        p
+                    })
+                }
+            },
+            {
+                "name": "messages_reply",
+                "description": "Reply to an inquiry message in an IBM i message queue.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "queue", "message_key_hex", "reply"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("queue".to_owned(), json!({ "type": "string" }));
+                        p.insert("message_key_hex".to_owned(), json!({ "type": "string" }));
+                        p.insert("reply".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
+            },
+            {
+                "name": "messages_remove",
+                "description": "Remove a message by key from an IBM i message queue.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "queue", "message_key_hex"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("queue".to_owned(), json!({ "type": "string" }));
+                        p.insert("message_key_hex".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
+            },
+            {
+                "name": "messages_wait",
+                "description": "Poll an IBM i message queue until a matching message appears or timeout expires.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("queue".to_owned(), json!({ "type": "string" }));
+                        p.insert("max_entries".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 500 }));
+                        p.insert("message_id".to_owned(), json!({ "type": "string" }));
+                        p.insert("text_contains".to_owned(), json!({ "type": "string" }));
+                        p.insert("min_severity".to_owned(), json!({ "type": "integer", "minimum": 0, "maximum": 99 }));
+                        p.insert("poll_interval_ms".to_owned(), json!({ "type": "integer", "minimum": 100, "maximum": 10000 }));
+                        p
+                    })
+                }
+            },
+            {
+                "name": "upload_csv",
+                "description": "Batch-insert bounded CSV/TSV rows into an IBM i database table.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "table", "csv"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("table".to_owned(), json!({ "type": "string" }));
+                        p.insert("csv".to_owned(), json!({ "type": "string" }));
+                        p.insert("delimiter".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
+            },
+            {
+                "name": "command_template",
+                "description": "Retrieve CL command parameter metadata for prompting and template generation.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "command"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("command".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
+            },
+            {
+                "name": "watches_list",
+                "description": "List active DTAQ and message queue watches owned by the caller.",
+                "inputSchema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {}
+                }
+            },
+            {
+                "name": "watches_create",
+                "description": "Create a managed background watch for a DTAQ or message queue.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["kind", "system", "library", "name"],
+                    "properties": {
+                        "kind": { "type": "string", "enum": ["dtaq", "msgq"] },
+                        "system": { "type": "string" },
+                        "library": { "type": "string" },
+                        "name": { "type": "string" },
+                        "label": { "type": "string" },
+                        "interval_ms": { "type": "integer", "minimum": 1000, "maximum": 60000 }
+                    }
+                }
+            },
+            {
+                "name": "watches_delete",
+                "description": "Delete a managed background watch by ID.",
+                "inputSchema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["id"],
+                    "properties": {
+                        "id": { "type": "string" }
+                    }
+                }
             }
         ])
     {
@@ -963,7 +1126,7 @@ mod tests {
     fn every_tool_schema_defines_explicit_properties_object() {
         let catalog = tool_catalog();
         let tools = catalog["tools"].as_array().expect("tools array");
-        assert_eq!(tools.len(), 45);
+        assert_eq!(tools.len(), 56);
         for tool in tools {
             let name = tool["name"].as_str().expect("tool name");
             let props = tool["inputSchema"].get("properties");

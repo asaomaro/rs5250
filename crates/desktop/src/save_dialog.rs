@@ -3,12 +3,47 @@
 //! 書込み可能性の非破壊検査、およびダイアログ終了後のフォーカス復帰。
 
 use std::{
+    collections::HashMap,
     fs::{self, OpenOptions},
     path::Path,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 static PROBE_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// 進行中のダウンロードを URL ごとに追跡し、別 URL のキャンセル通知が
+/// 進行中ダウンロードの状態を壊さないようにする。
+#[derive(Default)]
+pub struct PendingDownloads {
+    counts: Mutex<HashMap<String, usize>>,
+}
+
+impl PendingDownloads {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn register(&self, url: &str) {
+        let mut counts = self.counts.lock().unwrap();
+        *counts.entry(url.to_owned()).or_insert(0) += 1;
+    }
+
+    pub fn take(&self, url: &str) -> bool {
+        let mut counts = self.counts.lock().unwrap();
+        let Some(count) = counts.get_mut(url) else {
+            return false;
+        };
+        if *count <= 1 {
+            counts.remove(url);
+        } else {
+            *count -= 1;
+        }
+        true
+    }
+}
 
 #[cfg_attr(
     not(any(target_os = "linux", target_os = "macos", target_os = "windows")),
@@ -65,7 +100,7 @@ pub fn check_destination_writable(path: &Path) -> Result<(), &'static str> {
                 return Err("保存先へ書き込めません");
             }
             let seq = PROBE_SEQ.fetch_add(1, Ordering::Relaxed);
-            let probe = parent.join(format!(".ts5250-write-probe-{}-{seq}", std::process::id()));
+            let probe = parent.join(format!(".rs5250-write-probe-{}-{seq}", std::process::id()));
             match OpenOptions::new().write(true).create_new(true).open(&probe) {
                 Ok(file) => {
                     drop(file);
@@ -84,7 +119,7 @@ pub fn handle_download_event(
     webview: &tauri::Webview,
     event: tauri::webview::DownloadEvent<'_>,
     expected_origin: Option<&tauri::Url>,
-    pending_downloads: &std::sync::atomic::AtomicUsize,
+    pending_downloads: &PendingDownloads,
     smoke: bool,
 ) -> bool {
     use gtk::prelude::*;
@@ -100,6 +135,7 @@ pub fn handle_download_event(
                 );
                 return false;
             }
+            capture_active_element(webview);
             let parent = webview.window().gtk_window().ok();
             let dialog = gtk::FileChooserDialog::with_buttons(
                 Some("保存先を選択"),
@@ -140,15 +176,12 @@ pub fn handle_download_event(
                 return false;
             }
             *destination = path;
-            pending_downloads.fetch_add(1, Ordering::SeqCst);
+            pending_downloads.register(url.as_str());
             true
         }
-        tauri::webview::DownloadEvent::Finished { success, .. } => {
+        tauri::webview::DownloadEvent::Finished { url, success, .. } => {
             // 取消・拒否で false を返した直後の WebKitGTK cancel 由来の Finished は無視する。
-            let was_pending = pending_downloads
-                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
-                .is_ok();
-            if !was_pending {
+            if !pending_downloads.take(url.as_str()) {
                 return true;
             }
             if success {
@@ -163,6 +196,19 @@ pub fn handle_download_event(
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+fn capture_active_element(webview: &tauri::Webview) {
+    const CAPTURE_SCRIPT: &str = "(function(){\
+        const active=document.activeElement;\
+        if(active && active!==document.body && active!==document.documentElement){\
+            window.__rs5250PrevFocus=active;\
+        }else{\
+            window.__rs5250PrevFocus=null;\
+        }\
+    })();";
+    let _ = webview.eval(CAPTURE_SCRIPT);
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 fn dispatch_save_dialog_event(webview: &tauri::Webview, status: &str, message: &str, smoke: bool) {
     let status_json = serde_json::to_string(status).unwrap_or_else(|_| "\"failed\"".to_string());
     let message_json =
@@ -170,9 +216,16 @@ fn dispatch_save_dialog_event(webview: &tauri::Webview, status: &str, message: &
     let script = format!(
         "(function(){{\
             const detail={{status:{status_json},message:{message_json}}};\
+            window.dispatchEvent(new CustomEvent('rs5250:save-dialog',{{detail}}));\
             window.dispatchEvent(new CustomEvent('ts5250:save-dialog',{{detail}}));\
-            const target=document.querySelector('input.grid-input:not([readonly]), input:not([type=\"hidden\"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])');\
-            if(target && typeof target.focus==='function'){{target.focus();}}\
+            const prev=window.__rs5250PrevFocus;\
+            window.__rs5250PrevFocus=null;\
+            if(prev && prev.isConnected && typeof prev.focus==='function' && !prev.disabled){{\
+                prev.focus();\
+            }}else if(!document.activeElement || document.activeElement===document.body || document.activeElement===document.documentElement){{\
+                const target=document.querySelector('input.grid-input:not([readonly]), input:not([type=\"hidden\"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])');\
+                if(target && typeof target.focus==='function'){{target.focus();}}\
+            }}\
         }})();"
     );
     let _ = webview.eval(&script);
@@ -268,7 +321,7 @@ pub fn handle_download_event(
     webview: &tauri::Webview,
     event: tauri::webview::DownloadEvent<'_>,
     expected_origin: Option<&tauri::Url>,
-    pending_downloads: &std::sync::atomic::AtomicUsize,
+    pending_downloads: &PendingDownloads,
     smoke: bool,
 ) -> bool {
     match event {
@@ -282,6 +335,7 @@ pub fn handle_download_event(
                 );
                 return false;
             }
+            capture_active_element(webview);
             let initial_dir = destination
                 .parent()
                 .filter(|p| p.is_dir())
@@ -315,15 +369,12 @@ pub fn handle_download_event(
                 return false;
             }
             *destination = path;
-            pending_downloads.fetch_add(1, Ordering::SeqCst);
+            pending_downloads.register(url.as_str());
             true
         }
-        tauri::webview::DownloadEvent::Finished { success, .. } => {
+        tauri::webview::DownloadEvent::Finished { url, success, .. } => {
             // 取消・拒否で false を返した直後の cancel 由来 Finished を無視する。
-            let was_pending = pending_downloads
-                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
-                .is_ok();
-            if !was_pending {
+            if !pending_downloads.take(url.as_str()) {
                 return true;
             }
             if success {
@@ -471,7 +522,7 @@ pub fn handle_download_event(
     webview: &tauri::Webview,
     event: tauri::webview::DownloadEvent<'_>,
     expected_origin: Option<&tauri::Url>,
-    pending_downloads: &std::sync::atomic::AtomicUsize,
+    pending_downloads: &PendingDownloads,
     smoke: bool,
 ) -> bool {
     match event {
@@ -485,6 +536,7 @@ pub fn handle_download_event(
                 );
                 return false;
             }
+            capture_active_element(webview);
             let hwnd_owner = webview
                 .window()
                 .hwnd()
@@ -508,15 +560,12 @@ pub fn handle_download_event(
                 return false;
             }
             *destination = path;
-            pending_downloads.fetch_add(1, Ordering::SeqCst);
+            pending_downloads.register(url.as_str());
             true
         }
-        tauri::webview::DownloadEvent::Finished { success, .. } => {
+        tauri::webview::DownloadEvent::Finished { url, success, .. } => {
             // 取消・拒否で false を返した直後の cancel 由来 Finished を無視する。
-            let was_pending = pending_downloads
-                .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
-                .is_ok();
-            if !was_pending {
+            if !pending_downloads.take(url.as_str()) {
                 return true;
             }
             if success {
@@ -544,6 +593,26 @@ fn notify_and_restore_focus(webview: &tauri::Webview, status: &str, message: &st
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn pending_downloads_tracks_urls_independently() {
+        let pending = PendingDownloads::new();
+        let url_a = "http://127.0.0.1:18525/api/printers/1/file";
+        let url_b = "http://127.0.0.1:18525/api/printers/2/file";
+
+        pending.register(url_a);
+        // Cancelling B (never registered) must not decrement or corrupt in-flight A.
+        assert!(!pending.take(url_b));
+        assert!(pending.take(url_a));
+        assert!(!pending.take(url_a));
+
+        // Concurrent downloads of the same URL are counted independently.
+        pending.register(url_a);
+        pending.register(url_a);
+        assert!(pending.take(url_a));
+        assert!(pending.take(url_a));
+        assert!(!pending.take(url_a));
+    }
 
     #[test]
     fn sanitize_filename_strips_paths_controls_and_blank_names() {

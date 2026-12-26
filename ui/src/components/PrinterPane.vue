@@ -59,7 +59,7 @@ const countLabel = computed(() => {
 // ---- 未読クリア: このペインが表示されている＝ユーザーが見ている ----
 onMounted(() => sessionsStore.markSpoolRead(props.sessionId));
 watch(
-  () => reports.value.length,
+  () => [reports.value.length, nativeJobs.value.length] as const,
   () => sessionsStore.markSpoolRead(props.sessionId)
 );
 
@@ -113,6 +113,55 @@ function matches(r: SpoolReportView, q: string): boolean {
   return r.pages.some((p) => p.lines.some((l) => l.toLowerCase().includes(needle)));
 }
 const filteredReports = computed(() => reports.value.filter((r) => matches(r, filter.value)));
+
+type NativeJobView = (typeof nativeJobs.value)[number] & {
+  title?: string;
+  auto_pdf?: { status?: string; filename?: string } | null;
+  auto_print?: { status?: string } | null;
+};
+
+function nativeJobTitle(j: NativeJobView): string {
+  return j.title || (j.format === "scs" ? "SCS 帳票" : "ホスト変換 (HPT)");
+}
+
+function nativeJobStatusLabel(j: NativeJobView): string {
+  return j.judgment === "awaiting" ? "判断待ち" : j.judgment === "cancelled" ? "取消済" : "完了";
+}
+
+function nativeJobChips(j: NativeJobView): { label: string; cls: string }[] {
+  const chips: { label: string; cls: string }[] = [];
+  if (j.auto_pdf?.status) {
+    const ok = j.auto_pdf.status === "written" || j.auto_pdf.status === "ok";
+    chips.push({ label: `PDF ${ok ? "✓" : "✗"}`, cls: ok ? "ok" : "ng" });
+  }
+  if (j.auto_print?.status) {
+    const ok = j.auto_print.status === "printed" || j.auto_print.status === "ok";
+    chips.push({ label: `印刷 ${ok ? "✓" : "✗"}`, cls: ok ? "ok" : "ng" });
+  }
+  return chips;
+}
+
+const filteredNativeJobs = computed<NativeJobView[]>(() => {
+  const jobs = nativeJobs.value as NativeJobView[];
+  const q = filter.value.trim().toLowerCase();
+  if (!q) return jobs;
+  return jobs.filter((j) => {
+    const haystack = [
+      String(j.id),
+      `#${j.id}`,
+      nativeJobTitle(j),
+      j.format,
+      j.judgment,
+      nativeJobStatusLabel(j),
+      j.auto_pdf?.status ?? "",
+      j.auto_pdf?.filename ?? "",
+      j.auto_print?.status ?? ""
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(q);
+  });
+});
 
 // ---- 自動出力（PDF 保存・自動印刷）の状態と警告 ----
 /** サーバー側に自動出力設定があるか（トグルの表示条件） */
@@ -251,17 +300,45 @@ function saveText(): void {
   URL.revokeObjectURL(url);
 }
 
-/** サーバー生成の PDF をダウンロードする（等幅・DBCS 対応・改ページ保持） */
+async function saveNativeText(): Promise<void> {
+  const job = selectedNativeJob.value;
+  if (!job) return;
+  let text = "";
+  const frameText = nativeFrameEl.value?.contentDocument?.body?.innerText;
+  if (frameText !== undefined && frameText.length > 0) {
+    text = frameText;
+  } else if (nativePreviewUrl.value) {
+    const res = await fetch(nativePreviewUrl.value, { credentials: "same-origin" });
+    if (!res.ok) return;
+    const html = await res.text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    text = doc.body?.textContent ?? html;
+  } else if (nativeFileUrl.value) {
+    const res = await fetch(nativeFileUrl.value, { credentials: "same-origin" });
+    if (!res.ok) return;
+    text = await res.text();
+  } else {
+    return;
+  }
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${session.value?.label ?? "spool"}-${job.id}.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** サーバー生成の PDF をダウンロードする（ネイティブプリンターの pdfUrl を使用） */
 async function downloadPdf(): Promise<void> {
-  const r = selected.value;
-  if (!r) return;
-  const res = await fetch(`/api/spool/${props.sessionId}/${r.id}/pdf`);
+  if (!isNativePrinter.value || !nativePdfUrl.value || !selectedNativeJob.value) return;
+  const res = await fetch(nativePdfUrl.value, { credentials: "same-origin" });
   if (!res.ok) return;
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${session.value?.label ?? "spool"}-${r.id}.pdf`;
+  a.download = `${session.value?.label ?? "spool"}-${selectedNativeJob.value.id}.pdf`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -355,10 +432,18 @@ function printReport(): void {
   if (isNativePrinter.value) {
     const win = nativeFrameEl.value?.contentWindow;
     if (!win) return;
-    const restore = () => { printBtnEl.value?.focus(); };
+    let restored = false;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+    const restore = () => {
+      if (restored) return;
+      restored = true;
+      if (fallbackTimer !== undefined) clearTimeout(fallbackTimer);
+      win.removeEventListener("afterprint", restore);
+      printBtnEl.value?.focus();
+    };
     win.addEventListener("afterprint", restore, { once: true });
+    fallbackTimer = setTimeout(restore, 10000);
     win.print();
-    restore();
     return;
   }
   const r = selected.value;
@@ -424,6 +509,7 @@ function printReport(): void {
       </button>
       <template v-if="isNativePrinter">
         <button v-if="session?.associatedParentId" data-native-return-display @click="onReturnToDisplay">端末に戻る</button>
+        <button data-native-printer-text :disabled="!nativePreviewUrl && !nativeFileUrl" @click="saveNativeText">テキスト保存</button>
         <a
           v-if="nativeFileUrl"
           class="native-download-link"
@@ -488,18 +574,24 @@ function printReport(): void {
           <li v-else-if="nativeJobs.length === 0" class="empty">
             スプール待ち受け中…
           </li>
+          <li v-else-if="filteredNativeJobs.length === 0" class="empty">
+            「{{ filter }}」に一致するスプールはありません
+          </li>
           <li
-            v-for="j in nativeJobs"
+            v-for="j in filteredNativeJobs"
             :key="j.id"
             :class="{ sel: String(j.id) === selectedId }"
             @click="selectReport(String(j.id))"
           >
             <div class="row1">
               <span class="idx">#{{ j.id }}</span>
-              <span class="title">{{ j.format === "scs" ? "SCS 帳票" : "ホスト変換 (HPT)" }}</span>
+              <span class="title">{{ nativeJobTitle(j) }}</span>
             </div>
             <div class="row2">
-              <span class="meta">{{ j.pages !== null ? `${j.pages}ページ` : "バイナリ" }}・{{ j.judgment === "awaiting" ? "判断待ち" : j.judgment === "cancelled" ? "取消済" : "完了" }}</span>
+              <span class="meta">{{ j.pages !== null ? `${j.pages}ページ` : "バイナリ" }}・{{ nativeJobStatusLabel(j) }}</span>
+            </div>
+            <div v-if="nativeJobChips(j).length" class="row3">
+              <span v-for="(c, i) in nativeJobChips(j)" :key="i" class="st" :class="c.cls">{{ c.label }}</span>
             </div>
           </li>
         </ul>

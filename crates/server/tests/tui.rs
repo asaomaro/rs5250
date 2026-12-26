@@ -37,6 +37,14 @@ fn make_system(id: &str, host: &str, port: u16, security: Security) -> System {
         id: Identifier::new(id).unwrap(),
         label: Label::new(id).unwrap(),
         endpoint: Endpoint::new(host, port, security).unwrap(),
+        ccsid: None,
+        spool_ccsid: None,
+        katakana_variant: None,
+        ifs_path: None,
+        sql_initial: None,
+        color: None,
+        signon_user: None,
+        auto_signon: None,
     }
 }
 
@@ -50,6 +58,14 @@ fn make_session(id: &str, system_id: &str, kind: SessionKind) -> Session {
         device: None,
         display_options: None,
         printer_options: None,
+        keep_alive: None,
+        idle_timeout: None,
+        connection_hold: None,
+        watermark: None,
+        rescue_action: None,
+        auto_start: None,
+        associated_printer_timeout: None,
+        close_associated_printer_with_last_session: None,
     }
 }
 
@@ -305,13 +321,13 @@ fn tui_tn5250_connect_render_mask_input_and_ctrl_q_disconnect() {
     while Instant::now() < deadline {
         if let Ok(chunk) = out_rx.recv_timeout(Duration::from_millis(50)) {
             seen.push_str(&String::from_utf8_lossy(&chunk));
-            if seen.contains("[ts5250-tui] disp1") && seen.contains('A') {
+            if seen.contains("[rs5250-tui] disp1") && seen.contains('A') {
                 break;
             }
         }
     }
     assert!(
-        seen.contains("[ts5250-tui] disp1") && seen.contains('A'),
+        seen.contains("[rs5250-tui] disp1") && seen.contains('A'),
         "missing rendered ANSI frame: {seen:?}"
     );
     assert!(
@@ -636,7 +652,7 @@ while time.monotonic() < deadline:
     r, _, _ = select.select([master], [], [], 0.05)
     if r:
         buf.extend(os.read(master, 4096))
-        if b"[ts5250-tui] disp1" in buf and b"\r\n" in buf:
+        if b"[rs5250-tui] disp1" in buf and b"\r\n" in buf:
             cur = termios.tcgetattr(slave)
             if not (cur[3] & termios.ECHO) and not (cur[3] & termios.ICANON):
                 raw_seen = True

@@ -16,6 +16,17 @@ export interface NativeFrame {
   locked: boolean;
   insert: boolean;
   alternate: boolean;
+  // TN3270 optional metadata
+  unformatted?: boolean;
+  assigned_device?: string | null;
+  is_ibm_i?: boolean;
+  reserved_by?: string | null;
+  // VT optional metadata
+  title?: string;
+  scrollback?: NativeFrameCell[][];
+  scrollback_dropped?: number;
+  host_echoes?: boolean;
+  alarm_count?: number;
 }
 
 const REVERSE = 1 << 0;
@@ -28,6 +39,8 @@ const STRIKE = 1 << 6;
 const PROTECTED = 1 << 7;
 const HIDDEN = 1 << 8;
 const FIELD = 1 << 9;
+const NUMERIC = 1 << 10;
+const MDT = 1 << 11;
 
 function invalid(): never { throw new NativeRequestError(0, 'INVALID_REPLY'); }
 function object(value: unknown): Record<string, unknown> {
@@ -50,6 +63,13 @@ function ink(value: unknown): NativeInk {
   }
   return invalid();
 }
+function parseCell(entry: unknown): NativeFrameCell {
+  if (!Array.isArray(entry) || entry.length !== 5) return invalid();
+  const text = entry[0];
+  if (text !== null && typeof text !== 'string') return invalid();
+  const width = integer(entry[1], 0, 2);
+  return [text, width, ink(entry[2]), ink(entry[3]), integer(entry[4], 0, 0xffff)];
+}
 
 /** Validate a TN3270 or VT VersionedFrame before projecting it into Vue state. */
 export function nativeFrame(value: unknown): NativeFrame {
@@ -63,14 +83,17 @@ export function nativeFrame(value: unknown): NativeFrame {
   const rows = integer(row.rows, 1, 200), cols = integer(row.cols, 1, 400);
   const size = rows * cols;
   if (!Array.isArray(row.cells) || row.cells.length !== size) return invalid();
-  const cells: NativeFrameCell[] = row.cells.map(entry => {
-    if (!Array.isArray(entry) || entry.length !== 5) return invalid();
-    const text = entry[0];
-    if (text !== null && typeof text !== 'string') return invalid();
-    const width = integer(entry[1], 0, 2);
-    return [text, width, ink(entry[2]), ink(entry[3]), integer(entry[4], 0, 0xffff)];
-  });
+  const cells: NativeFrameCell[] = row.cells.map(parseCell);
   const cursor = row.cursor === null ? null : integer(row.cursor, 0, size - 1);
+
+  let scrollback: NativeFrameCell[][] | undefined;
+  if (Array.isArray(row.scrollback)) {
+    scrollback = row.scrollback.map(line => {
+      if (!Array.isArray(line)) return invalid();
+      return line.map(parseCell);
+    });
+  }
+
   return {
     version: row.version,
     ...(inputVersion !== undefined ? {input_version: inputVersion} : {}),
@@ -79,20 +102,42 @@ export function nativeFrame(value: unknown): NativeFrame {
     locked: boolean(row.locked),
     insert: boolean(row.insert),
     alternate: boolean(row.alternate),
+    ...(typeof row.unformatted === 'boolean' ? {unformatted: row.unformatted} : {}),
+    ...(typeof row.assigned_device === 'string' || row.assigned_device === null ? {assigned_device: row.assigned_device} : {}),
+    ...(typeof row.is_ibm_i === 'boolean' ? {is_ibm_i: row.is_ibm_i} : {}),
+    ...(typeof row.reserved_by === 'string' || row.reserved_by === null ? {reserved_by: row.reserved_by} : {}),
+    ...(typeof row.title === 'string' ? {title: row.title} : {}),
+    ...(scrollback !== undefined ? {scrollback} : {}),
+    ...(typeof row.scrollback_dropped === 'number' && Number.isSafeInteger(row.scrollback_dropped) && row.scrollback_dropped >= 0
+      ? {scrollback_dropped: row.scrollback_dropped}
+      : {}),
+    ...(typeof row.host_echoes === 'boolean' ? {host_echoes: row.host_echoes} : {}),
+    ...(typeof row.alarm_count === 'number' && Number.isSafeInteger(row.alarm_count) && row.alarm_count >= 0
+      ? {alarm_count: row.alarm_count}
+      : {}),
   };
 }
 
-const COLOR_3270: Record<number, ScreenColor> = {
-  1: 'red', 2: 'green', 3: 'yellow', 4: 'blue', 5: 'pink', 6: 'turquoise', 7: 'white',
+const COLOR_3270: Record<number, ScreenColor | 'black'> = {
+  0: 'black', 1: 'red', 2: 'green', 3: 'yellow', 4: 'blue', 5: 'pink', 6: 'turquoise', 7: 'white',
 };
 
 function colorFor3270(value: NativeInk): ScreenColor {
-  return typeof value === 'number' ? (COLOR_3270[value] ?? 'green') : 'green';
+  return (typeof value === 'number' ? (COLOR_3270[value] ?? 'green') : 'green') as ScreenColor;
+}
+
+function backgroundFor3270(value: NativeInk): (ScreenColor | 'black') | undefined {
+  return typeof value === 'number' ? COLOR_3270[value] : undefined;
 }
 
 /** Project a sanitized TN3270 VersionedFrame into ScreenGrid's ScreenSnapshot, keeping HIDDEN cells masked. */
 export function screenFor3270(sessionId: string, frame: NativeFrame): ScreenSnapshot {
-  if (!((frame.rows === 24 && frame.cols === 80) || (frame.rows === 27 && frame.cols === 132))) {
+  const valid3270 =
+    (frame.rows === 24 && frame.cols === 80) ||
+    (frame.rows === 32 && frame.cols === 80) ||
+    (frame.rows === 43 && frame.cols === 80) ||
+    (frame.rows === 27 && frame.cols === 132);
+  if (!valid3270) {
     throw new NativeRequestError(0, 'UNSUPPORTED_VIEW');
   }
   const size = frame.rows * frame.cols;
@@ -103,6 +148,8 @@ export function screenFor3270(sessionId: string, frame: NativeFrame): ScreenSnap
       const hidden = (flags & HIDDEN) !== 0;
       const isFieldAttr = (flags & FIELD) !== 0;
       const width = cell[1];
+      const intensified = (flags & BOLD) !== 0;
+      const background = backgroundFor3270(cell[3]);
       return {
         char: hidden || isFieldAttr ? ' ' : (cell[0] ?? ' '),
         color: colorFor3270(cell[2]),
@@ -112,6 +159,8 @@ export function screenFor3270(sessionId: string, frame: NativeFrame): ScreenSnap
         underline: (flags & UNDERLINE) !== 0,
         blink: (flags & BLINK) !== 0,
         columnSeparator: false,
+        ...(intensified ? {intensified: true} : {}),
+        ...(background !== undefined ? {background} : {}),
       };
     })
   );
@@ -129,6 +178,8 @@ export function screenFor3270(sessionId: string, frame: NativeFrame): ScreenSnap
     const attrFlags = frame.cells[attrPos]![4];
     let isProtected = (attrFlags & PROTECTED) !== 0;
     let hidden = (attrFlags & HIDDEN) !== 0;
+    const numeric = (attrFlags & NUMERIC) !== 0;
+    const mdt = (attrFlags & MDT) !== 0;
     let value = '';
     for (let k = 0; k < length; k++) {
       const c = frame.cells[(start + k) % size]!;
@@ -143,20 +194,42 @@ export function screenFor3270(sessionId: string, frame: NativeFrame): ScreenSnap
       length,
       protected: isProtected,
       hidden,
-      numeric: false,
-      mdt: false,
+      numeric,
+      mdt,
       value: hidden ? '' : value.replace(/ +$/, ''),
     });
   }
-  return {
+  const isUnformatted = frame.unformatted === true && fields.length === 0;
+  if (isUnformatted) {
+    let value = '';
+    for (let k = 0; k < size; k++) {
+      const c = frame.cells[k]!;
+      if (c[1] === 0) continue;
+      value += c[0] ?? ' ';
+    }
+    fields.push({
+      index: 1,
+      row: 1,
+      col: 1,
+      length: size,
+      protected: false,
+      hidden: false,
+      numeric: false,
+      mdt: false,
+      value: value.replace(/ +$/, ''),
+    });
+  }
+  const snapshot: ScreenSnapshot & {unformatted?: boolean} = {
     sessionId,
-    rows: frame.rows as 24 | 27,
-    cols: frame.cols as 80 | 132,
+    rows: frame.rows as ScreenSnapshot['rows'],
+    cols: frame.cols as ScreenSnapshot['cols'],
     cursor: point(frame.cursor ?? 0),
     keyboardLocked: frame.locked,
     cells,
     fields,
+    ...(isUnformatted ? {unformatted: true} : {}),
   };
+  return snapshot;
 }
 
 function vtColor(value: NativeInk): NonNullable<WsVtStyle['fg']> | undefined {
@@ -182,6 +255,35 @@ function cellVtStyle(cell: NativeFrameCell): WsVtStyle | undefined {
   return Object.keys(style).length > 0 ? style : undefined;
 }
 
+function encodeVtRow(
+  rowCells: readonly NativeFrameCell[],
+  intern: (style: WsVtStyle | undefined) => number | undefined,
+): WsVtRun[] {
+  const runs: WsVtRun[] = [];
+  let current: {col: number; text: string; s?: number; end: number} | undefined;
+  for (let c = 0; c < rowCells.length; c++) {
+    const cell = rowCells[c]!;
+    const width = cell[1];
+    if (width === 0) continue;
+    const hidden = (cell[4] & HIDDEN) !== 0;
+    const text = hidden ? ' '.repeat(width) : (cell[0] ?? ' ');
+    const s = intern(cellVtStyle(cell));
+    if (text === ' ' && s === undefined) {
+      if (current) { runs.push({col: current.col, text: current.text, ...(current.s !== undefined ? {s: current.s} : {})}); current = undefined; }
+      continue;
+    }
+    if (current && current.end === c && current.s === s) {
+      current.text += text;
+      current.end = c + width;
+    } else {
+      if (current) runs.push({col: current.col, text: current.text, ...(current.s !== undefined ? {s: current.s} : {})});
+      current = {col: c, text, ...(s !== undefined ? {s} : {}), end: c + width};
+    }
+  }
+  if (current) runs.push({col: current.col, text: current.text, ...(current.s !== undefined ? {s: current.s} : {})});
+  return runs;
+}
+
 /** Project a sanitized VT VersionedFrame into VtPane's WsVtFrame runs, masking HIDDEN cells. */
 export function vtFrameForVue(frame: NativeFrame): WsVtFrame {
   const styles: WsVtStyle[] = [];
@@ -198,30 +300,11 @@ export function vtFrameForVue(frame: NativeFrame): WsVtFrame {
   };
   const lines: {row: number; runs: WsVtRun[]}[] = [];
   for (let r = 0; r < frame.rows; r++) {
-    const runs: WsVtRun[] = [];
-    let current: {col: number; text: string; s?: number; end: number} | undefined;
-    for (let c = 0; c < frame.cols; c++) {
-      const cell = frame.cells[r * frame.cols + c]!;
-      const width = cell[1];
-      if (width === 0) continue;
-      const hidden = (cell[4] & HIDDEN) !== 0;
-      const text = hidden ? ' '.repeat(width) : (cell[0] ?? ' ');
-      const s = intern(cellVtStyle(cell));
-      if (text === ' ' && s === undefined) {
-        if (current) { runs.push({col: current.col, text: current.text, ...(current.s !== undefined ? {s: current.s} : {})}); current = undefined; }
-        continue;
-      }
-      if (current && current.end === c && current.s === s) {
-        current.text += text;
-        current.end = c + width;
-      } else {
-        if (current) runs.push({col: current.col, text: current.text, ...(current.s !== undefined ? {s: current.s} : {})});
-        current = {col: c, text, ...(s !== undefined ? {s} : {}), end: c + width};
-      }
-    }
-    if (current) runs.push({col: current.col, text: current.text, ...(current.s !== undefined ? {s: current.s} : {})});
-    lines.push({row: r, runs});
+    lines.push({row: r, runs: encodeVtRow(frame.cells.slice(r * frame.cols, (r + 1) * frame.cols), intern)});
   }
+  const scrollback = frame.scrollback
+    ? frame.scrollback.map(rowCells => encodeVtRow(rowCells, intern))
+    : undefined;
   const cursor = frame.cursor === null
     ? {row: 0, col: 0, visible: false}
     : {row: Math.floor(frame.cursor / frame.cols), col: frame.cursor % frame.cols, visible: true};
@@ -230,8 +313,11 @@ export function vtFrameForVue(frame: NativeFrame): WsVtFrame {
     cols: frame.cols,
     cursor,
     alternate: frame.alternate,
-    title: '',
+    title: frame.title ?? '',
     styles,
     lines,
+    ...(scrollback !== undefined ? {scrollback} : {}),
+    ...(frame.scrollback_dropped !== undefined ? {scrollbackDropped: frame.scrollback_dropped} : {}),
+    ...(frame.host_echoes !== undefined ? {hostEchoes: frame.host_echoes} : {}),
   };
 }

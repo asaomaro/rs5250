@@ -4,7 +4,7 @@ pub(crate) mod protocol;
 use super::{
     Api, ApiError,
     access::{self, Access},
-    host, json, printers, settings, terminals,
+    host, json, printers, settings, terminals, watches,
 };
 use crate::{authority::Principal, terminal::random_handle};
 use axum::{
@@ -12,9 +12,13 @@ use axum::{
     body::{Body, to_bytes},
     extract::{Request, State},
     http::{HeaderName, HeaderValue, StatusCode, header},
-    response::{IntoResponse, Response},
+    response::{
+        IntoResponse, Response,
+        sse::{Event, KeepAlive, Sse},
+    },
     routing::post,
 };
+use futures_core::Stream;
 use protocol::{
     CallToolParams, CallToolResult, ERR_INVALID_PARAMS, ERR_INVALID_REQUEST, ERR_METHOD_NOT_FOUND,
     RpcRequest, RpcResponse, StreamablePayload, initialize_result, parse_request,
@@ -24,44 +28,136 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
+    convert::Infallible,
+    future::Future,
+    pin::Pin,
     sync::{Mutex, OnceLock},
+    task::{Context, Poll},
     time::Duration,
 };
+use tokio::sync::watch;
 
 const MAX_MCP_BODY: usize = 64 * 1024;
 const MAX_MCP_TOOL_REPLY: usize = 8 * 1024 * 1024;
 const MAX_MCP_SESSIONS: usize = 256;
+const SSE_KEEP_ALIVE_SECS: u64 = 15;
 const HEADER_MCP_SESSION_ID: HeaderName = HeaderName::from_static("mcp-session-id");
 
-static STREAMABLE_SESSIONS: OnceLock<Mutex<VecDeque<String>>> = OnceLock::new();
+struct StreamableSession {
+    id: String,
+    closed_tx: watch::Sender<bool>,
+}
 
-fn session_store() -> &'static Mutex<VecDeque<String>> {
+static STREAMABLE_SESSIONS: OnceLock<Mutex<VecDeque<StreamableSession>>> = OnceLock::new();
+
+fn session_store() -> &'static Mutex<VecDeque<StreamableSession>> {
     STREAMABLE_SESSIONS.get_or_init(|| Mutex::new(VecDeque::with_capacity(MAX_MCP_SESSIONS)))
 }
 
 fn register_session_id(id: &str) {
     if let Ok(mut guard) = session_store().lock() {
-        if guard.iter().any(|existing| existing == id) {
+        if guard.iter().any(|existing| existing.id == id) {
             return;
         }
         while guard.len() >= MAX_MCP_SESSIONS {
-            guard.pop_front();
+            if let Some(evicted) = guard.pop_front() {
+                let _ = evicted.closed_tx.send(true);
+            }
         }
-        guard.push_back(id.to_owned());
+        let (closed_tx, _) = watch::channel(false);
+        guard.push_back(StreamableSession {
+            id: id.to_owned(),
+            closed_tx,
+        });
     }
+}
+
+fn session_exists(id: &str) -> bool {
+    session_store()
+        .lock()
+        .is_ok_and(|guard| guard.iter().any(|existing| existing.id == id))
+}
+
+fn subscribe_session(id: &str) -> Option<watch::Receiver<bool>> {
+    session_store().lock().ok().and_then(|guard| {
+        guard
+            .iter()
+            .find(|existing| existing.id == id)
+            .map(|existing| existing.closed_tx.subscribe())
+    })
 }
 
 fn remove_session_id(id: &str) -> bool {
     if let Ok(mut guard) = session_store().lock()
-        && let Some(pos) = guard.iter().position(|existing| existing == id)
+        && let Some(pos) = guard.iter().position(|existing| existing.id == id)
     {
-        guard.remove(pos);
+        if let Some(removed) = guard.remove(pos) {
+            let _ = removed.closed_tx.send(true);
+        }
         return true;
     }
     false
 }
 
-const KNOWN_TOOLS: [&str; 45] = [
+fn unknown_session_response() -> Response {
+    json(
+        StatusCode::NOT_FOUND,
+        RpcResponse::error(Value::Null, ERR_INVALID_REQUEST, "Session not found"),
+    )
+}
+
+struct McpSseStream {
+    initial_sent: bool,
+    closed: Option<watch::Receiver<bool>>,
+    waiter: Option<Pin<Box<dyn Future<Output = ()> + Send>>>,
+}
+
+impl McpSseStream {
+    fn new(closed: Option<watch::Receiver<bool>>) -> Self {
+        Self {
+            initial_sent: false,
+            closed,
+            waiter: None,
+        }
+    }
+}
+
+impl Stream for McpSseStream {
+    type Item = Result<Event, Infallible>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        if !self.initial_sent {
+            self.initial_sent = true;
+            return Poll::Ready(Some(Ok(Event::default().comment("connected"))));
+        }
+        if let Some(rx) = self.closed.as_ref()
+            && *rx.borrow()
+        {
+            return Poll::Ready(None);
+        }
+        if self.waiter.is_none()
+            && let Some(mut rx) = self.closed.clone()
+        {
+            self.waiter = Some(Box::pin(async move {
+                while !*rx.borrow() {
+                    if rx.changed().await.is_err() {
+                        break;
+                    }
+                }
+            }));
+        }
+        if let Some(waiter) = self.waiter.as_mut() {
+            match waiter.as_mut().poll(cx) {
+                Poll::Ready(()) => Poll::Ready(None),
+                Poll::Pending => Poll::Pending,
+            }
+        } else {
+            Poll::Pending
+        }
+    }
+}
+
+const KNOWN_TOOLS: [&str; 56] = [
     "settings_list_configuration",
     "terminal_connect",
     "terminal_list",
@@ -107,6 +203,17 @@ const KNOWN_TOOLS: [&str; 45] = [
     "host_program_call",
     "host_pcml_parse",
     "host_pcml_call",
+    "ifs_zip",
+    "messages_list",
+    "messages_send",
+    "messages_reply",
+    "messages_remove",
+    "messages_wait",
+    "upload_csv",
+    "command_template",
+    "watches_list",
+    "watches_create",
+    "watches_delete",
 ];
 
 /// Outcome of dispatching one parsed JSON-RPC 2.0 request/notification.
@@ -153,6 +260,11 @@ async fn handle_streamable(
         .ok()
         .flatten()
         .map(str::to_owned);
+    if let Some(ref sid) = existing_session
+        && !session_exists(sid)
+    {
+        return api.publish(&principal, unknown_session_response());
+    }
     let bytes = match to_bytes(request.into_body(), MAX_MCP_BODY).await {
         Ok(bytes) => bytes,
         Err(_) => return api.publish(&principal, ApiError::Large.into_response()),
@@ -218,19 +330,26 @@ async fn handle_streamable(
 async fn handle_streamable_sse(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
+    request: Request,
 ) -> Response {
     let principal = match access.require() {
         Ok(principal) => principal,
         Err(error) => return error.into_response(),
     };
-    let mut response = Response::new(Body::from(": connected\n\n"));
-    let headers = response.headers_mut();
-    headers.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("text/event-stream"),
+    let closed_rx = match access::one_header(request.headers(), HEADER_MCP_SESSION_ID) {
+        Ok(Some(sid)) => match subscribe_session(sid) {
+            Some(rx) => Some(rx),
+            None => return api.publish(&principal, unknown_session_response()),
+        },
+        Ok(None) => None,
+        Err(_) => return api.publish(&principal, ApiError::BadRequest.into_response()),
+    };
+    let sse = Sse::new(McpSseStream::new(closed_rx)).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(SSE_KEEP_ALIVE_SECS))
+            .text("keep-alive"),
     );
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
-    api.publish(&principal, response)
+    api.publish(&principal, sse.into_response())
 }
 
 async fn handle_streamable_delete(
@@ -242,10 +361,16 @@ async fn handle_streamable_delete(
         Ok(principal) => principal,
         Err(error) => return error.into_response(),
     };
-    if let Ok(Some(sid)) = access::one_header(request.headers(), HEADER_MCP_SESSION_ID) {
-        remove_session_id(sid);
+    match access::one_header(request.headers(), HEADER_MCP_SESSION_ID) {
+        Ok(Some(sid)) => {
+            if !remove_session_id(sid) {
+                return api.publish(&principal, unknown_session_response());
+            }
+            api.publish(&principal, StatusCode::NO_CONTENT.into_response())
+        }
+        Ok(None) => api.publish(&principal, unknown_session_response()),
+        Err(_) => api.publish(&principal, ApiError::BadRequest.into_response()),
     }
-    api.publish(&principal, StatusCode::NO_CONTENT.into_response())
 }
 
 async fn handle(
@@ -673,10 +798,244 @@ async fn call_tool(api: &Api, principal: &Principal, name: &str, args: Value) ->
         "host_program_call" => delegate_host(api, principal, args, host::program_call).await,
         "host_pcml_parse" => delegate_host(api, principal, args, host::pcml_parse).await,
         "host_pcml_call" => delegate_host(api, principal, args, host::pcml_call).await,
+        "ifs_zip" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/ifs/zip",
+                Some(args),
+            )
+            .await
+        }
+        "messages_list" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/messages/list",
+                Some(args),
+            )
+            .await
+        }
+        "messages_send" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/messages/send",
+                Some(args),
+            )
+            .await
+        }
+        "messages_reply" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/messages/reply",
+                Some(args),
+            )
+            .await
+        }
+        "messages_remove" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/messages/remove",
+                Some(args),
+            )
+            .await
+        }
+        "messages_wait" => call_messages_wait(api, principal, args).await,
+        "upload_csv" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/upload",
+                Some(args),
+            )
+            .await
+        }
+        "command_template" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/command/template",
+                Some(args),
+            )
+            .await
+        }
+        "watches_list" => match serde_json::from_value::<EmptyArgs>(args) {
+            Ok(_) => {
+                delegate_router(watches::routes(api.clone()), principal, "GET", "/watches", None)
+                    .await
+            }
+            Err(_) => ApiError::BadRequest.into_response(),
+        },
+        "watches_create" => {
+            delegate_router(
+                watches::routes(api.clone()),
+                principal,
+                "POST",
+                "/watches",
+                Some(args),
+            )
+            .await
+        }
+        "watches_delete" => match serde_json::from_value::<WatchDeleteArgs>(args) {
+            Ok(WatchDeleteArgs { id })
+                if !id.is_empty()
+                    && !id
+                        .chars()
+                        .any(|c| c.is_whitespace() || matches!(c, '/' | '?' | '#')) =>
+            {
+                delegate_router(
+                    watches::routes(api.clone()),
+                    principal,
+                    "DELETE",
+                    &format!("/watches/{id}"),
+                    None,
+                )
+                .await
+            }
+            _ => ApiError::BadRequest.into_response(),
+        },
         _ => ApiError::BadRequest.into_response(),
     };
 
     response_to_tool_outcome(response).await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WatchDeleteArgs {
+    id: String,
+}
+
+fn invoke_service<S>(service: &mut S, req: Request) -> S::Future
+where
+    S: axum::ServiceExt<Request>,
+{
+    service.call(req)
+}
+
+async fn delegate_router(
+    mut router: Router,
+    principal: &Principal,
+    method: &str,
+    uri: &str,
+    body: Option<Value>,
+) -> Response {
+    let mut builder = Request::builder().method(method).uri(uri);
+    let body = match body {
+        Some(val) => {
+            let Ok(bytes) = serde_json::to_vec(&val) else {
+                return ApiError::BadRequest.into_response();
+            };
+            builder = builder.header(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("application/json"),
+            );
+            Body::from(bytes)
+        }
+        None => Body::empty(),
+    };
+    let Ok(mut req) = builder.body(body) else {
+        return ApiError::Unavailable.into_response();
+    };
+    req.extensions_mut()
+        .insert(Access::from_principal(principal.clone()));
+    // `Router` implements `Service<Request>` (infallible) as supertrait of `axum::ServiceExt`.
+    match invoke_service(&mut router, req).await {
+        Ok(resp) => resp,
+        Err(err) => match err {},
+    }
+}
+
+async fn call_messages_wait(api: &Api, principal: &Principal, args: Value) -> Response {
+    let Value::Object(mut map) = args else {
+        return ApiError::BadRequest.into_response();
+    };
+    let message_id = map
+        .remove("message_id")
+        .and_then(|v| v.as_str().map(str::to_owned));
+    let text_contains = map
+        .remove("text_contains")
+        .and_then(|v| v.as_str().map(str::to_owned));
+    let min_severity = map.remove("min_severity").and_then(|v| v.as_i64());
+    let poll_interval_ms = map
+        .remove("poll_interval_ms")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(500)
+        .clamp(100, 10_000);
+    let wait_timeout_ms = map
+        .get("timeout_ms")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(5_000)
+        .clamp(100, 60_000);
+    let list_args = Value::Object(map);
+    let deadline = tokio::time::Instant::now() + Duration::from_millis(wait_timeout_ms);
+
+    loop {
+        let resp = delegate_router(
+            host::routes(api.clone()),
+            principal,
+            "POST",
+            "/host/messages/list",
+            Some(list_args.clone()),
+        )
+        .await;
+        if !resp.status().is_success() {
+            return resp;
+        }
+        let Ok(bytes) = to_bytes(resp.into_body(), MAX_MCP_TOOL_REPLY).await else {
+            return ApiError::Unavailable.into_response();
+        };
+        let Ok(payload) = serde_json::from_slice::<Value>(&bytes) else {
+            return ApiError::Unavailable.into_response();
+        };
+        let matched_item = payload
+            .get("items")
+            .and_then(Value::as_array)
+            .and_then(|items| {
+                items.iter().find(|item| {
+                    let id_ok = message_id.as_deref().is_none_or(|want| {
+                        item.get("message_id")
+                            .and_then(Value::as_str)
+                            .is_some_and(|got| got.eq_ignore_ascii_case(want))
+                    });
+                    let text_ok = text_contains.as_deref().is_none_or(|want| {
+                        item.get("text")
+                            .and_then(Value::as_str)
+                            .is_some_and(|got| got.contains(want))
+                    });
+                    let sev_ok = min_severity.is_none_or(|min_s| {
+                        item.get("severity")
+                            .and_then(Value::as_i64)
+                            .is_some_and(|got| got >= min_s)
+                    });
+                    id_ok && text_ok && sev_ok
+                })
+            })
+            .cloned();
+        if let Some(item) = matched_item {
+            return json(
+                StatusCode::OK,
+                json!({ "matched": true, "message": item, "response": payload }),
+            );
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return json(
+                StatusCode::OK,
+                json!({ "matched": false, "response": payload }),
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(poll_interval_ms)).await;
+    }
 }
 
 async fn delegate_host<F, Fut>(
@@ -822,7 +1181,41 @@ mod tests {
     fn streamable_session_tracking_registers_removes_and_bounds() {
         let id = "test-session-tracking-id";
         register_session_id(id);
+        assert!(session_exists(id));
+        assert!(subscribe_session(id).is_some());
         assert!(remove_session_id(id));
+        assert!(!session_exists(id));
+        assert!(subscribe_session(id).is_none());
         assert!(!remove_session_id(id));
+    }
+
+    #[tokio::test]
+    async fn sse_stream_stays_open_until_session_deleted() {
+        let id = "test-sse-session-close";
+        register_session_id(id);
+        let rx = subscribe_session(id).expect("session rx");
+        let mut stream = Box::pin(McpSseStream::new(Some(rx)));
+
+        // First poll yields initial connected comment
+        let first = std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)).await;
+        assert!(first.is_some());
+
+        // Next poll stays pending while session is alive
+        let pending = tokio::time::timeout(
+            Duration::from_millis(25),
+            std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)),
+        )
+        .await;
+        assert!(pending.is_err(), "SSE stream must remain open while session is active");
+
+        // Deleting the session closes the SSE stream cleanly
+        assert!(remove_session_id(id));
+        let ended = tokio::time::timeout(
+            Duration::from_millis(200),
+            std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)),
+        )
+        .await
+        .expect("stream should close promptly on session delete");
+        assert!(ended.is_none());
     }
 }

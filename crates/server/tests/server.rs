@@ -1348,7 +1348,7 @@ fn unsupported_routes_and_unsafe_paths_do_not_fall_through_to_html() {
         );
         assert!(!String::from_utf8_lossy(&reply.body).contains("SYNTHETIC"));
     }
-    for (method, path) in [("POST", "/healthz"), ("GET", "/ws"), ("POST", "/mcp")] {
+    for (method, path) in [("POST", "/healthz"), ("GET", "/ws")] {
         let reply = request(&server, method, path);
         assert_eq!(reply.status, 501, "{method} {path}");
         assert_eq!(
@@ -1360,7 +1360,6 @@ fn unsupported_routes_and_unsafe_paths_do_not_fall_through_to_html() {
         "/api/me",
         "/api/systems",
         "/api/sessions-config",
-        "/api/version",
         "/api/systems/anything",
         "/api/sessions-config/anything",
     ] {
@@ -2168,7 +2167,7 @@ fn saved_tn3270_projects_fields_and_uses_native_edit_and_aid() {
     assert_eq!(edit["aid"], "none");
     assert_eq!(edit["next"]["view"]["cells"][11][0], "B");
     let stale = native_terminal_input(&server, &path, start, json!({"type":"key","key":"tab"}));
-    assert_eq!(account_json(&stale, 409)["error"], "STALE_DISPLAY");
+    assert_eq!(account_json(&stale, 409)["code"], "STALE_DISPLAY");
     let tab = account_json(
         &native_terminal_input(
             &server,
@@ -2290,7 +2289,7 @@ fn saved_vt_keeps_stream_input_order_and_fences_confirmed_mode_changes() {
         &original_token,
         json!({"type":"key","key":"enter"}),
     );
-    assert_eq!(account_json(&stale, 409)["error"], "STALE_DISPLAY");
+    assert_eq!(account_json(&stale, 409)["code"], "STALE_DISPLAY");
     peer.write_all(b"\x1b[?1049h\x1b[?2004h\x1b[?25l\x1b[HA")
         .unwrap();
     let alternate = saved_display(&server, &[], &path, |state| {
@@ -2344,7 +2343,7 @@ fn saved_terminal_owner_limit_is_shared_by_all_three_protocols() {
         live.push((path, peer));
     }
     assert_eq!(
-        account_json(&start_saved(&server, &[], "mainframe"), 409)["error"],
+        account_json(&start_saved(&server, &[], "mainframe"), 409)["code"],
         "BUSY"
     );
     let list = read_settings(&server, "/api/terminals", &[]);
@@ -2708,6 +2707,13 @@ fn saved_terminal_registry_enforces_ownership_and_retires_only_the_revoked_grant
             .as_array()
             .unwrap()
             .len(),
+        0
+    );
+    assert_eq!(
+        read_settings(&server, "/api/admin/sessions", &admin)
+            .as_array()
+            .unwrap()
+            .len(),
         2
     );
     for (method, path) in [
@@ -2729,7 +2735,7 @@ fn saved_terminal_registry_enforces_ownership_and_retires_only_the_revoked_grant
     );
     assert_eq!(applied["applied"], 1);
     let stale = account_request(&server, "POST", &input, true, &owner, Some(text));
-    assert_eq!(terminal_json(&stale, 409)["error"], "STALE_DISPLAY");
+    assert_eq!(terminal_json(&stale, 409)["code"], "STALE_DISPLAY");
     let logged_out = account_request(
         &server,
         "DELETE",
@@ -2748,6 +2754,13 @@ fn saved_terminal_registry_enforces_ownership_and_retires_only_the_revoked_grant
     );
     assert_eq!(
         read_settings(&server, "/api/terminals", &admin)
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    assert_eq!(
+        read_settings(&server, "/api/admin/sessions", &admin)
             .as_array()
             .unwrap()
             .len(),
@@ -4282,11 +4295,11 @@ fn terminal_api_bounds_its_origin_and_exposes_only_the_masked_versioned_screen()
         ],
         &[b' '; 4097],
     );
-    assert_eq!(terminal_json(&reply, 400)["error"], "INVALID_INPUT");
+    assert_eq!(terminal_json(&reply, 400)["code"], "INVALID_INPUT");
     let mut invalid = config.clone();
     invalid["password"] = json!("SYNTHETIC-REJECTED");
     let denied = terminal_request(&server, "POST", "", None, Some(invalid));
-    assert_eq!(terminal_json(&denied, 400)["error"], "INVALID_INPUT");
+    assert_eq!(terminal_json(&denied, 400)["code"], "INVALID_INPUT");
     assert!(!String::from_utf8_lossy(&denied.body).contains("SYNTHETIC-REJECTED"));
 
     let connected = terminal_request(&server, "POST", "", None, Some(config.clone()));
@@ -4296,10 +4309,10 @@ fn terminal_api_bounds_its_origin_and_exposes_only_the_masked_versioned_screen()
         .to_owned();
     assert_eq!(handle.len(), 32);
     let busy = terminal_request(&server, "POST", "", None, Some(config.clone()));
-    assert_eq!(terminal_json(&busy, 409)["error"], "BUSY");
+    assert_eq!(terminal_json(&busy, 409)["code"], "BUSY");
     let unknown = terminal_request(&server, "GET", "", Some("unowned-handle"), None);
     assert_eq!(
-        terminal_json(&unknown, 404)["error"],
+        terminal_json(&unknown, 404)["code"],
         "CONNECTION_NOT_FOUND"
     );
 
@@ -4356,7 +4369,7 @@ fn terminal_api_bounds_its_origin_and_exposes_only_the_masked_versioned_screen()
         &initial["version"],
         json!({"type":"text","text":"A".repeat(65)}),
     );
-    assert_eq!(terminal_json(&bad, 400)["error"], "INVALID_INPUT");
+    assert_eq!(terminal_json(&bad, 400)["code"], "INVALID_INPUT");
     let first = send(&initial["version"], json!({"type":"text","text":"XY"}));
     let first = terminal_json(&first, 200);
     assert_eq!(first["applied"], 2);
@@ -4371,7 +4384,7 @@ fn terminal_api_bounds_its_origin_and_exposes_only_the_masked_versioned_screen()
     );
     hidden(visible);
     let stale = send(&initial["version"], json!({"type":"text","text":"Q"}));
-    assert_eq!(terminal_json(&stale, 409)["error"], "STALE_DISPLAY");
+    assert_eq!(terminal_json(&stale, 409)["code"], "STALE_DISPLAY");
 
     let tab = send(&visible["version"], json!({"type":"key","key":"tab"}));
     let tab = terminal_json(&tab, 200);
@@ -4426,13 +4439,13 @@ fn terminal_api_bounds_its_origin_and_exposes_only_the_masked_versioned_screen()
     assert_eq!(terminal_json(&closed, 200)["state"], "closed");
     assert_eq!(peer.read(&mut reply).unwrap(), 0);
     let gone = terminal_request(&server, "GET", "", Some(&handle), None);
-    assert_eq!(terminal_json(&gone, 404)["error"], "CONNECTION_NOT_FOUND");
+    assert_eq!(terminal_json(&gone, 404)["code"], "CONNECTION_NOT_FOUND");
     let next = terminal_request(&server, "POST", "", None, Some(config));
     let next = terminal_json(&next, 202);
     assert_ne!(next["handle"], handle);
     let expired = terminal_request(&server, "DELETE", "", Some(&handle), None);
     assert_eq!(
-        terminal_json(&expired, 404)["error"],
+        terminal_json(&expired, 404)["code"],
         "CONNECTION_NOT_FOUND"
     );
     let mut second = terminal_peer(&host);

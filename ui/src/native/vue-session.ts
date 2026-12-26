@@ -4,8 +4,9 @@ import {NativePrinterClient} from './printer-client.js';
 import {watch} from 'vue';
 import {NativeApi, NativeRequestError} from './api.js';
 import {parseSettingsRef} from './settings.js';
-import {screenForVue} from './screen.js';
+import {screenForVue, publicText} from './screen.js';
 import {screenFor3270, vtFrameForVue} from './frame.js';
+import {beep} from '../beep.js';
 import {sessionsStore, type SessionMeta, type SessionState} from '../stores/sessions.js';
 import {vtStore} from '../stores/vt.js';
 import {authStore} from '../stores/auth.js';
@@ -88,11 +89,27 @@ export async function openNativeSession(reference: string, label: string, meta?:
       const handle = client.connection;
       const state = handle ? sessionsStore.get(handle) : undefined;
       if (!state || state.client !== client) return;
+      const prevAlarm = state.nativeView?.alarm_count ?? 0;
+      if (view.alarm_count > prevAlarm) beep();
+      if (view.katakana_variant !== undefined) state.katakanaVariant = view.katakana_variant;
+      if (view.reserved_by !== undefined) {
+        sessionsStore.setReserved(state.sessionId, view.reserved_by ?? undefined);
+      }
       if (state.nativeView?.version === view.version) {
+        const prevError = state.nativeView.error_message;
         state.nativeView = view;
         if (state.snapshot) {
           if (view.message_waiting) state.snapshot.messageWaiting = true;
           else delete state.snapshot.messageWaiting;
+          if (view.error_message) {
+            state.snapshot.systemMessage = publicText(view, (view.rows - 1) * view.cols, view.cols);
+            if (!prevError || state.snapshot.systemMessageSeq === undefined) {
+              state.snapshot.systemMessageSeq = (state.snapshot.systemMessageSeq ?? Number(view.version)) + 1;
+            }
+          } else {
+            delete state.snapshot.systemMessage;
+            delete state.snapshot.systemMessageSeq;
+          }
         }
         return;
       }
@@ -106,7 +123,25 @@ export async function openNativeSession(reference: string, label: string, meta?:
       const handle = client.connection;
       const state = handle ? sessionsStore.get(handle) : undefined;
       if (!state || state.client !== client) return;
-      if (state.nativeFrame?.version === frame.version && state.nativeFrame?.input_version === frame.input_version) return;
+      const prevAlarm = state.nativeFrame?.alarm_count ?? 0;
+      if ((frame.alarm_count ?? 0) > prevAlarm) beep();
+      if (frame.reserved_by !== undefined) {
+        sessionsStore.setReserved(state.sessionId, frame.reserved_by ?? undefined);
+      }
+      if (protocol === 'tn3270') {
+        if (frame.is_ibm_i !== undefined) state.ibmI3270 = frame.is_ibm_i;
+        if (typeof frame.assigned_device === 'string' && frame.assigned_device.length > 0) {
+          state.job = {...state.job, name: frame.assigned_device};
+        }
+      }
+      if (state.nativeFrame?.version === frame.version && state.nativeFrame?.input_version === frame.input_version) {
+        state.nativeFrame = frame;
+        if (protocol === 'vt') {
+          if (frame.host_echoes !== undefined) vtStore.setHostEchoes(state.sessionId, frame.host_echoes);
+          if (frame.title !== undefined) vtStore.setTitle(state.sessionId, frame.title);
+        }
+        return;
+      }
       const hadDraft = state.edits.size !== 0;
       state.nativeFrame = frame;
       if (protocol === 'vt') {
@@ -134,9 +169,12 @@ export async function openNativeSession(reference: string, label: string, meta?:
     if (!handle) throw new NativeRequestError(0, 'CLOSED');
     if (payload.protocol === 'tn5250') {
       const snapshot = screenForVue(handle, payload.view);
+      const katakanaVariant = payload.view.katakana_variant ?? meta?.katakanaVariant;
       sessionsStore.add({sessionId: handle, label, snapshot, nativeView: payload.view,
         edits: new Map(), cursor: snapshot.cursor, link: {state: 'connected'},
         resumability: 'not-resumable', readOnly: false, ccsid: payload.view.ccsid, client,
+        ...(katakanaVariant !== undefined ? {katakanaVariant} : {}),
+        ...(typeof payload.view.reserved_by === 'string' ? {reservedBy: payload.view.reserved_by} : {}),
         configRef: reference, ...(systemRef === undefined ? {} : {systemRef}),
         ...(meta === undefined ? {} : {meta}),
       });
@@ -146,14 +184,22 @@ export async function openNativeSession(reference: string, label: string, meta?:
       sessionsStore.add({sessionId: handle, label, snapshot, nativeFrame: payload.frame,
         edits: new Map(), cursor: snapshot.cursor, link: {state: 'connected'},
         resumability: 'not-resumable', readOnly: false, client,
+        ...(payload.frame.is_ibm_i !== undefined ? {ibmI3270: payload.frame.is_ibm_i} : {}),
+        ...(typeof payload.frame.reserved_by === 'string' ? {reservedBy: payload.frame.reserved_by} : {}),
+        ...(typeof payload.frame.assigned_device === 'string' && payload.frame.assigned_device.length > 0 ? {job: {name: payload.frame.assigned_device}} : {}),
         configRef: reference, ...(systemRef === undefined ? {} : {systemRef}),
         meta: {...meta, host: meta?.host ?? '', terminal: '3270'},
       });
     } else {
-      vtStore.create(handle, vtFrameForVue(payload.frame), {encoding: meta?.vtEncoding ?? 'utf-8', ibmI: false, hostEchoes: true});
+      vtStore.create(handle, vtFrameForVue(payload.frame), {
+        encoding: meta?.vtEncoding ?? 'utf-8',
+        ibmI: payload.frame.is_ibm_i ?? false,
+        hostEchoes: payload.frame.host_echoes ?? true,
+      });
       sessionsStore.add({sessionId: handle, label, snapshot: undefined, nativeFrame: payload.frame,
         edits: new Map(), cursor: {row: 1, col: 1}, link: {state: 'connected'},
         resumability: 'not-resumable', readOnly: false, client,
+        ...(typeof payload.frame.reserved_by === 'string' ? {reservedBy: payload.frame.reserved_by} : {}),
         configRef: reference, ...(systemRef === undefined ? {} : {systemRef}),
         meta: {...meta, host: meta?.host ?? '', terminal: 'vt'},
       });

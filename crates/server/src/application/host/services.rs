@@ -20,8 +20,8 @@ use ts5250_hostserver::{
         IfsClient, IfsContentTag, IfsOptions, IfsReadEnd, ListCleanup, ListCompletion, PrintClient,
         PrintOptions, ReplyDisposition, SpoolCleanup, SpoolTransferEnd,
         database::{
-            Database, DatabaseOptions, Deadline, ExecutionOutcome, FetchState, ResultCell,
-            UpdateCount,
+            Database, DatabaseOptions, Deadline, ExecutionOutcome, FetchState, LobTokenRef,
+            OutputLobToken, ResultCell, UpdateCount,
         },
     },
     data_queue::{
@@ -33,6 +33,7 @@ use ts5250_hostserver::{
         cell::CellRef,
         format::MetadataRecordRef,
         limits::{DatabaseLimits, RetainedLedger, WorkBudget},
+        lob::{LobLength, LobOffset, LobRange, LobUnit},
         request::{SqlText, StatementKind, TextMode},
         value::ValueRef,
     },
@@ -65,7 +66,9 @@ const MAX_SQL_ROWS: usize = 1000;
 const DEFAULT_SQL_CCSID: u16 = 1208;
 const DEFAULT_READ_MAX_BYTES: usize = 64 * 1024;
 const MAX_READ_BYTES: usize = 256 * 1024;
-const MAX_DTAQ_WAIT_SECONDS: u32 = 30;
+const MAX_DTAQ_WAIT_SECONDS: u32 = 60;
+const MAX_LOB_READ_BYTES: usize = 256 * 1024;
+const SQL_EXTENDED_TEXT_THRESHOLD: usize = 2000;
 const MAX_DTAQ_ENTRY_BYTES: usize = 64 * 1024;
 const MAX_DTAQ_KEY_BYTES: usize = 256;
 const DEFAULT_DTAQ_CCSID: u32 = 37;
@@ -663,6 +666,8 @@ struct ListSpoolsRequest {
     #[serde(default)]
     output_queue_library: Option<String>,
     #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
     form_type: Option<String>,
     #[serde(default)]
     user_data: Option<String>,
@@ -691,6 +696,29 @@ struct SpoolEntryView {
     form_type: String,
 }
 
+fn parse_spool_status_filter(value: Option<&str>) -> Result<Option<SpoolStatus>, HostApiError> {
+    let Some(raw) = value.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let lower = raw.to_ascii_lowercase();
+    match lower.as_str() {
+        "*all" | "all" => Ok(None),
+        "ready" | "rdy" | "*rdy" => Ok(Some(SpoolStatus::Ready)),
+        "open" | "opn" | "*opn" => Ok(Some(SpoolStatus::Open)),
+        "closed" | "clo" | "*clo" => Ok(Some(SpoolStatus::Closed)),
+        "saved" | "sav" | "*sav" => Ok(Some(SpoolStatus::Saved)),
+        "writing" | "wtr" | "*wtr" => Ok(Some(SpoolStatus::Writing)),
+        "held" | "hld" | "*hld" => Ok(Some(SpoolStatus::Held)),
+        "message_waiting" | "msgw" | "*msgw" => Ok(Some(SpoolStatus::MessageWaiting)),
+        "pending" | "pnd" | "*pnd" => Ok(Some(SpoolStatus::Pending)),
+        "printing" | "prt" | "*prt" => Ok(Some(SpoolStatus::Printing)),
+        "finished" | "fin" | "*fin" => Ok(Some(SpoolStatus::Finished)),
+        "sending" | "snd" | "*snd" => Ok(Some(SpoolStatus::Sending)),
+        "deferred" | "dfr" | "*dfr" => Ok(Some(SpoolStatus::Deferred)),
+        _ => Err(ApiError::BadRequest.into()),
+    }
+}
+
 fn build_spool_query(req: &ListSpoolsRequest) -> Result<SpoolQuery, HostApiError> {
     let users = match req.user.as_deref() {
         None | Some("*CURRENT") => SpoolUsers::Current,
@@ -708,6 +736,7 @@ fn build_spool_query(req: &ListSpoolsRequest) -> Result<SpoolQuery, HostApiError
         }),
         _ => return Err(ApiError::BadRequest.into()),
     };
+    let status = parse_spool_status_filter(req.status.as_deref())?;
     let form = match req.form_type.as_deref() {
         None | Some("*ALL") => SpoolForm::All,
         Some("*STD") => SpoolForm::Standard,
@@ -720,7 +749,7 @@ fn build_spool_query(req: &ListSpoolsRequest) -> Result<SpoolQuery, HostApiError
     Ok(SpoolQuery {
         users,
         queue,
-        status: None,
+        status,
         form,
         user_data,
     })
@@ -931,6 +960,115 @@ fn format_scaled(unscaled: i128, scale: i16) -> String {
     if negative { format!("-{body}") } else { body }
 }
 
+/// Classify SQL statement text into Query, Call, or Change after skipping leading
+/// whitespace, `--` line comments, `/* ... */` block comments, and leading `(`.
+pub(super) fn classify_sql_statement(sql: &str) -> StatementKind {
+    let bytes = sql.as_bytes();
+    let mut i = 0usize;
+    loop {
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i + 1 < bytes.len() && bytes[i] == b'-' && bytes[i + 1] == b'-' {
+            i += 2;
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            if i + 1 < bytes.len() {
+                i += 2;
+            } else {
+                i = bytes.len();
+            }
+            continue;
+        }
+        if i < bytes.len() && bytes[i] == b'(' {
+            i += 1;
+            continue;
+        }
+        break;
+    }
+    let start = i;
+    while i < bytes.len() && bytes[i].is_ascii_alphabetic() {
+        i += 1;
+    }
+    let keyword = sql[start..i].to_ascii_uppercase();
+    match keyword.as_str() {
+        "SELECT" | "WITH" | "VALUES" | "TABLE" | "EXPLAIN" => StatementKind::Query,
+        "CALL" => StatementKind::Call,
+        _ => StatementKind::Change,
+    }
+}
+
+/// Read a LOB locator cell up to `MAX_LOB_READ_BYTES`, returning UTF-8 text or base64.
+async fn read_lob_cell_to_json(
+    db: &mut Database,
+    token: &OutputLobToken,
+    deadline: Deadline,
+) -> Value {
+    let Ok(len_res) = db.lob_length(LobTokenRef::Output(token), deadline).await else {
+        return Value::Null;
+    };
+    let total = len_res.length();
+    let unit = total.unit();
+    let total_units = total.units();
+    if total_units == 0 {
+        return Value::String(String::new());
+    }
+    let max_units = match unit {
+        LobUnit::Bytes => MAX_LOB_READ_BYTES as u64,
+        LobUnit::GraphicUnits => (MAX_LOB_READ_BYTES / 2) as u64,
+    };
+    let target_units = total_units.min(max_units);
+    let chunk_cap = match unit {
+        LobUnit::Bytes => 32 * 1024u64,
+        LobUnit::GraphicUnits => 16 * 1024u64,
+    };
+    let mut buf = Vec::new();
+    let mut offset_units = 0u64;
+    while offset_units < target_units && buf.len() < MAX_LOB_READ_BYTES {
+        let want = (target_units - offset_units).min(chunk_cap);
+        let Ok(offset) = LobOffset::new(unit, offset_units) else {
+            break;
+        };
+        let Ok(count) = LobLength::new(unit, want) else {
+            break;
+        };
+        let Ok(range) = LobRange::new(offset, count) else {
+            break;
+        };
+        let Ok(chunk) = db
+            .read_lob_chunk(LobTokenRef::Output(token), range, deadline)
+            .await
+        else {
+            break;
+        };
+        let bytes = chunk.bytes();
+        let remaining = MAX_LOB_READ_BYTES.saturating_sub(buf.len());
+        buf.extend_from_slice(&bytes[..bytes.len().min(remaining)]);
+        if chunk.end()
+            || chunk.length().units() == 0
+            || chunk.next_position().units() <= offset_units
+        {
+            break;
+        }
+        offset_units = chunk.next_position().units();
+    }
+    if buf.is_empty() && total_units > 0 {
+        return Value::Null;
+    }
+    match std::str::from_utf8(&buf) {
+        Ok(text) => Value::String(text.to_owned()),
+        Err(_) => Value::String(base64::encode(&buf)),
+    }
+}
+
 pub(in crate::application) async fn sql_query(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
@@ -966,7 +1104,13 @@ pub(in crate::application) async fn sql_query(
             let mut work = execution_budget
                 .operation(&mut session)
                 .map_err(|_| ApiError::Unavailable)?;
-            let sql_text = SqlText::new(&req.sql, ccsid, TextMode::Short, &ledger, &mut work)
+            let text_mode = if req.sql.len() > SQL_EXTENDED_TEXT_THRESHOLD {
+                TextMode::Extended
+            } else {
+                TextMode::Short
+            };
+            let stmt_kind = classify_sql_statement(&req.sql);
+            let sql_text = SqlText::new(&req.sql, ccsid, text_mode, &ledger, &mut work)
                 .map_err(|_| ApiError::BadRequest)?;
             drop(work);
             drop(execution_budget);
@@ -984,7 +1128,7 @@ pub(in crate::application) async fn sql_query(
                 DatabaseOptions::new(ccsid, DatabaseLimits::default(), CommitmentControl::None)
                     .map_err(|_| ApiError::BadRequest)?;
             let mut db = Database::open(conn, db_opts, deadline).await?;
-            let statement = db.prepare(sql_text, StatementKind::Query, deadline).await?;
+            let statement = db.prepare(sql_text, stmt_kind, deadline).await?;
             let pending = db.start_execute(&statement, &[])?;
             let exec = pending
                 .run(deadline)
@@ -1084,7 +1228,13 @@ pub(in crate::application) async fn sql_query(
                         };
                         let mut row_vals = Vec::with_capacity(width);
                         for c in 0..width {
-                            let val = batch.cell(r, c).map(cell_to_json).unwrap_or(Value::Null);
+                            let val = match batch.cell(r, c) {
+                                Some(ResultCell::Lob(token)) => {
+                                    read_lob_cell_to_json(&mut db, token, deadline).await
+                                }
+                                Some(cell) => cell_to_json(cell),
+                                None => Value::Null,
+                            };
                             row_vals.push(val);
                         }
                         rows.push(row_vals);
@@ -1547,6 +1697,8 @@ struct DtaqAttributesResponse {
     force_storage: bool,
     sequence: &'static str,
     description_base64: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<String>,
 }
 
 pub(in crate::application) async fn dtaq_attributes(
@@ -1590,6 +1742,9 @@ pub(in crate::application) async fn dtaq_attributes(
                 DataQueueOrder::Lifo => ("lifo", false, 0),
                 DataQueueOrder::Keyed { key_bytes } => ("keyed", true, key_bytes),
             };
+            let ccsid = req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID);
+            let raw_desc = attrs.expose_description();
+            let description = decode_ebcdic_text(raw_desc, ccsid).map(|s| s.trim_end().to_owned());
             Ok(DtaqAttributesResponse {
                 max_entry_length: attrs.maximum_entry_bytes(),
                 keyed,
@@ -1597,7 +1752,8 @@ pub(in crate::application) async fn dtaq_attributes(
                 sender_id: attrs.saves_sender(),
                 force_storage: attrs.forces_storage(),
                 sequence,
-                description_base64: base64::encode(attrs.expose_description()),
+                description_base64: base64::encode(raw_desc),
+                description,
             })
         },
     )
@@ -1690,11 +1846,33 @@ struct DtaqSendRequest {
     text_ccsid: Option<u32>,
     #[serde(default)]
     key_base64: Option<String>,
+    #[serde(default)]
+    key_text: Option<String>,
 }
 
 #[derive(Serialize)]
 struct DtaqSendResponse {
     outcome: &'static str,
+}
+
+fn resolve_dtaq_send_key(req: &DtaqSendRequest) -> Result<Option<DataQueueKey>, HostApiError> {
+    match (req.key_base64.as_deref(), req.key_text.as_deref()) {
+        (None, None) => Ok(None),
+        (Some(k), None) => {
+            let bytes = base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
+            Ok(Some(
+                DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?,
+            ))
+        }
+        (None, Some(text)) => {
+            let ccsid = req.text_ccsid.or(req.ccsid).unwrap_or(DEFAULT_DTAQ_CCSID);
+            let bytes = encode_ebcdic_text(text, ccsid, MAX_DTAQ_KEY_BYTES)?;
+            Ok(Some(
+                DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?,
+            ))
+        }
+        (Some(_), Some(_)) => Err(ApiError::BadRequest.into()),
+    }
 }
 
 fn resolve_dtaq_send_body(req: &DtaqSendRequest) -> Result<Vec<u8>, HostApiError> {
@@ -1725,10 +1903,7 @@ pub(in crate::application) async fn dtaq_send(
             let _ = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
                 .map_err(|_| ApiError::BadRequest)?;
             let _ = resolve_dtaq_send_body(req)?;
-            if let Some(key) = req.key_base64.as_deref() {
-                let bytes = base64::decode(key, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
-                DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?;
-            }
+            let _ = resolve_dtaq_send_key(req)?;
             let use_stored = req.credentials.validate()?;
             Ok((req.system.clone(), req.selection.clone(), use_stored))
         },
@@ -1739,17 +1914,7 @@ pub(in crate::application) async fn dtaq_send(
                 .and_then(|o| o.with_timeout(timeout))
                 .map_err(|_| ApiError::BadRequest)?;
             let body = resolve_dtaq_send_body(&req)?;
-            let key = match req.key_base64.as_deref() {
-                None => None,
-                Some(k) => {
-                    let bytes =
-                        base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
-                    Some(
-                        DataQueueKey::new(SecretBytes::new(bytes))
-                            .map_err(|_| ApiError::BadRequest)?,
-                    )
-                }
-            };
+            let key = resolve_dtaq_send_key(&req)?;
             let client = build_client(
                 &target,
                 req.ports.as_ref(),
@@ -1869,10 +2034,19 @@ pub(in crate::application) async fn dtaq_receive(
             Ok((req.system.clone(), req.selection.clone(), use_stored))
         },
         |req, target| async move {
-            let timeout = resolve_timeout(req.timeout_ms)?;
+            let base_timeout = resolve_timeout(req.timeout_ms)?;
+            let wait_secs = req.wait_seconds.unwrap_or(0);
+            let effective_timeout = if wait_secs > 0 {
+                let wait_with_grace = std::time::Duration::from_millis(
+                    u64::from(wait_secs).saturating_mul(1000).saturating_add(10_000),
+                );
+                base_timeout.max(wait_with_grace)
+            } else {
+                base_timeout
+            };
             let queue = build_dtaq_name(&req.library, &req.name)?;
             let opts = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
-                .and_then(|o| o.with_timeout(timeout))
+                .and_then(|o| o.with_timeout(effective_timeout))
                 .map_err(|_| ApiError::BadRequest)?;
             let wait = match req.wait_seconds {
                 None | Some(0) => DataQueueWait::IMMEDIATE,
@@ -1901,7 +2075,7 @@ pub(in crate::application) async fn dtaq_receive(
                 &target,
                 req.ports.as_ref(),
                 Some(Service::DataQueue),
-                timeout,
+                effective_timeout,
             )?;
             let credentials = req.credentials.into_credentials(target.stored_password)?;
             let conn = client

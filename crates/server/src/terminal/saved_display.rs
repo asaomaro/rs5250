@@ -14,7 +14,7 @@ use ts5250_tn3270::{
 use ts5250_tn5250::session::{config::DisplayOptions, transport::TransportConfig};
 use ts5250_vt::{
     client as vt,
-    screen::{Color, Terminal, Width},
+    screen::{CellView, Color, Terminal, Width},
     session::Config as VtConfig,
 };
 
@@ -95,6 +95,38 @@ pub(super) struct Frame {
     locked: bool,
     insert: bool,
     alternate: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    assigned_device: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    is_ibm_i: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unformatted: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fields: Option<Vec<FrameField>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    alarm_count: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    host_echoes: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scrollback: Option<Vec<Vec<Cell>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scrollback_dropped: Option<u64>,
+}
+
+#[derive(Serialize)]
+struct FrameField {
+    row: u16,
+    column: u16,
+    length: u16,
+    protected: bool,
+    numeric: bool,
+    hidden: bool,
+    intensified: bool,
+    mdt: bool,
+    auto_skip: bool,
+    dbcs: bool,
 }
 
 pub(crate) struct VersionedFrame {
@@ -159,14 +191,36 @@ const HIDDEN: u16 = 1 << 8;
 const FIELD: u16 = 1 << 9;
 
 impl Frame {
-    pub(super) fn from_3270(view: View3270) -> Self {
+    pub(super) fn from_3270(
+        view: View3270,
+        is_ibm_i: bool,
+        assigned_device: Option<String>,
+    ) -> Self {
         let screen = view.screen;
         let dimensions = screen.dimensions;
+        let cols = dimensions.columns();
         let cursor = usize::from(screen.cursor);
         let input_masked = screen
             .cells
             .get(cursor)
             .is_some_and(|cell| cell.kind == CellKind::Hidden);
+        let unformatted = screen.fields.is_empty();
+        let fields = screen
+            .fields
+            .into_iter()
+            .map(|field| FrameField {
+                row: field.position / cols,
+                column: field.position % cols,
+                length: field.length,
+                protected: field.attributes.is_protected(),
+                numeric: field.attributes.is_numeric(),
+                hidden: field.attributes.display() == Display::Hidden,
+                intensified: field.attributes.display() == Display::Intensified,
+                mdt: field.attributes.is_modified(),
+                auto_skip: field.attributes.is_auto_skip(),
+                dbcs: field.attributes.extended.charset == 0xf8,
+            })
+            .collect();
         let cells = screen
             .cells
             .into_iter()
@@ -227,10 +281,19 @@ impl Frame {
             locked: view.keyboard_locked,
             insert: view.insert_mode,
             alternate: dimensions != Dimensions::PRIMARY,
+            assigned_device,
+            is_ibm_i: Some(is_ibm_i),
+            unformatted: Some(unformatted),
+            fields: Some(fields),
+            title: None,
+            alarm_count: None,
+            host_echoes: None,
+            scrollback: None,
+            scrollback_dropped: None,
         }
     }
 
-    pub(super) fn from_vt(terminal: &Terminal) -> Self {
+    pub(super) fn from_vt(terminal: &Terminal, host_echoes: bool, alarm_count: u64) -> Self {
         let screen = terminal.buffer();
         let size = screen.size();
         let modes = terminal.modes();
@@ -240,38 +303,15 @@ impl Frame {
         let cells = (0..size.rows())
             .filter_map(|row| screen.row(row))
             .flatten()
-            .map(|cell| {
-                let text = cell.scalar.map(|scalar| {
-                    let mut text = String::from(scalar);
-                    text.extend(cell.combining);
-                    text
-                });
-                let width = match cell.width {
-                    Width::Single => 1,
-                    Width::Wide => 2,
-                    Width::Continuation => 0,
-                };
-                let style = cell.style;
-                let flags = (if style.reverse ^ modes.reverse_video {
-                    REVERSE
-                } else {
-                    0
-                }) | (if style.underline { UNDERLINE } else { 0 })
-                    | (if style.blink { BLINK } else { 0 })
-                    | (if style.bold { BOLD } else { 0 })
-                    | (if style.dim { DIM } else { 0 })
-                    | (if style.italic { ITALIC } else { 0 })
-                    | (if style.strike { STRIKE } else { 0 })
-                    | (if style.hidden { HIDDEN } else { 0 });
-                Cell(
-                    text,
-                    width,
-                    Ink::from_vt(style.foreground),
-                    Ink::from_vt(style.background),
-                    flags,
-                )
-            })
+            .map(|cell| vt_cell(cell, modes.reverse_video))
             .collect();
+        let history_len = screen.history_len();
+        let scrollback = (0..history_len)
+            .filter_map(|index| screen.history_row(index))
+            .map(|row| row.map(|cell| vt_cell(cell, modes.reverse_video)).collect())
+            .collect();
+        let scrollback_dropped = screen.history_total().saturating_sub(history_len as u64);
+        let title = (!terminal.title().is_empty()).then(|| terminal.title().to_owned());
         Self {
             rows: size.rows(),
             cols: size.columns(),
@@ -281,8 +321,49 @@ impl Frame {
             locked: false,
             insert: modes.insert,
             alternate: screen.alternate(),
+            assigned_device: None,
+            is_ibm_i: None,
+            unformatted: None,
+            fields: None,
+            title,
+            alarm_count: Some(alarm_count),
+            host_echoes: Some(host_echoes),
+            scrollback: Some(scrollback),
+            scrollback_dropped: Some(scrollback_dropped),
         }
     }
+}
+
+fn vt_cell(cell: CellView<'_>, reverse_video: bool) -> Cell {
+    let text = cell.scalar.map(|scalar| {
+        let mut text = String::from(scalar);
+        text.extend(cell.combining);
+        text
+    });
+    let width = match cell.width {
+        Width::Single => 1,
+        Width::Wide => 2,
+        Width::Continuation => 0,
+    };
+    let style = cell.style;
+    let flags = (if style.reverse ^ reverse_video {
+        REVERSE
+    } else {
+        0
+    }) | (if style.underline { UNDERLINE } else { 0 })
+        | (if style.blink { BLINK } else { 0 })
+        | (if style.bold { BOLD } else { 0 })
+        | (if style.dim { DIM } else { 0 })
+        | (if style.italic { ITALIC } else { 0 })
+        | (if style.strike { STRIKE } else { 0 })
+        | (if style.hidden { HIDDEN } else { 0 });
+    Cell(
+        text,
+        width,
+        Ink::from_vt(style.foreground),
+        Ink::from_vt(style.background),
+        flags,
+    )
 }
 
 fn color_3270(color: u8) -> Option<Ink> {

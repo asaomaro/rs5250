@@ -5,6 +5,7 @@ use super::{
     Api, ApiError, HostApiError, MAX_HOST_BODY, base64, decode_with_limit, execute_host_op, json,
     no_store,
     ops::{HostCredentials, PortOverrides, build_client, resolve_timeout},
+    services::classify_sql_statement,
     settings,
 };
 use crate::{
@@ -20,15 +21,16 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as JsonValue};
-use std::num::NonZeroU32;
+use std::{collections::BTreeMap, num::NonZeroU32};
 use ts5250_hostserver::{
     client::{
         CommandClient, CommandOptions, DataQueueClient, DataQueueMutationOutcome, DataQueueOptions,
-        IfsClient, IfsMutationOutcome, IfsOptions, IfsRenamePolicy, IfsWriteEnd, IfsWriteOpen,
-        PrintClient, PrintOptions, ReplyDisposition, SpoolMutationOutcome, SpoolTransferEnd,
+        IfsClient, IfsMutationOutcome, IfsOptions, IfsReadEnd, IfsRenamePolicy, IfsWriteEnd,
+        IfsWriteOpen, PrintClient, PrintOptions, ReplyDisposition, SpoolMutationOutcome,
+        SpoolTransferEnd,
         database::{
-            Database, DatabaseOptions, Deadline, FetchState, ImportLimits, PlanCacheOutcome,
-            PlanDetail, PlanSummary, ResultCell, execute_batch_insert, list_plan_cache,
+            Database, DatabaseFailure, DatabaseFailureCause, DatabaseOptions, Deadline, FetchState,
+            ImportLimits, ResultCell, execute_batch_insert, is_plan_cache_auth_failure,
             parse_delimited_import,
         },
     },
@@ -38,6 +40,7 @@ use ts5250_hostserver::{
     database::{
         attributes::CommitmentControl,
         cell::CellRef,
+        diagnostic::DiagnosticRef,
         limits::{DatabaseLimits, RetainedLedger, WorkBudget},
         request::{SqlText, StatementKind, TextMode},
         value::{SqlValue, ValueRef},
@@ -50,13 +53,20 @@ use ts5250_hostserver::{
     lists::JobNumber,
     numeric::Decimal,
     program::{
-        Parameter,
+        Parameter, PassMode,
+        cl::{ClArgument, ClValue},
+        definition::{DefinitionNode, ElementKind as DefElementKind},
         limits::{Budget, ProgramLimits},
-        names::{CommandName, Library, ObjectName, ProgramName, QualifiedObject},
+        names::{
+            CommandName, Library, ObjectName, ProcedureName, ProgramName, QualifiedObject,
+            ServiceProgramName,
+        },
         pcml::{
             Binding, CompiledNode, CompiledProgram, CompiledSchema, DataType, DimensionKind,
-            ElementKind, InputValue, InputValues, OutputKind, OutputNode, PcmlSchema, Usage,
+            ElementKind, InputValue, InputValues, OriginBinding, OutputKind, OutputNode, PassBy,
+            PcmlSchema, Usage,
         },
+        service::{ServiceOptions, ServiceReturn},
         values::{Padding, Value as ProgramValue, ValueType},
         wire::MessageOption,
         xml::Document,
@@ -66,7 +76,8 @@ use ts5250_hostserver::{
 };
 use ts5250_scs::{
     ScsDecoder,
-    spool_html::{SpoolHtmlMeta, SpoolHtmlStyle, render_spool_html_with_limits},
+    report_line::SbcsReading,
+    spool_html::{SpoolHtmlMeta, SpoolHtmlStyle, SpoolSbcsToggle, render_spool_html_with_limits},
 };
 
 const DEFAULT_DTAQ_CCSID: u32 = 37;
@@ -74,11 +85,15 @@ const MAX_DTAQ_ENTRY_BYTES: u32 = 64 * 1024;
 const MAX_DTAQ_KEY_BYTES: usize = 256;
 const DEFAULT_IFS_WRITE_MAX_BYTES: usize = 256 * 1024;
 const MAX_IFS_WRITE_BYTES: usize = 512 * 1024;
+const MAX_DELETE_ENTRIES: usize = 1024;
+const MAX_DELETE_DIRECTORIES: usize = 256;
+const MAX_ZIP_DIRECTORIES: usize = 128;
 const DEFAULT_SPOOL_RENDER_MAX_BYTES: usize = 256 * 1024;
 const MAX_SPOOL_RENDER_BYTES: usize = 512 * 1024;
-const DEFAULT_SPOOL_CCSID: u32 = 939;
+const DEFAULT_SPOOL_CCSID: u32 = 273;
 const MAX_PROGRAM_ARG_BYTES: usize = 64 * 1024;
 const MAX_SQL_CCSID: u16 = 1208;
+const SQL_EXTENDED_TEXT_THRESHOLD: usize = 2000;
 const MAX_PLAN_ROWS: usize = 200;
 const MAX_MEMBER_ROWS: usize = 500;
 
@@ -441,6 +456,11 @@ struct IfsLimitsResponse {
     max_write_bytes: usize,
     default_write_bytes: usize,
     max_request_body_bytes: usize,
+    zip_max_bytes: usize,
+    zip_max_files: usize,
+    zip_max_directories: usize,
+    delete_max_entries: usize,
+    delete_max_directories: usize,
 }
 
 pub(in crate::application) async fn ifs_limits(
@@ -458,6 +478,11 @@ pub(in crate::application) async fn ifs_limits(
             max_write_bytes: MAX_IFS_WRITE_BYTES,
             default_write_bytes: DEFAULT_IFS_WRITE_MAX_BYTES,
             max_request_body_bytes: MAX_HOST_BODY,
+            zip_max_bytes: MAX_ZIP_TOTAL_BYTES,
+            zip_max_files: MAX_ZIP_FILES,
+            zip_max_directories: MAX_ZIP_DIRECTORIES,
+            delete_max_entries: MAX_DELETE_ENTRIES,
+            delete_max_directories: MAX_DELETE_DIRECTORIES,
         },
     );
     no_store(api.publish(&principal, reply))
@@ -754,9 +779,9 @@ async fn delete_ifs_recursive(
     ifs: &mut IfsClient,
     root: &IfsPath,
 ) -> Result<(), HostApiError> {
-    const MAX_RECURSIVE_ENTRIES: usize = 256;
     let mut stack: Vec<(String, bool)> = vec![(root.expose().to_owned(), false)];
-    let mut visited = 0usize;
+    let mut visited_entries = 0usize;
+    let mut visited_dirs = 0usize;
     while let Some((current, expanded)) = stack.pop() {
         let cur_path = IfsPath::new(&current).map_err(|_| ApiError::BadRequest)?;
         if expanded {
@@ -767,8 +792,9 @@ async fn delete_ifs_recursive(
                 | IfsMutationOutcome::Unknown(err) => return Err(HostApiError::from(&err)),
             }
         }
-        visited += 1;
-        if visited > MAX_RECURSIVE_ENTRIES {
+        visited_dirs += 1;
+        visited_entries += 1;
+        if visited_dirs > MAX_DELETE_DIRECTORIES || visited_entries > MAX_DELETE_ENTRIES {
             return Err(ApiError::Large.into());
         }
         stack.push((current.clone(), true));
@@ -789,16 +815,33 @@ async fn delete_ifs_recursive(
                     } else {
                         child_files.push(child_str);
                     }
+                    if visited_entries + child_files.len() + child_dirs.len() > MAX_DELETE_ENTRIES
+                        || visited_dirs + child_dirs.len() > MAX_DELETE_DIRECTORIES
+                    {
+                        return Err(ApiError::Large.into());
+                    }
                 }
                 match page.end {
                     IfsPageEnd::Complete => break,
-                    _ => return Err(ApiError::Large.into()),
+                    IfsPageEnd::More => continue,
+                    IfsPageEnd::PageLimit => return Err(ApiError::Large.into()),
+                    IfsPageEnd::Missing(_) => {
+                        return Err(HostApiError::Host {
+                            status: StatusCode::UNPROCESSABLE_ENTITY,
+                            code: "HOST_REJECTED",
+                            message: "指定されたIFSパスが見つかりません",
+                            kind: "not_found",
+                            phase: "ifs_delete",
+                            delivery: "reply_received",
+                            host_return_code: None,
+                        });
+                    }
                 }
             }
         }
         for file_str in child_files {
-            visited += 1;
-            if visited > MAX_RECURSIVE_ENTRIES {
+            visited_entries += 1;
+            if visited_entries > MAX_DELETE_ENTRIES {
                 return Err(ApiError::Large.into());
             }
             let child_path = IfsPath::new(&file_str).map_err(|_| ApiError::BadRequest)?;
@@ -984,13 +1027,32 @@ pub(in crate::application) async fn spool_html(
             let decoded = decoder
                 .decode_with_status(raw)
                 .map_err(|_| ApiError::Unavailable)?;
-            let html = render_spool_html_with_limits(
-                &decoded.pages,
-                &SpoolHtmlMeta::default(),
-                &SpoolHtmlStyle::default(),
-                SCS_LIMITS,
-            )
-            .map_err(|_| ApiError::Unavailable)?;
+            let meta = SpoolHtmlMeta {
+                title: Some(format!("{} (#{})", req.spool_name, req.spool_number)),
+                host: Some(req.system_name.clone()),
+                spool_id: Some(format!(
+                    "{}/{}/{}/{}#{}",
+                    req.job_number, req.job_user, req.job_name, req.spool_name, req.spool_number
+                )),
+                ..SpoolHtmlMeta::default()
+            };
+            let sbcs = match ccsid {
+                930 | 5026 => Some(SpoolSbcsToggle {
+                    host: SbcsReading::Kana,
+                    initial: None,
+                }),
+                939 | 1399 | 5035 => Some(SpoolSbcsToggle {
+                    host: SbcsReading::Latin,
+                    initial: None,
+                }),
+                _ => None,
+            };
+            let style = SpoolHtmlStyle {
+                sbcs,
+                ..SpoolHtmlStyle::default()
+            };
+            let html = render_spool_html_with_limits(&decoded.pages, &meta, &style, SCS_LIMITS)
+                .map_err(|_| ApiError::Unavailable)?;
             Ok(SpoolHtmlResponse {
                 html,
                 pages: decoded.pages.len(),
@@ -1099,6 +1161,250 @@ pub(in crate::application) async fn spool_delete(
                 | SpoolMutationOutcome::NotSent(err)
                 | SpoolMutationOutcome::Unknown(err) => Err(HostApiError::from(&err)),
             }
+        },
+    )
+    .await
+}
+
+#[derive(Serialize)]
+struct SpoolMessageResponse {
+    has_message: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    message_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    default_reply: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    message_type: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    severity: Option<u16>,
+}
+
+pub(in crate::application) async fn spool_message(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &SpoolTargetRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = build_spool_id(req)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let id = build_spool_id(&req)?;
+            let client = build_client(&target, req.ports.as_ref(), Some(Service::Print), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Print, credentials, None).await?;
+            let print_opts = PrintOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut print = PrintClient::open(conn, print_opts).await?;
+            let msg_res = print.retrieve_waiting_message(&id).await;
+            let response = match msg_res {
+                Ok(Some(msg)) => Ok(SpoolMessageResponse {
+                    has_message: true,
+                    message_id: Some(msg.id().to_owned()),
+                    text: Some(msg.text().to_owned()),
+                    default_reply: msg.default_reply().map(str::to_owned),
+                    message_type: Some(msg.message_type()),
+                    severity: Some(msg.severity()),
+                }),
+                Ok(None) => Ok(SpoolMessageResponse {
+                    has_message: false,
+                    message_id: None,
+                    text: None,
+                    default_reply: None,
+                    message_type: None,
+                    severity: None,
+                }),
+                Err(err) => Err(HostApiError::from(&err)),
+            };
+            let _ = print.close().await;
+            response
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpoolAnswerRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    spool_name: String,
+    spool_number: i32,
+    job_name: String,
+    job_user: String,
+    job_number: String,
+    system_name: String,
+    created_date: String,
+    created_time: String,
+    reply: String,
+}
+
+fn build_spool_id_parts(
+    spool_name: &str,
+    spool_number: i32,
+    job_name: &str,
+    job_user: &str,
+    job_number: &str,
+    system_name: &str,
+    created_date: &str,
+    created_time: &str,
+) -> Result<SpoolId, HostApiError> {
+    let file = ObjectName::new(spool_name).map_err(|_| ApiError::BadRequest)?;
+    let job_name = ObjectName::new(job_name).map_err(|_| ApiError::BadRequest)?;
+    let job_user = ObjectName::new(job_user).map_err(|_| ApiError::BadRequest)?;
+    let job_number = JobNumber::new(job_number).map_err(|_| ApiError::BadRequest)?;
+    let system = ObjectName::new(system_name).map_err(|_| ApiError::BadRequest)?;
+    let created =
+        SpoolCreatedAt::new(created_date, created_time).map_err(|_| ApiError::BadRequest)?;
+    SpoolId::new(
+        file,
+        spool_number,
+        job_name,
+        job_user,
+        job_number,
+        system,
+        created,
+    )
+    .map_err(|_| ApiError::BadRequest.into())
+}
+
+pub(in crate::application) async fn spool_answer(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &SpoolAnswerRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = build_spool_id_parts(
+                &req.spool_name,
+                req.spool_number,
+                &req.job_name,
+                &req.job_user,
+                &req.job_number,
+                &req.system_name,
+                &req.created_date,
+                &req.created_time,
+            )?;
+            if req.reply.is_empty() || req.reply.len() > 4096 {
+                return Err(ApiError::BadRequest.into());
+            }
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let id = build_spool_id_parts(
+                &req.spool_name,
+                req.spool_number,
+                &req.job_name,
+                &req.job_user,
+                &req.job_number,
+                &req.system_name,
+                &req.created_date,
+                &req.created_time,
+            )?;
+            let client = build_client(&target, req.ports.as_ref(), Some(Service::Print), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Print, credentials, None).await?;
+            let print_opts = PrintOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut print = PrintClient::open(conn, print_opts).await?;
+            let outcome = match print.retrieve_waiting_message(&id).await {
+                Ok(Some(msg)) => Some(msg.answer(&req.reply).await),
+                Ok(None) => None,
+                Err(err) => {
+                    let _ = print.close().await;
+                    return Err(HostApiError::from(&err));
+                }
+            };
+            let _ = print.close().await;
+            match outcome {
+                Some(SpoolMutationOutcome::Acknowledged) => Ok(MutationOutcomeResponse {
+                    outcome: "acknowledged",
+                }),
+                Some(
+                    SpoolMutationOutcome::Refused(err)
+                    | SpoolMutationOutcome::NotSent(err)
+                    | SpoolMutationOutcome::Unknown(err),
+                ) => Err(HostApiError::from(&err)),
+                None => Err(HostApiError::Host {
+                    status: StatusCode::UNPROCESSABLE_ENTITY,
+                    code: "HOST_REJECTED",
+                    message: "応答待ちメッセージが存在しません",
+                    kind: "no_waiting_message",
+                    phase: "spool_answer",
+                    delivery: "reply_received",
+                    host_return_code: None,
+                }),
+            }
+        },
+    )
+    .await
+}
+
+#[derive(Serialize)]
+struct SpoolAttributesResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    format: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    available_bytes: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    job_ccsid: Option<u32>,
+}
+
+pub(in crate::application) async fn spool_attributes(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &SpoolTargetRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = build_spool_id(req)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let id = build_spool_id(&req)?;
+            let client = build_client(&target, req.ports.as_ref(), Some(Service::Print), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Print, credentials, None).await?;
+            let print_opts = PrintOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut print = PrintClient::open(conn, print_opts).await?;
+            let attrs_res = print.retrieve_spool_attributes(&id).await;
+            let _ = print.close().await;
+            let attrs = attrs_res.map_err(|err| HostApiError::from(&err))?;
+            Ok(SpoolAttributesResponse {
+                format: attrs.format().map(str::to_owned),
+                available_bytes: attrs.available_bytes(),
+                job_ccsid: attrs.job_ccsid(),
+            })
         },
     )
     .await
@@ -1383,20 +1689,45 @@ fn encode_program_text(
         }
         return Ok(bytes);
     }
-    let width = length.unwrap_or_else(|| text.len().max(1));
-    if width == 0 || width > MAX_PROGRAM_ARG_BYTES {
+    let mut budget = Budget::new(ProgramLimits::default());
+    if let Some(width) = length {
+        if width == 0 || width > MAX_PROGRAM_ARG_BYTES {
+            return Err(ApiError::BadRequest.into());
+        }
+        let vt = ValueType::Text {
+            ccsid,
+            width,
+            padding: Padding::Space,
+        };
+        let encoded = vt
+            .encode_owned(&ProgramValue::text(text.to_owned()), &mut budget)
+            .map_err(|_| ApiError::BadRequest)?;
+        return Ok(encoded.expose().to_vec());
+    }
+    if text.contains('\0') {
         return Err(ApiError::BadRequest.into());
     }
-    let mut budget = Budget::new(ProgramLimits::default());
+    if text.is_empty() {
+        return Ok(Vec::new());
+    }
+    // Allocate enough width for DBCS SO/SI shifts (up to 4 bytes per char) and trim trailing NULs.
+    let max_width = text
+        .chars()
+        .count()
+        .saturating_mul(4)
+        .max(text.len())
+        .clamp(1, MAX_PROGRAM_ARG_BYTES);
     let vt = ValueType::Text {
         ccsid,
-        width,
-        padding: Padding::Space,
+        width: max_width,
+        padding: Padding::Zero,
     };
     let encoded = vt
         .encode_owned(&ProgramValue::text(text.to_owned()), &mut budget)
         .map_err(|_| ApiError::BadRequest)?;
-    Ok(encoded.expose().to_vec())
+    let bytes = encoded.expose();
+    let end = bytes.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
+    Ok(bytes[..end].to_vec())
 }
 
 fn decode_program_text(bytes: &[u8], ccsid: u32) -> Option<String> {
@@ -1559,6 +1890,243 @@ pub(in crate::application) async fn program_call(
 }
 
 // ---------------------------------------------------------------------------
+// 13b. POST /api/host/service-program (QZRUCLSP ServiceProgramCall)
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ServiceProgramCallRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    library: String,
+    service_program: String,
+    procedure: String,
+    #[serde(default)]
+    procedure_ccsid: Option<u32>,
+    #[serde(default)]
+    return_type: Option<ServiceReturnParam>,
+    #[serde(default)]
+    align: bool,
+    #[serde(default)]
+    parameters: Vec<ServiceParamSpec>,
+    #[serde(default)]
+    message_option: Option<MsgOpt>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ServiceReturnParam {
+    Void,
+    IntegerWithErrno,
+    Int,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ServicePassModeParam {
+    Reference,
+    Value,
+    Value32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ServiceParamSpec {
+    #[serde(default)]
+    pass_by: Option<ServicePassModeParam>,
+    #[serde(default)]
+    value: Option<i32>,
+    #[serde(flatten)]
+    param: Option<ProgramParamSpec>,
+}
+
+#[derive(Serialize)]
+struct ServiceProgramCallResponse {
+    return_code: u16,
+    disposition: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    api_rejected: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    api_bytes_provided: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    api_bytes_available: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    return_value: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    errno: Option<i32>,
+    outputs: Vec<ProgramOutputView>,
+    messages: Vec<CommandMessageView>,
+}
+
+fn parse_service_program_name(
+    library: &str,
+    service_program: &str,
+) -> Result<ServiceProgramName, HostApiError> {
+    let lib = match library {
+        "*LIBL" => Library::LibraryList,
+        "*CURLIB" => Library::Current,
+        other => Library::Name(ObjectName::new(other).map_err(|_| ApiError::BadRequest)?),
+    };
+    let name = ObjectName::new(service_program).map_err(|_| ApiError::BadRequest)?;
+    Ok(ServiceProgramName::new(QualifiedObject::new(lib, name)))
+}
+
+fn build_service_params(
+    specs: &[ServiceParamSpec],
+) -> Result<(Vec<Parameter>, Vec<PassMode>, Vec<Option<u32>>), HostApiError> {
+    let mut params = Vec::with_capacity(specs.len());
+    let mut modes = Vec::with_capacity(specs.len());
+    let mut decode_ccsids = Vec::with_capacity(specs.len());
+    for spec in specs {
+        let mode = match spec.pass_by {
+            None | Some(ServicePassModeParam::Reference) => PassMode::Reference,
+            Some(ServicePassModeParam::Value | ServicePassModeParam::Value32) => PassMode::Value32,
+        };
+        if mode == PassMode::Value32 {
+            if let Some(v) = spec.value {
+                params.push(Parameter::input(SecretBytes::new(v.to_be_bytes().to_vec())));
+                modes.push(PassMode::Value32);
+                decode_ccsids.push(None);
+                continue;
+            }
+        }
+        let inner = spec.param.as_ref().ok_or(ApiError::BadRequest)?;
+        let built = build_program_params(std::slice::from_ref(inner))?;
+        let param = built.into_iter().next().ok_or(ApiError::BadRequest)?;
+        let decode_ccsid = match inner {
+            ProgramParamSpec::Output { decode_ccsid, .. } => *decode_ccsid,
+            ProgramParamSpec::InputOutput {
+                decode_ccsid,
+                ccsid,
+                ..
+            } => decode_ccsid.or(*ccsid),
+            _ => None,
+        };
+        params.push(param);
+        modes.push(mode);
+        decode_ccsids.push(decode_ccsid);
+    }
+    Ok((params, modes, decode_ccsids))
+}
+
+pub(in crate::application) async fn service_program_call(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &ServiceProgramCallRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = parse_service_program_name(&req.library, &req.service_program)?;
+            let mut budget = Budget::new(ProgramLimits::default());
+            let _ = ProcedureName::new(
+                &req.procedure,
+                req.procedure_ccsid.unwrap_or(37),
+                &mut budget,
+            )
+            .map_err(|_| ApiError::BadRequest)?;
+            let _ = build_service_params(&req.parameters)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let srvpgm = parse_service_program_name(&req.library, &req.service_program)?;
+            let mut budget = Budget::new(ProgramLimits::default());
+            let proc_name = ProcedureName::new(
+                &req.procedure,
+                req.procedure_ccsid.unwrap_or(37),
+                &mut budget,
+            )
+            .map_err(|_| ApiError::BadRequest)?;
+            let (params, modes, decode_ccsids) = build_service_params(&req.parameters)?;
+            let returns = match req.return_type.unwrap_or(ServiceReturnParam::Void) {
+                ServiceReturnParam::Void => ServiceReturn::Void,
+                ServiceReturnParam::IntegerWithErrno | ServiceReturnParam::Int => {
+                    ServiceReturn::IntegerWithErrno
+                }
+            };
+            let service_opts = ServiceOptions {
+                returns,
+                align: req.align,
+                messages: into_message_option(req.message_option),
+            };
+            let client =
+                build_client(&target, req.ports.as_ref(), Some(Service::Command), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Command, credentials, None).await?;
+            let options = CommandOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut cmd = CommandClient::open(conn, options).await?;
+            let reply = cmd
+                .call_service(srvpgm, proc_name, params, &modes, service_opts)
+                .await?;
+            let disposition = match reply.disposition() {
+                ReplyDisposition::Ready => "ready",
+                ReplyDisposition::Closed => "closed",
+            };
+            let srv_reply = reply.reply();
+            let raw = srv_reply.reply();
+            let return_code = raw.return_code();
+            let (api_rejected, api_bytes_provided, api_bytes_available, return_value, errno) =
+                match srv_reply.value_result() {
+                    Ok(Some(vals)) => (
+                        Some(vals.api_rejected()),
+                        Some(vals.api_bytes_provided()),
+                        Some(vals.api_bytes_available()),
+                        vals.returned().and_then(|r| r.integer()),
+                        vals.returned().and_then(|r| r.errno()),
+                    ),
+                    _ => (None, None, None, None, None),
+                };
+            let mut outputs = Vec::new();
+            let mut user_idx = 0usize;
+            while let Some(output) = srv_reply.user_output(user_idx) {
+                let bytes = output
+                    .expose_stored_prefix()
+                    .unwrap_or_else(|_| output.expose_body());
+                let arg_idx = output.argument_index().saturating_sub(7);
+                let text = decode_ccsids
+                    .get(arg_idx)
+                    .copied()
+                    .flatten()
+                    .and_then(|ccsid| decode_program_text(bytes, ccsid));
+                outputs.push(ProgramOutputView {
+                    index: arg_idx,
+                    data_base64: base64::encode(bytes),
+                    length: bytes.len(),
+                    text,
+                });
+                user_idx += 1;
+            }
+            let messages = collect_messages(raw);
+            let _ = cmd.close().await;
+            Ok(ServiceProgramCallResponse {
+                return_code,
+                disposition,
+                api_rejected,
+                api_bytes_provided,
+                api_bytes_available,
+                return_value,
+                errno,
+                outputs,
+                messages,
+            })
+        },
+    )
+    .await
+}
+
+// ---------------------------------------------------------------------------
 // 14 & 15. POST /api/host/pcml/parse & POST /api/host/pcml/call
 // ---------------------------------------------------------------------------
 
@@ -1579,9 +2147,35 @@ struct PcmlFieldView {
     #[serde(skip_serializing_if = "Option::is_none")]
     length: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    length_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     precision: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    count_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    init: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ccsid: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ccsid_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    passby: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    outputsize: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    outputsize_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offset: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offset_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offsetfrom: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offsetfrom_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     children: Vec<PcmlFieldView>,
 }
@@ -1594,6 +2188,8 @@ struct PcmlProgramView {
     library: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     entrypoint: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
     fields: Vec<PcmlFieldView>,
 }
 
@@ -1623,7 +2219,26 @@ fn usage_name(u: Usage) -> &'static str {
     }
 }
 
-fn build_pcml_field_view(node: CompiledNode<'_>) -> PcmlFieldView {
+fn resolve_binding(
+    schema: &CompiledSchema,
+    node: &CompiledNode<'_>,
+    kind: DimensionKind,
+    attr_name: &str,
+) -> (Option<u32>, Option<String>) {
+    match node.dimension(kind) {
+        Some(Binding::Literal(n)) => (Some(n), None),
+        Some(Binding::Node(target_idx)) => {
+            let name = schema
+                .node(target_idx)
+                .and_then(|n| n.source().expose_name().map(str::to_owned))
+                .or_else(|| node.source().expose_attribute(attr_name).map(str::to_owned));
+            (None, name)
+        }
+        None => (None, None),
+    }
+}
+
+fn build_pcml_field_view(schema: &CompiledSchema, node: CompiledNode<'_>) -> PcmlFieldView {
     let source = node.source();
     let kind = match source.kind() {
         ElementKind::Data => "data",
@@ -1632,23 +2247,54 @@ fn build_pcml_field_view(node: CompiledNode<'_>) -> PcmlFieldView {
         ElementKind::Pcml => "pcml",
         ElementKind::Whitespace => "whitespace",
     };
-    let length = match node.dimension(DimensionKind::Length) {
-        Some(Binding::Literal(n)) => Some(n),
-        _ => None,
+    let (length, length_ref) = resolve_binding(schema, &node, DimensionKind::Length, "length");
+    let (count, count_ref) = resolve_binding(schema, &node, DimensionKind::Count, "count");
+    let (ccsid, ccsid_ref) = resolve_binding(schema, &node, DimensionKind::Ccsid, "ccsid");
+    let (outputsize, outputsize_ref) =
+        resolve_binding(schema, &node, DimensionKind::OutputSize, "outputsize");
+    let (offset, offset_ref) = resolve_binding(schema, &node, DimensionKind::Offset, "offset");
+    let (offsetfrom, offsetfrom_ref) = match node.offset_from() {
+        Some(OriginBinding::Literal(v)) => (Some(i64::from(v)), None),
+        Some(OriginBinding::Ancestor(target_idx)) => {
+            let name = schema
+                .node(target_idx)
+                .and_then(|n| n.source().expose_name().map(str::to_owned))
+                .or_else(|| source.expose_attribute("offsetfrom").map(str::to_owned));
+            (None, name)
+        }
+        None => (None, None),
     };
-    let count = match node.dimension(DimensionKind::Count) {
-        Some(Binding::Literal(n)) => Some(n),
-        _ => None,
-    };
-    let children = node.children().map(build_pcml_field_view).collect();
+    let passby = source.pass_by().map(|p| match p {
+        PassBy::Reference => "reference",
+        PassBy::Value => "value",
+    });
+    let init = source.expose_attribute("init").map(str::to_owned);
+    let path = source.expose_attribute("path").map(str::to_owned);
+    let children = node
+        .children()
+        .map(|c| build_pcml_field_view(schema, c))
+        .collect();
     PcmlFieldView {
         name: source.expose_name().unwrap_or_default().to_owned(),
         kind,
         data_type: source.data_type().map(data_type_name),
         usage: node.effective_usage().map(usage_name),
         length,
+        length_ref,
         precision: node.effective_precision(),
         count,
+        count_ref,
+        init,
+        ccsid,
+        ccsid_ref,
+        passby,
+        outputsize,
+        outputsize_ref,
+        offset,
+        offset_ref,
+        offsetfrom,
+        offsetfrom_ref,
+        path,
         children,
     }
 }
@@ -1685,12 +2331,17 @@ pub(in crate::application) async fn pcml_parse(
         .programs()
         .map(|prog| {
             let target = prog.target();
+            let prog_node = prog.node();
             PcmlProgramView {
-                name: prog.node().source().expose_name().unwrap_or_default().to_owned(),
+                name: prog_node.source().expose_name().unwrap_or_default().to_owned(),
                 target_name: target.expose_name().to_owned(),
                 library: target.expose_library().map(str::to_owned),
                 entrypoint: target.expose_entrypoint().map(str::to_owned),
-                fields: prog.node().children().map(build_pcml_field_view).collect(),
+                path: prog_node.source().expose_attribute("path").map(str::to_owned),
+                fields: prog_node
+                    .children()
+                    .map(|c| build_pcml_field_view(&compiled, c))
+                    .collect(),
             }
         })
         .collect();
@@ -2030,6 +2681,10 @@ pub(in crate::application) async fn pcml_call(
 // 16 & 17. POST /api/host/sql/explain & POST /api/host/plans
 // ---------------------------------------------------------------------------
 
+const DBMON_SELECT_COLUMNS: &str = "QQRID, QQUCNT, QQ1000, QQTFN, QQTLN, QQI1, \
+    QQQDTN, QQQDTL, QVQTBL, QVQLIB, QVINAM, QVILIB, QQTOTR, QQREST, QQEPT, \
+    QQIDXA, QQIDXD, QQRCOD, QQJNP, QQC21, QVC14, QQI7";
+
 #[derive(Serialize)]
 struct PlanNodeView {
     record_id: i32,
@@ -2038,6 +2693,32 @@ struct PlanNodeView {
     table: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     estimated_rows: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    base_table: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    query_table: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    index_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    total_rows: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    estimated_time_ms: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    estimated_processing_time: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    index_advised: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    index_advised_columns: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    join_position: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operation: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    index_used: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    estimated_cost: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -2057,32 +2738,248 @@ struct PlanDetailView {
     record_count: usize,
 }
 
-fn plan_summary_view(s: PlanSummary) -> PlanSummaryView {
-    PlanSummaryView {
-        statement_id: s.statement_id,
-        statement: s.statement,
-        tables: s.tables,
-        record_count: s.record_count,
+struct DbmonRecord {
+    record_id: i32,
+    statement_id: String,
+    sql_text: String,
+    table_name: String,
+    table_library: String,
+    estimated_rows: Option<i64>,
+    base_table_name: String,
+    base_table_library: String,
+    query_table_name: String,
+    query_table_library: String,
+    index_name: String,
+    index_library: String,
+    total_rows: Option<i64>,
+    estimated_time_ms: Option<i64>,
+    estimated_processing_time: Option<i64>,
+    index_advised: String,
+    index_advised_columns: String,
+    reason_code: String,
+    join_position: Option<i64>,
+    operation: String,
+    index_used: String,
+    estimated_cost: Option<i64>,
+}
+
+fn dbmon_record_label(record_id: i32) -> &'static str {
+    match record_id {
+        1000 => "SQL Statement",
+        3000 => "Table Scan",
+        3001 => "Index Scan",
+        3002 => "Index Probe",
+        3003 => "Sort / Temporary Index",
+        3004 => "Temporary Table",
+        3005 => "Table Probe",
+        3006 => "Access Path",
+        3007 => "Optimizer Info",
+        3010 => "Host Variables",
+        3014 => "Generic Plan",
+        3018 => "Plan Cache Summary",
+        3019 => "Execution Summary",
+        _ => "Monitor Record",
     }
 }
 
-fn plan_detail_view(d: PlanDetail) -> PlanDetailView {
-    PlanDetailView {
-        statement_id: d.statement_id,
-        statement: d.statement,
-        tables: d.tables,
-        nodes: d
-            .nodes
-            .into_iter()
-            .map(|n| PlanNodeView {
-                record_id: n.record_id,
-                label: n.label,
-                table: n.table,
-                estimated_rows: n.estimated_rows,
-            })
-            .collect(),
-        record_count: d.record_count,
+fn qualify_dbmon_name(library: &str, name: &str) -> Option<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
     }
+    let lib = library.trim();
+    if lib.is_empty() {
+        Some(name.to_owned())
+    } else {
+        Some(format!("{lib}.{name}"))
+    }
+}
+
+fn opt_non_empty(s: &str) -> Option<String> {
+    let t = s.trim();
+    if t.is_empty() {
+        None
+    } else {
+        Some(t.to_owned())
+    }
+}
+
+fn summarize_dbmon_records(records: &[DbmonRecord]) -> (Vec<PlanSummaryView>, Vec<PlanDetailView>) {
+    let mut grouped: BTreeMap<&str, Vec<&DbmonRecord>> = BTreeMap::new();
+    for rec in records {
+        grouped
+            .entry(rec.statement_id.as_str())
+            .or_default()
+            .push(rec);
+    }
+    let mut summaries = Vec::with_capacity(grouped.len());
+    let mut details = Vec::with_capacity(grouped.len());
+    for (stmt_id, group) in grouped {
+        let statement = group
+            .iter()
+            .find_map(|r| {
+                let s = r.sql_text.trim();
+                (!s.is_empty()).then(|| s.to_owned())
+            })
+            .unwrap_or_default();
+        let mut tables: Vec<String> = Vec::new();
+        let mut nodes: Vec<PlanNodeView> = Vec::with_capacity(group.len());
+        for rec in &group {
+            let table = qualify_dbmon_name(&rec.table_library, &rec.table_name);
+            let base_table = qualify_dbmon_name(&rec.base_table_library, &rec.base_table_name);
+            let query_table = qualify_dbmon_name(&rec.query_table_library, &rec.query_table_name);
+            let index_name = qualify_dbmon_name(&rec.index_library, &rec.index_name);
+            for tbl in [&table, &base_table, &query_table].into_iter().flatten() {
+                if !tables.contains(tbl) {
+                    tables.push(tbl.clone());
+                }
+            }
+            nodes.push(PlanNodeView {
+                record_id: rec.record_id,
+                label: dbmon_record_label(rec.record_id),
+                table,
+                estimated_rows: rec.estimated_rows,
+                base_table,
+                query_table,
+                index_name,
+                total_rows: rec.total_rows,
+                estimated_time_ms: rec.estimated_time_ms,
+                estimated_processing_time: rec.estimated_processing_time,
+                index_advised: opt_non_empty(&rec.index_advised),
+                index_advised_columns: opt_non_empty(&rec.index_advised_columns),
+                reason_code: opt_non_empty(&rec.reason_code),
+                join_position: rec.join_position,
+                operation: opt_non_empty(&rec.operation),
+                index_used: opt_non_empty(&rec.index_used),
+                estimated_cost: rec.estimated_cost,
+            });
+        }
+        summaries.push(PlanSummaryView {
+            statement_id: stmt_id.to_owned(),
+            statement: statement.clone(),
+            tables: tables.clone(),
+            record_count: group.len(),
+        });
+        details.push(PlanDetailView {
+            statement_id: stmt_id.to_owned(),
+            statement,
+            tables,
+            nodes,
+            record_count: group.len(),
+        });
+    }
+    (summaries, details)
+}
+
+async fn fetch_dbmon_records(
+    db: &mut Database,
+    select_sql: SqlText,
+    max_rows: usize,
+    deadline: Deadline,
+    cleanup_deadline: Deadline,
+) -> Result<Vec<DbmonRecord>, HostApiError> {
+    let mut records = Vec::new();
+    let stmt = db.prepare(select_sql, StatementKind::Query, deadline).await?;
+    let exec_res = match db.start_execute(&stmt, &[]) {
+        Ok(op) => op
+            .run(deadline)
+            .await
+            .map_err(|e| HostApiError::from(e.failure())),
+        Err(err) => Err(HostApiError::from(err)),
+    };
+    let exec = match exec_res {
+        Ok(exec) => exec,
+        Err(err) => {
+            let _ = db.close_statement(&stmt, cleanup_deadline).await;
+            return Err(err);
+        }
+    };
+    if let Some(result) = exec.current_result() {
+        while records.len() < max_rows {
+            let rem = (max_rows - records.len()).min(64) as u32;
+            let Some(batch_size) = NonZeroU32::new(rem) else {
+                break;
+            };
+            let batch_res = match db.start_fetch(result, batch_size) {
+                Ok(pf) => pf
+                    .run(deadline)
+                    .await
+                    .map_err(|e| HostApiError::from(e.failure())),
+                Err(err) => Err(HostApiError::from(err)),
+            };
+            let batch = match batch_res {
+                Ok(b) => b,
+                Err(err) => {
+                    let _ = db.close_result(result, cleanup_deadline).await;
+                    let _ = db.close_statement(&stmt, cleanup_deadline).await;
+                    return Err(err);
+                }
+            };
+            for r in 0..batch.row_count() {
+                records.push(DbmonRecord {
+                    record_id: cell_to_i64(batch.cell(r, 0)).unwrap_or(0) as i32,
+                    statement_id: cell_to_string(batch.cell(r, 1)).trim().to_owned(),
+                    sql_text: cell_to_string(batch.cell(r, 2)),
+                    table_name: cell_to_string(batch.cell(r, 3)),
+                    table_library: cell_to_string(batch.cell(r, 4)),
+                    estimated_rows: cell_to_i64(batch.cell(r, 5)),
+                    base_table_name: cell_to_string(batch.cell(r, 6)),
+                    base_table_library: cell_to_string(batch.cell(r, 7)),
+                    query_table_name: cell_to_string(batch.cell(r, 8)),
+                    query_table_library: cell_to_string(batch.cell(r, 9)),
+                    index_name: cell_to_string(batch.cell(r, 10)),
+                    index_library: cell_to_string(batch.cell(r, 11)),
+                    total_rows: cell_to_i64(batch.cell(r, 12)),
+                    estimated_time_ms: cell_to_i64(batch.cell(r, 13)),
+                    estimated_processing_time: cell_to_i64(batch.cell(r, 14)),
+                    index_advised: cell_to_string(batch.cell(r, 15)),
+                    index_advised_columns: cell_to_string(batch.cell(r, 16)),
+                    reason_code: cell_to_string(batch.cell(r, 17)),
+                    join_position: cell_to_i64(batch.cell(r, 18)),
+                    operation: cell_to_string(batch.cell(r, 19)),
+                    index_used: cell_to_string(batch.cell(r, 20)),
+                    estimated_cost: cell_to_i64(batch.cell(r, 21)),
+                });
+            }
+            if batch.state() != FetchState::More || batch.row_count() == 0 {
+                break;
+            }
+        }
+        let _ = db.close_result(result, cleanup_deadline).await;
+    }
+    let _ = db.close_statement(&stmt, cleanup_deadline).await;
+    Ok(records)
+}
+
+fn is_dbmon_auth_failure(failure: &DatabaseFailure) -> bool {
+    if failure.cause() != DatabaseFailureCause::SqlRejected {
+        return false;
+    }
+    let Some(diagnostics) = failure.diagnostics() else {
+        return false;
+    };
+    let mut budget = WorkBudget::new(DatabaseLimits::default());
+    let mut counter = budget.execution();
+    let Ok(mut work) = counter.operation(&mut budget) else {
+        return false;
+    };
+    (0..diagnostics.record_count()).any(|index| {
+        let Some(DiagnosticRef::Sqlca(sqlca)) = diagnostics.record(index) else {
+            return false;
+        };
+        let Some(code) = sqlca.sql_code() else {
+            return false;
+        };
+        let Some(state) = sqlca.sql_state() else {
+            return false;
+        };
+        let mut decoded = [0u8; 15];
+        state
+            .decode_into(&mut decoded, &mut work)
+            .ok()
+            .and_then(|len| std::str::from_utf8(&decoded[..len]).ok())
+            .is_some_and(|st| is_plan_cache_auth_failure(code, st))
+    })
 }
 
 #[derive(Deserialize)]
@@ -2119,8 +3016,12 @@ fn make_sql_text(sql: &str) -> Result<SqlText, ApiError> {
     let mut work = execution_budget
         .operation(&mut session)
         .map_err(|_| ApiError::Unavailable)?;
-    SqlText::new(sql, MAX_SQL_CCSID, TextMode::Short, &ledger, &mut work)
-        .map_err(|_| ApiError::BadRequest)
+    let mode = if sql.len() > SQL_EXTENDED_TEXT_THRESHOLD {
+        TextMode::Extended
+    } else {
+        TextMode::Short
+    };
+    SqlText::new(sql, MAX_SQL_CCSID, mode, &ledger, &mut work).map_err(|_| ApiError::BadRequest)
 }
 
 pub(in crate::application) async fn sql_plans(
@@ -2153,7 +3054,7 @@ pub(in crate::application) async fn sql_plans(
                 "CALL QSYS2.DUMP_PLAN_CACHE_TOPN('QTEMP', 'TS5250PC', {top_n}, 'RUNTIME')"
             ))?;
             let select_sql =
-                make_sql_text("SELECT QQRID, QQUCNT, QQ1000, QQTFN, QQTLN, QQI1 FROM QTEMP.TS5250PC")?;
+                make_sql_text(&format!("SELECT {DBMON_SELECT_COLUMNS} FROM QTEMP.TS5250PC"))?;
             let drop_sql = make_sql_text("DROP TABLE QTEMP.TS5250PC")?;
             let client =
                 build_client(&target, req.ports.as_ref(), Some(Service::Database), timeout)?;
@@ -2167,39 +3068,60 @@ pub(in crate::application) async fn sql_plans(
                 Deadline::after(timeout.min(std::time::Duration::from_secs(5)))
                     .map_err(|_| ApiError::BadRequest)?;
             let mut db = Database::open(conn, db_opts, deadline).await?;
-            let outcome = list_plan_cache(
-                &mut db,
-                dump_sql,
-                select_sql,
-                drop_sql,
-                max_rows,
-                deadline,
-                cleanup_deadline,
-            )
-            .await;
-            let _ = db.close(cleanup_deadline).await;
-            match outcome {
-                Ok(PlanCacheOutcome::Available {
-                    items,
-                    details,
-                    record_count,
-                    ..
-                }) => Ok(SqlPlansResponse {
-                    status: "available",
-                    reason: None,
-                    items: items.into_iter().map(plan_summary_view).collect(),
-                    details: details.into_iter().map(plan_detail_view).collect(),
-                    record_count,
-                }),
-                Ok(PlanCacheOutcome::Unavailable { .. }) => Ok(SqlPlansResponse {
-                    status: "unavailable",
-                    reason: Some("insufficient_authority"),
-                    items: Vec::new(),
-                    details: Vec::new(),
-                    record_count: 0,
-                }),
-                Err(plan_err) => Err(HostApiError::from(plan_err.failure)),
+
+            // Dump plan cache top-N into QTEMP.TS5250PC; detect insufficient authority cleanly.
+            let dump_stmt = db.prepare(dump_sql, StatementKind::Call, deadline).await?;
+            let dump_res = match db.start_execute(&dump_stmt, &[]) {
+                Ok(op) => match op.run(deadline).await {
+                    Ok(_) => Ok(()),
+                    Err(e) => {
+                        let is_auth = is_dbmon_auth_failure(e.failure());
+                        Err((is_auth, HostApiError::from(e.failure())))
+                    }
+                },
+                Err(err) => {
+                    let is_auth = is_dbmon_auth_failure(&err);
+                    Err((is_auth, HostApiError::from(err)))
+                }
+            };
+            let _ = db.close_statement(&dump_stmt, cleanup_deadline).await;
+            if let Err((is_auth, api_err)) = dump_res {
+                let _ = db.close(cleanup_deadline).await;
+                if is_auth {
+                    return Ok(SqlPlansResponse {
+                        status: "unavailable",
+                        reason: Some("insufficient_authority"),
+                        items: Vec::new(),
+                        details: Vec::new(),
+                        record_count: 0,
+                    });
+                }
+                return Err(api_err);
             }
+
+            let fetch_res =
+                fetch_dbmon_records(&mut db, select_sql, max_rows, deadline, cleanup_deadline)
+                    .await;
+            if let Ok(drop_stmt) = db
+                .prepare(drop_sql, StatementKind::Change, cleanup_deadline)
+                .await
+            {
+                if let Ok(op) = db.start_execute(&drop_stmt, &[]) {
+                    let _ = op.run(cleanup_deadline).await;
+                }
+                let _ = db.close_statement(&drop_stmt, cleanup_deadline).await;
+            }
+            let _ = db.close(cleanup_deadline).await;
+            let records = fetch_res?;
+            let record_count = records.len();
+            let (items, details) = summarize_dbmon_records(&records);
+            Ok(SqlPlansResponse {
+                status: "available",
+                reason: None,
+                items,
+                details,
+                record_count,
+            })
         },
     )
     .await
@@ -2254,10 +3176,11 @@ pub(in crate::application) async fn sql_explain(
             let start_mon = make_sql_text(
                 "CALL QSYS2.QCMDEXC('STRDBMON OUTFILE(QTEMP/TS5250EX) JOB(*) TYPE(*DETAIL)')",
             )?;
+            let target_kind = classify_sql_statement(&req.sql);
             let target_sql = make_sql_text(&req.sql)?;
             let end_mon = make_sql_text("CALL QSYS2.QCMDEXC('ENDDBMON JOB(*)')")?;
             let select_sql =
-                make_sql_text("SELECT QQRID, QQUCNT, QQ1000, QQTFN, QQTLN, QQI1 FROM QTEMP.TS5250EX")?;
+                make_sql_text(&format!("SELECT {DBMON_SELECT_COLUMNS} FROM QTEMP.TS5250EX"))?;
             let drop_sql = make_sql_text("DROP TABLE QTEMP.TS5250EX")?;
             let client =
                 build_client(&target, req.ports.as_ref(), Some(Service::Database), timeout)?;
@@ -2285,7 +3208,7 @@ pub(in crate::application) async fn sql_explain(
             }
 
             // Prepare and execute target SQL so IBM i DBMON records real optimizer plan entries.
-            let target_err = match db.prepare(target_sql, StatementKind::Query, deadline).await {
+            let target_err = match db.prepare(target_sql, target_kind, deadline).await {
                 Ok(stmt) => {
                     let exec_res = match db.start_execute(&stmt, &[]) {
                         Ok(op) => op.run(deadline).await.map_err(|e| HostApiError::from(e.failure())),
@@ -2326,51 +3249,9 @@ pub(in crate::application) async fn sql_explain(
             }
 
             // Read all monitor records from QTEMP.TS5250EX, drop the temp table, and select the target QQUCNT.
-            let mut records = Vec::new();
-            if let Ok(stmt) = db.prepare(select_sql, StatementKind::Query, deadline).await {
-                let exec_opt = match db.start_execute(&stmt, &[]) {
-                    Ok(op) => op.run(deadline).await.ok(),
-                    Err(_) => None,
-                };
-                if let Some(exec) = exec_opt
-                    && let Some(result) = exec.current_result()
-                {
-                    while records.len() < max_rows {
-                        let rem = (max_rows - records.len()).min(64) as u32;
-                        let Some(batch_size) = NonZeroU32::new(rem) else {
-                            break;
-                        };
-                        let batch_opt = match db.start_fetch(result, batch_size) {
-                            Ok(pf) => pf.run(deadline).await.ok(),
-                            Err(_) => None,
-                        };
-                        let Some(batch) = batch_opt else {
-                            break;
-                        };
-                        for r in 0..batch.row_count() {
-                            let record_id = cell_to_i64(batch.cell(r, 0)).unwrap_or(0) as i32;
-                            let statement_id = cell_to_string(batch.cell(r, 1));
-                            let sql_text = cell_to_string(batch.cell(r, 2));
-                            let table_name = cell_to_string(batch.cell(r, 3));
-                            let table_library = cell_to_string(batch.cell(r, 4));
-                            let estimated_rows = cell_to_i64(batch.cell(r, 5));
-                            records.push(ts5250_hostserver::client::database::MonitorRecord {
-                                record_id,
-                                statement_id,
-                                sql_text,
-                                table_name,
-                                table_library,
-                                estimated_rows,
-                            });
-                        }
-                        if batch.state() != FetchState::More || batch.row_count() == 0 {
-                            break;
-                        }
-                    }
-                    let _ = db.close_result(result, cleanup_deadline).await;
-                }
-                let _ = db.close_statement(&stmt, cleanup_deadline).await;
-            }
+            let records = fetch_dbmon_records(&mut db, select_sql, max_rows, deadline, cleanup_deadline)
+                .await
+                .unwrap_or_default();
             if let Ok(drop_stmt) = db.prepare(drop_sql, StatementKind::Change, cleanup_deadline).await {
                 if let Ok(op) = db.start_execute(&drop_stmt, &[]) {
                     let _ = op.run(cleanup_deadline).await;
@@ -2380,21 +3261,18 @@ pub(in crate::application) async fn sql_explain(
             let _ = db.close(cleanup_deadline).await;
 
             // Pick the non-zero QQUCNT with the highest number of plan records (skipping QQUCNT="0" and ENDDBMON).
-            let summaries = ts5250_hostserver::client::database::summarize_monitor_records(&records);
-            let chosen_id = summaries
-                .iter()
-                .filter(|s| {
-                    s.statement_id != "0"
-                        && !s.statement.to_ascii_uppercase().contains("ENDDBMON")
+            let record_count = records.len();
+            let (_summaries, details) = summarize_dbmon_records(&records);
+            let detail = details
+                .into_iter()
+                .filter(|d| {
+                    d.statement_id != "0"
+                        && !d.statement.to_ascii_uppercase().contains("ENDDBMON")
                 })
-                .max_by_key(|s| s.record_count)
-                .map(|s| s.statement_id.as_str());
-            let detail = chosen_id.and_then(|id| {
-                ts5250_hostserver::client::database::build_plan_detail(id, &records)
-            });
+                .max_by_key(|d| d.record_count);
             Ok(SqlExplainResponse {
-                detail: detail.map(plan_detail_view),
-                record_count: records.len(),
+                detail,
+                record_count,
             })
         },
     )
@@ -2746,6 +3624,7 @@ pub(in crate::application) async fn ifs_zip(
             let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
             let mut total_bytes = 0usize;
             let mut truncated = false;
+            let mut dirs_visited = 0usize;
             let mut dirs: Vec<(String, String)> = vec![(root.expose().to_owned(), String::new())];
 
             while let Some((dir_path, rel_prefix)) = dirs.pop() {
@@ -2753,8 +3632,14 @@ pub(in crate::application) async fn ifs_zip(
                     truncated = true;
                     break;
                 }
+                dirs_visited += 1;
+                if dirs_visited > MAX_ZIP_DIRECTORIES {
+                    truncated = true;
+                    break;
+                }
                 let path = IfsPath::new(&dir_path).map_err(|_| ApiError::BadRequest)?;
                 let mut child_files = Vec::new();
+                let mut missing_dir = false;
                 {
                     let mut cursor = ifs.list_directory(&path, IfsListOptions::default())?;
                     while let Some(page) = cursor.next_page().await? {
@@ -2776,10 +3661,34 @@ pub(in crate::application) async fn ifs_zip(
                                 child_files.push((child_full, child_rel));
                             }
                         }
-                        if matches!(page.end, IfsPageEnd::Complete) {
-                            break;
+                        match page.end {
+                            IfsPageEnd::Complete => break,
+                            IfsPageEnd::More => continue,
+                            IfsPageEnd::PageLimit => {
+                                truncated = true;
+                                break;
+                            }
+                            IfsPageEnd::Missing(_) => {
+                                missing_dir = true;
+                                break;
+                            }
                         }
                     }
+                }
+                if missing_dir {
+                    if dirs_visited == 1 {
+                        let _ = ifs.close().await;
+                        return Err(HostApiError::Host {
+                            status: StatusCode::UNPROCESSABLE_ENTITY,
+                            code: "HOST_REJECTED",
+                            message: "指定されたIFSパスが見つかりません",
+                            kind: "not_found",
+                            phase: "ifs_zip",
+                            delivery: "reply_received",
+                            host_return_code: None,
+                        });
+                    }
+                    continue;
                 }
                 for (child_full, child_rel) in child_files {
                     if entries.len() >= max_files || total_bytes >= max_bytes {
@@ -2801,6 +3710,16 @@ pub(in crate::application) async fn ifs_zip(
                         )
                         .map_err(|_| ApiError::BadRequest)?;
                     let read_res = ifs.read_file(&file_path, read_opts).await;
+                    match read_res.end() {
+                        IfsReadEnd::Eof | IfsReadEnd::RangeComplete => {}
+                        IfsReadEnd::Limit(_) => {
+                            truncated = true;
+                        }
+                        IfsReadEnd::Failed(failure) => {
+                            let _ = ifs.close().await;
+                            return Err(HostApiError::from(failure));
+                        }
+                    }
                     let body = read_res.body().expose().to_vec();
                     total_bytes += body.len();
                     entries.push((child_rel, body));
@@ -2864,6 +3783,8 @@ struct MessagesListRequest {
     #[serde(default)]
     queue: Option<String>,
     #[serde(default)]
+    only_inquiry: Option<bool>,
+    #[serde(default)]
     max_entries: Option<usize>,
 }
 
@@ -2874,6 +3795,8 @@ struct MessageEntryView {
     message_type: String,
     severity: Option<i64>,
     text: String,
+    second_level_text: String,
+    reply_status: String,
     from_user: String,
     from_job: String,
     timestamp: String,
@@ -2911,11 +3834,22 @@ pub(in crate::application) async fn messages_list(
             let timeout = resolve_timeout(req.timeout_ms)?;
             let lib_in = req.library.as_deref().unwrap_or("QSYS");
             let q_in = req.queue.as_deref().unwrap_or("QSYSOPR");
-            let (lib, q) = validate_msgq_target(lib_in, q_in)?;
+            let (lib, raw_q) = validate_msgq_target(lib_in, q_in)?;
+            // QSYS2.MESSAGE_QUEUE_INFO expects 'QSYSOPR', not '*SYSOPR'.
+            let q = if raw_q == "*SYSOPR" {
+                "QSYSOPR".to_owned()
+            } else {
+                raw_q
+            };
             let max_entries = req.max_entries.unwrap_or(200);
+            let where_clause = if req.only_inquiry == Some(true) {
+                " WHERE MESSAGE_TYPE = 'INQUIRY'"
+            } else {
+                ""
+            };
             let query = format!(
-                "SELECT COALESCE(HEX(MESSAGE_KEY), ''), COALESCE(MESSAGE_ID, ''), COALESCE(MESSAGE_TYPE, ''), SEVERITY, COALESCE(MESSAGE_TEXT, ''), COALESCE(FROM_USER, ''), COALESCE(FROM_JOB, ''), COALESCE(CAST(MESSAGE_TIMESTAMP AS VARCHAR(32)), '') \
-                 FROM TABLE(QSYS2.MESSAGE_QUEUE_INFO(QUEUE_LIBRARY => '{lib}', QUEUE_NAME => '{q}')) \
+                "SELECT COALESCE(HEX(MESSAGE_KEY), ''), COALESCE(MESSAGE_ID, ''), COALESCE(MESSAGE_TYPE, ''), SEVERITY, COALESCE(MESSAGE_TEXT, ''), COALESCE(MESSAGE_SECOND_LEVEL_TEXT, ''), COALESCE(REPLY_STATUS, ''), COALESCE(FROM_USER, ''), COALESCE(FROM_JOB, ''), COALESCE(CAST(MESSAGE_TIMESTAMP AS VARCHAR(32)), '') \
+                 FROM TABLE(QSYS2.MESSAGE_QUEUE_INFO(QUEUE_LIBRARY => '{lib}', QUEUE_NAME => '{q}')){where_clause} \
                  ORDER BY MESSAGE_TIMESTAMP DESC FETCH FIRST {max_entries} ROWS ONLY"
             );
             let sql = make_sql_text(&query)?;
@@ -2971,9 +3905,11 @@ pub(in crate::application) async fn messages_list(
                             message_type: cell_to_string(batch.cell(r, 2)),
                             severity: cell_to_i64(batch.cell(r, 3)),
                             text: cell_to_string(batch.cell(r, 4)),
-                            from_user: cell_to_string(batch.cell(r, 5)),
-                            from_job: cell_to_string(batch.cell(r, 6)),
-                            timestamp: cell_to_string(batch.cell(r, 7)),
+                            second_level_text: cell_to_string(batch.cell(r, 5)),
+                            reply_status: cell_to_string(batch.cell(r, 6)),
+                            from_user: cell_to_string(batch.cell(r, 7)),
+                            from_job: cell_to_string(batch.cell(r, 8)),
+                            timestamp: cell_to_string(batch.cell(r, 9)),
                         });
                     }
                     if batch.state() != FetchState::More || batch.row_count() == 0 {
@@ -3006,7 +3942,14 @@ struct MessageSendRequest {
     credentials: HostCredentials,
     #[serde(default)]
     library: Option<String>,
-    queue: String,
+    #[serde(default)]
+    queue: Option<String>,
+    #[serde(default)]
+    to_user: Option<String>,
+    #[serde(default)]
+    reply_library: Option<String>,
+    #[serde(default)]
+    reply_queue: Option<String>,
     text: String,
     #[serde(default)]
     inquiry: bool,
@@ -3095,6 +4038,45 @@ fn validate_msg_key_hex(hex: &str) -> Result<String, ApiError> {
     Ok(trimmed.to_ascii_uppercase())
 }
 
+fn validate_tousr(user: &str) -> Result<String, ApiError> {
+    let upper = user.trim().to_ascii_uppercase();
+    match upper.as_str() {
+        "*SYSOPR" | "*ALLACT" | "*REQUESTER" => Ok(upper),
+        other => Ok(ObjectName::new(other)
+            .map_err(|_| ApiError::BadRequest)?
+            .expose()
+            .to_owned()),
+    }
+}
+
+fn build_sndmsg_command(req: &MessageSendRequest) -> Result<String, ApiError> {
+    if req.text.is_empty() {
+        return Err(ApiError::BadRequest);
+    }
+    let msg = quote_cl_string(&req.text)?;
+    let target = match (req.to_user.as_deref(), req.queue.as_deref()) {
+        (Some(user), None) => {
+            let u = validate_tousr(user)?;
+            format!("TOUSR({u})")
+        }
+        (None, Some(queue)) => {
+            let (lib, q) = validate_msgq_target(req.library.as_deref().unwrap_or("*LIBL"), queue)?;
+            format!("TOMSGQ({lib}/{q})")
+        }
+        _ => return Err(ApiError::BadRequest),
+    };
+    let msgtype = if req.inquiry { "*INQ" } else { "*INFO" };
+    let rpymsgq = match (req.reply_queue.as_deref(), req.reply_library.as_deref()) {
+        (Some(rq), rlib) => {
+            let (lib, q) = validate_msgq_target(rlib.unwrap_or("*LIBL"), rq)?;
+            format!(" RPYMSGQ({lib}/{q})")
+        }
+        (None, Some(_)) => return Err(ApiError::BadRequest),
+        (None, None) => String::new(),
+    };
+    Ok(format!("SNDMSG MSG({msg}) {target} MSGTYPE({msgtype}){rpymsgq}"))
+}
+
 pub(in crate::application) async fn messages_send(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
@@ -3106,21 +4088,13 @@ pub(in crate::application) async fn messages_send(
         request,
         |req: &MessageSendRequest| {
             let _ = resolve_timeout(req.timeout_ms)?;
-            let lib = req.library.as_deref().unwrap_or("*LIBL");
-            let _ = validate_msgq_target(lib, &req.queue)?;
-            if req.text.is_empty() {
-                return Err(ApiError::BadRequest.into());
-            }
-            let _ = quote_cl_string(&req.text)?;
+            let _ = build_sndmsg_command(req)?;
             let use_stored = req.credentials.validate()?;
             Ok((req.system.clone(), req.selection.clone(), use_stored))
         },
         |req, target| async move {
             let timeout = resolve_timeout(req.timeout_ms)?;
-            let (lib, q) = validate_msgq_target(req.library.as_deref().unwrap_or("*LIBL"), &req.queue)?;
-            let msg = quote_cl_string(&req.text)?;
-            let msgtype = if req.inquiry { "*INQ" } else { "*INFO" };
-            let cl = format!("SNDMSG MSG({msg}) TOMSGQ({lib}/{q}) MSGTYPE({msgtype})");
+            let cl = build_sndmsg_command(&req)?;
             run_cl_action(target, req.ports.as_ref(), req.credentials, timeout, cl).await
         },
     )
@@ -3210,7 +4184,7 @@ pub(in crate::application) async fn messages_remove(
 }
 
 // ---------------------------------------------------------------------------
-// 25. POST /api/host/upload (Bounded CSV/TSV batch INSERT into IBM i table)
+// 25. POST /api/host/upload (Bounded CSV/TSV or JSON batch INSERT into IBM i table)
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -3225,15 +4199,43 @@ struct SqlUploadRequest {
     credentials: HostCredentials,
     library: String,
     table: String,
-    csv: String,
+    #[serde(default)]
+    csv: Option<String>,
     #[serde(default)]
     delimiter: Option<char>,
+    #[serde(default)]
+    header: Option<Vec<String>>,
+    #[serde(default)]
+    rows: Option<Vec<Vec<String>>>,
+    #[serde(default)]
+    empty_as_null: Option<bool>,
+}
+
+#[derive(Serialize)]
+struct SqlUploadUncertainRange {
+    start: usize,
+    end: usize,
+}
+
+#[derive(Serialize)]
+struct SqlUploadErrorDetail {
+    code: &'static str,
+    message: &'static str,
+    kind: &'static str,
+    phase: &'static str,
+    delivery: &'static str,
 }
 
 #[derive(Serialize)]
 struct SqlUploadResponse {
     committed_rows: usize,
     columns: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    uncertain_range: Option<SqlUploadUncertainRange>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    statement_closed: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<SqlUploadErrorDetail>,
 }
 
 fn validate_sql_ident(name: &str) -> Result<String, ApiError> {
@@ -3249,6 +4251,44 @@ fn validate_sql_ident(name: &str) -> Result<String, ApiError> {
     Ok(trimmed)
 }
 
+fn resolve_upload_table(
+    req: &SqlUploadRequest,
+) -> Result<(Vec<String>, Vec<Vec<String>>), ApiError> {
+    let limits = ImportLimits::default();
+    let (raw_headers, rows) = match (req.csv.as_deref(), req.header.as_ref(), req.rows.as_ref()) {
+        (Some(csv), None, None) => {
+            let delim = req.delimiter.unwrap_or(',');
+            let parsed =
+                parse_delimited_import(csv, delim, limits).map_err(|_| ApiError::BadRequest)?;
+            (parsed.headers, parsed.rows)
+        }
+        (None, Some(header), Some(rows)) => {
+            if header.is_empty() || header.len() > limits.max_columns || rows.len() > limits.max_rows
+            {
+                return Err(ApiError::BadRequest);
+            }
+            for row in rows {
+                if row.len() != header.len() {
+                    return Err(ApiError::BadRequest);
+                }
+                if row.iter().any(|cell| cell.len() > limits.max_cell_bytes) {
+                    return Err(ApiError::BadRequest);
+                }
+            }
+            (header.clone(), rows.clone())
+        }
+        _ => return Err(ApiError::BadRequest),
+    };
+    if raw_headers.is_empty() {
+        return Err(ApiError::BadRequest);
+    }
+    let mut cols = Vec::with_capacity(raw_headers.len());
+    for h in &raw_headers {
+        cols.push(validate_sql_ident(h)?);
+    }
+    Ok((cols, rows))
+}
+
 pub(in crate::application) async fn sql_upload(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
@@ -3262,15 +4302,7 @@ pub(in crate::application) async fn sql_upload(
             let _ = resolve_timeout(req.timeout_ms)?;
             let _ = validate_sql_ident(&req.library)?;
             let _ = validate_sql_ident(&req.table)?;
-            let delim = req.delimiter.unwrap_or(',');
-            let parsed = parse_delimited_import(&req.csv, delim, ImportLimits::default())
-                .map_err(|_| ApiError::BadRequest)?;
-            if parsed.headers.is_empty() {
-                return Err(ApiError::BadRequest.into());
-            }
-            for h in &parsed.headers {
-                let _ = validate_sql_ident(h)?;
-            }
+            let _ = resolve_upload_table(req)?;
             let use_stored = req.credentials.validate()?;
             Ok((req.system.clone(), req.selection.clone(), use_stored))
         },
@@ -3278,13 +4310,8 @@ pub(in crate::application) async fn sql_upload(
             let timeout = resolve_timeout(req.timeout_ms)?;
             let lib = validate_sql_ident(&req.library)?;
             let table = validate_sql_ident(&req.table)?;
-            let delim = req.delimiter.unwrap_or(',');
-            let parsed = parse_delimited_import(&req.csv, delim, ImportLimits::default())
-                .map_err(|_| ApiError::BadRequest)?;
-            let mut cols = Vec::with_capacity(parsed.headers.len());
-            for h in &parsed.headers {
-                cols.push(validate_sql_ident(h)?);
-            }
+            let empty_as_null = req.empty_as_null.unwrap_or(true);
+            let (cols, parsed_rows) = resolve_upload_table(&req)?;
             let placeholders = vec!["?"; cols.len()].join(", ");
             let insert_str = format!(
                 "INSERT INTO {lib}.{table} ({}) VALUES ({placeholders})",
@@ -3299,12 +4326,14 @@ pub(in crate::application) async fn sql_upload(
             let mut work = exec_budget
                 .operation(&mut session)
                 .map_err(|_| ApiError::Unavailable)?;
-            let mut sql_rows = Vec::with_capacity(parsed.rows.len());
-            for row in parsed.rows {
+            let mut sql_rows = Vec::with_capacity(parsed_rows.len());
+            for row in parsed_rows {
                 let mut vals = Vec::with_capacity(row.len());
                 for cell in row {
-                    if cell.is_empty() {
-                        vals.push(SqlValue::null(&ledger, &mut work).map_err(|_| ApiError::BadRequest)?);
+                    if empty_as_null && cell.is_empty() {
+                        vals.push(
+                            SqlValue::null(&ledger, &mut work).map_err(|_| ApiError::BadRequest)?,
+                        );
                     } else {
                         vals.push(
                             SqlValue::text(cell, &ledger, &mut work)
@@ -3337,8 +4366,52 @@ pub(in crate::application) async fn sql_upload(
                 Ok(r) => Ok(SqlUploadResponse {
                     committed_rows: r.committed_rows,
                     columns: cols,
+                    uncertain_range: None,
+                    statement_closed: Some(r.statement_closed),
+                    error: None,
                 }),
-                Err(err) => Err(HostApiError::from(err.failure)),
+                Err(err) => {
+                    // Preserve partial non-rollbackable write progress (`committed_rows` and
+                    // `uncertain_range`) alongside the structured error so callers never lose
+                    // visibility into committed rows.
+                    let mapped = HostApiError::from(&err.failure);
+                    let error_detail = match mapped {
+                        HostApiError::Host {
+                            code,
+                            message,
+                            kind,
+                            phase,
+                            delivery,
+                            ..
+                        } => SqlUploadErrorDetail {
+                            code,
+                            message,
+                            kind,
+                            phase,
+                            delivery,
+                        },
+                        _ => SqlUploadErrorDetail {
+                            code: "HOST_ERROR",
+                            message: "一括挿入の途中でエラーが発生しました",
+                            kind: "batch_insert_failed",
+                            phase: "execute",
+                            delivery: "possibly_sent",
+                        },
+                    };
+                    let uncertain_range = err.report.uncertain_range.map(|r| {
+                        SqlUploadUncertainRange {
+                            start: *r.start(),
+                            end: *r.end(),
+                        }
+                    });
+                    Ok(SqlUploadResponse {
+                        committed_rows: err.report.committed_rows,
+                        columns: cols,
+                        uncertain_range,
+                        statement_closed: Some(err.report.statement_closed),
+                        error: Some(error_detail),
+                    })
+                }
             }
         },
     )
@@ -3346,7 +4419,7 @@ pub(in crate::application) async fn sql_upload(
 }
 
 // ---------------------------------------------------------------------------
-// 26. POST /api/host/command/template (QCDRCMDD CL command definition retrieval)
+// 26. POST /api/host/command/template & POST /api/host/command/run (QCDRCMDD)
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -3369,6 +4442,12 @@ struct CommandParamView {
     keyword: String,
     value_type: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    prompt: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    length: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    position: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     min: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     max: Option<u32>,
@@ -3382,7 +4461,33 @@ struct CommandParamView {
 struct CommandTemplateResponse {
     command: String,
     library: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    prompt: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_positional: Option<u32>,
     parameters: Vec<CommandParamView>,
+}
+
+fn collect_definition_choices(node: &DefinitionNode<'_>, out: &mut Vec<String>) {
+    for child in node.children() {
+        match child.kind() {
+            DefElementKind::Value => {
+                if let Some(val) = child.expose_value() {
+                    let s = val.to_owned();
+                    if !out.contains(&s) {
+                        out.push(s);
+                    }
+                }
+            }
+            DefElementKind::SpecialValues
+            | DefElementKind::SingleValues
+            | DefElementKind::Values
+            | DefElementKind::ChoiceProgramValues => {
+                collect_definition_choices(&child, out);
+            }
+            _ => {}
+        }
+    }
 }
 
 fn parse_command_name(library: Option<&str>, command: &str) -> Result<CommandName, HostApiError> {
@@ -3429,22 +4534,46 @@ pub(in crate::application) async fn command_template(
                     return Err(ApiError::Unavailable.into());
                 }
             };
+            let cmd_node = def.command();
+            let prompt = cmd_node
+                .xml()
+                .attribute("Prompt")
+                .map(|a| a.expose_value().to_owned());
+            let max_positional = cmd_node
+                .xml()
+                .attribute("MaxPos")
+                .and_then(|a| a.expose_value().parse::<u32>().ok());
             let parameters = def
                 .parameters()
-                .filter_map(|p| {
+                .enumerate()
+                .filter_map(|(idx, p)| {
                     let kw = p.expose_keyword()?.to_owned();
                     let value_type = p
                         .value_type()
                         .map(|t| format!("{t:?}").to_ascii_lowercase())
                         .unwrap_or_else(|| "char".to_owned());
-                    let default_value = p.expose_value().map(str::to_owned);
-                    let choices = p
-                        .children()
-                        .filter_map(|c| c.expose_value().map(str::to_owned))
-                        .collect();
+                    let default_value = p
+                        .xml()
+                        .attribute("Dft")
+                        .map(|a| a.expose_value().to_owned());
+                    let param_prompt = p
+                        .xml()
+                        .attribute("Prompt")
+                        .map(|a| a.expose_value().to_owned());
+                    let length = p.length().map(|l| l.units);
+                    let position = p
+                        .xml()
+                        .attribute("PosNbr")
+                        .and_then(|a| a.expose_value().parse::<u32>().ok())
+                        .or_else(|| u32::try_from(idx + 1).ok());
+                    let mut choices = Vec::new();
+                    collect_definition_choices(&p, &mut choices);
                     Some(CommandParamView {
                         keyword: kw,
                         value_type,
+                        prompt: param_prompt,
+                        length,
+                        position,
                         min: p.minimum(),
                         max: p.maximum(),
                         default_value,
@@ -3455,10 +4584,204 @@ pub(in crate::application) async fn command_template(
             let response = CommandTemplateResponse {
                 command: def.expose_command_name().to_owned(),
                 library: def.expose_command_library().to_owned(),
+                prompt,
+                max_positional,
                 parameters,
             };
             let _ = cmd.close().await;
             Ok(response)
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandRunRequest {
+    system: Identifier,
+    #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
+    selection: settings::Selection,
+    #[serde(default)]
+    ports: Option<PortOverrides>,
+    timeout_ms: Option<u64>,
+    credentials: HostCredentials,
+    command: String,
+    #[serde(default)]
+    library: Option<String>,
+    #[serde(default)]
+    arguments: Vec<CommandRunArg>,
+    #[serde(default)]
+    message_option: Option<MsgOpt>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandRunArg {
+    keyword: String,
+    value: CommandArgValue,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CommandArgValue {
+    Typed(TypedClValue),
+    Raw(JsonValue),
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum TypedClValue {
+    Text { value: String },
+    Name { value: String },
+    Special { value: String },
+    Integer { value: i64 },
+    Decimal { value: String },
+    Qualified { values: Vec<CommandArgValue> },
+    List { values: Vec<CommandArgValue> },
+    Elements { values: Vec<CommandArgValue> },
+}
+
+#[derive(Serialize)]
+struct CommandRunResponse {
+    return_code: u16,
+    disposition: &'static str,
+    messages: Vec<CommandMessageView>,
+}
+
+fn build_cl_value(val: &CommandArgValue, budget: &mut Budget) -> Result<ClValue, ApiError> {
+    match val {
+        CommandArgValue::Typed(typed) => match typed {
+            TypedClValue::Text { value } => {
+                ClValue::text(value.clone(), budget).map_err(|_| ApiError::BadRequest)
+            }
+            TypedClValue::Name { value } => {
+                ClValue::name(value.clone(), budget).map_err(|_| ApiError::BadRequest)
+            }
+            TypedClValue::Special { value } => {
+                ClValue::special(value.clone(), budget).map_err(|_| ApiError::BadRequest)
+            }
+            TypedClValue::Integer { value } => {
+                ClValue::integer(*value, budget).map_err(|_| ApiError::BadRequest)
+            }
+            TypedClValue::Decimal { value } => {
+                let dec = Decimal::parse(value.clone()).map_err(|_| ApiError::BadRequest)?;
+                ClValue::decimal(dec, budget).map_err(|_| ApiError::BadRequest)
+            }
+            TypedClValue::Qualified { values } => {
+                let items = values
+                    .iter()
+                    .map(|v| build_cl_value(v, budget))
+                    .collect::<Result<Vec<_>, _>>()?;
+                ClValue::qualified(items, budget).map_err(|_| ApiError::BadRequest)
+            }
+            TypedClValue::List { values } => {
+                let items = values
+                    .iter()
+                    .map(|v| build_cl_value(v, budget))
+                    .collect::<Result<Vec<_>, _>>()?;
+                ClValue::list(items, budget).map_err(|_| ApiError::BadRequest)
+            }
+            TypedClValue::Elements { values } => {
+                let items = values
+                    .iter()
+                    .map(|v| build_cl_value(v, budget))
+                    .collect::<Result<Vec<_>, _>>()?;
+                ClValue::elements(items, budget).map_err(|_| ApiError::BadRequest)
+            }
+        },
+        CommandArgValue::Raw(raw) => match raw {
+            JsonValue::String(s) => {
+                if s.starts_with('*') {
+                    ClValue::special(s.clone(), budget)
+                        .or_else(|_| ClValue::text(s.clone(), budget))
+                        .map_err(|_| ApiError::BadRequest)
+                } else {
+                    ClValue::text(s.clone(), budget).map_err(|_| ApiError::BadRequest)
+                }
+            }
+            JsonValue::Number(n) => {
+                if let Some(i) = n.as_i64() {
+                    ClValue::integer(i, budget).map_err(|_| ApiError::BadRequest)
+                } else {
+                    let dec = Decimal::parse(n.to_string()).map_err(|_| ApiError::BadRequest)?;
+                    ClValue::decimal(dec, budget).map_err(|_| ApiError::BadRequest)
+                }
+            }
+            JsonValue::Array(arr) => {
+                let items = arr
+                    .iter()
+                    .map(|v| build_cl_value(&CommandArgValue::Raw(v.clone()), budget))
+                    .collect::<Result<Vec<_>, _>>()?;
+                ClValue::list(items, budget).map_err(|_| ApiError::BadRequest)
+            }
+            _ => Err(ApiError::BadRequest),
+        },
+    }
+}
+
+fn build_cl_arguments(args: &[CommandRunArg]) -> Result<Vec<ClArgument>, HostApiError> {
+    let mut budget = Budget::new(ProgramLimits::default());
+    let mut out = Vec::with_capacity(args.len());
+    for arg in args {
+        let val = build_cl_value(&arg.value, &mut budget)?;
+        let cl_arg = ClArgument::new(arg.keyword.to_ascii_uppercase(), val, &mut budget)
+            .map_err(|_| ApiError::BadRequest)?;
+        out.push(cl_arg);
+    }
+    Ok(out)
+}
+
+pub(in crate::application) async fn command_run(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Response {
+    execute_host_op(
+        api,
+        access,
+        request,
+        |req: &CommandRunRequest| {
+            let _ = resolve_timeout(req.timeout_ms)?;
+            let _ = parse_command_name(req.library.as_deref(), &req.command)?;
+            let _ = build_cl_arguments(&req.arguments)?;
+            let use_stored = req.credentials.validate()?;
+            Ok((req.system.clone(), req.selection.clone(), use_stored))
+        },
+        |req, target| async move {
+            let timeout = resolve_timeout(req.timeout_ms)?;
+            let cmd_name = parse_command_name(req.library.as_deref(), &req.command)?;
+            let cl_args = build_cl_arguments(&req.arguments)?;
+            let client =
+                build_client(&target, req.ports.as_ref(), Some(Service::Command), timeout)?;
+            let credentials = req.credentials.into_credentials(target.stored_password)?;
+            let conn = client.connect(Service::Command, credentials, None).await?;
+            let options = CommandOptions::default()
+                .with_timeout(timeout)
+                .map_err(|_| ApiError::BadRequest)?;
+            let mut cmd = CommandClient::open(conn, options).await?;
+            let reply = cmd
+                .run_defined(cmd_name, cl_args, into_message_option(req.message_option))
+                .await?;
+            let disposition = match reply.disposition() {
+                ReplyDisposition::Ready => "ready",
+                ReplyDisposition::Closed => "closed",
+            };
+            if matches!(reply.build_result(), Some(Err(_))) {
+                let _ = cmd.close().await;
+                return Err(ApiError::BadRequest.into());
+            }
+            let Some(exec) = reply.execution() else {
+                let _ = cmd.close().await;
+                return Err(ApiError::Unavailable.into());
+            };
+            let return_code = exec.reply().return_code();
+            let messages = collect_messages(exec.reply());
+            let _ = cmd.close().await;
+            Ok(CommandRunResponse {
+                return_code,
+                disposition,
+                messages,
+            })
         },
     )
     .await

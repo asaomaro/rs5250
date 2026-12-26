@@ -208,11 +208,13 @@ impl Api {
 #[derive(Clone, Copy, Debug)]
 pub(super) enum ApiError {
     BadRequest,
+    InvalidPassword,
     InvalidBoundary,
     Unauthorized,
     Forbidden,
     Missing,
     Conflict,
+    DuplicateIdentifier,
     MissingKey,
     PrinterBusy,
     StaleJob,
@@ -229,15 +231,13 @@ impl From<Error> for ApiError {
             Error::AccountMissing | Error::Settings(SettingsError::SettingsNotFound) => {
                 Self::Missing
             }
-            Error::Conflict
-            | Error::Settings(SettingsError::DuplicateIdentifier | SettingsError::InvalidStorage) => {
-                Self::Conflict
-            }
+            Error::Settings(SettingsError::DuplicateIdentifier) => Self::DuplicateIdentifier,
+            Error::Conflict | Error::Settings(SettingsError::InvalidStorage) => Self::Conflict,
             Error::Settings(SettingsError::MissingKey) => Self::MissingKey,
             Error::Capacity | Error::Settings(SettingsError::StorageLimit) => Self::Capacity,
+            Error::Settings(SettingsError::InvalidPassword) => Self::InvalidPassword,
             Error::Settings(
-                SettingsError::InvalidPassword
-                | SettingsError::InvalidIdentifier
+                SettingsError::InvalidIdentifier
                 | SettingsError::InvalidHost
                 | SettingsError::InvalidPort
                 | SettingsError::InvalidDevicePattern
@@ -263,6 +263,11 @@ impl IntoResponse for ApiError {
                 "INVALID_REQUEST",
                 "要求の形式が不正です",
             ),
+            Self::InvalidPassword => (
+                StatusCode::BAD_REQUEST,
+                "INVALID_REQUEST",
+                "パスワードは15文字以上で入力してください",
+            ),
             Self::InvalidBoundary => (StatusCode::FORBIDDEN, "FORBIDDEN", "要求元を確認できません"),
             Self::Unauthorized => (
                 StatusCode::UNAUTHORIZED,
@@ -283,6 +288,11 @@ impl IntoResponse for ApiError {
                 StatusCode::CONFLICT,
                 "CONFLICT",
                 "現在の設定では変更できません",
+            ),
+            Self::DuplicateIdentifier => (
+                StatusCode::CONFLICT,
+                "CONFLICT",
+                "このIDはすでに登録されています",
             ),
             Self::MissingKey => (
                 StatusCode::CONFLICT,

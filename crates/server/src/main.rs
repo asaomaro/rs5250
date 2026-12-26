@@ -33,12 +33,12 @@ fn main() -> ExitCode {
     }
     if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
         eprintln!(
-            "ts5250-server [--web-root <web-directory>] [--port <0..65535>] [--state-dir <directory>] [--accounts] [--host-ca-der <file>]"
+            "rs5250-server [--web-root <web-directory>] [--port <0..65535>] [--state-dir <directory>] [--accounts] [--host-ca-der <file>]"
         );
-        eprintln!("ts5250-server account-init --state-dir <directory> --user <id>");
-        eprintln!("ts5250-server mcp-stdio [--state-dir <directory>] [--host-ca-der <file>]");
+        eprintln!("rs5250-server account-init --state-dir <directory> --user <id>");
+        eprintln!("rs5250-server mcp-stdio [--state-dir <directory>] [--host-ca-der <file>]");
         eprintln!(
-            "ts5250-server tui --state-dir <directory> --session <id> [--scope personal|shared] [--host-ca-der <file>]"
+            "rs5250-server tui --state-dir <directory> --session <id> [--scope personal|shared] [--host-ca-der <file>]"
         );
         return std::process::ExitCode::SUCCESS;
     }
@@ -141,7 +141,7 @@ fn account_init(input: &[OsString]) -> ExitCode {
 fn mcp_stdio_main(input: &[OsString]) -> ExitCode {
     let options = match mcp_stdio::parse_args(input) {
         Ok(McpStdioArgs::Help) => {
-            eprintln!("ts5250-server mcp-stdio [--state-dir <directory>] [--host-ca-der <file>]");
+            eprintln!("rs5250-server mcp-stdio [--state-dir <directory>] [--host-ca-der <file>]");
             return ExitCode::SUCCESS;
         }
         Ok(McpStdioArgs::Run(options)) => options,
@@ -176,7 +176,7 @@ fn tui_main(input: &[OsString]) -> ExitCode {
     let options = match tui::parse_args(input) {
         Ok(TuiArgs::Help) => {
             eprintln!(
-                "ts5250-server tui --state-dir <directory> --session <id> [--scope personal|shared] [--host-ca-der <file>]"
+                "rs5250-server tui --state-dir <directory> --session <id> [--scope personal|shared] [--host-ca-der <file>]"
             );
             return ExitCode::SUCCESS;
         }

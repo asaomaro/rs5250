@@ -147,7 +147,15 @@ impl Authority {
                         | crate::settings::Actor::Administrator(user)
                 ) if user == id
             );
-            if !self_bearer {
+            let self_password = matches!(
+                (&change, &active.actor),
+                (
+                    AccountChange::SetPassword { id, .. },
+                    crate::settings::Actor::User(user)
+                        | crate::settings::Actor::Administrator(user)
+                ) if user == id
+            );
+            if !self_bearer && !self_password {
                 state.require_admin(actor)?;
             }
             state.revisions.get(change.target()).copied()
@@ -183,7 +191,24 @@ impl Authority {
         prepared: Prepared,
     ) -> Result<AccountUpdate, Error> {
         let mut state = self.state()?;
-        let actor = state.require_admin(actor_id)?;
+        let actor = {
+            let active = state.active(actor_id, std::time::Instant::now())?;
+            let is_self_allowed = matches!(
+                (&prepared, &active.actor),
+                (
+                    Prepared::IssueBearer(_)
+                        | Prepared::RevokeBearer
+                        | Prepared::SetPassword(_),
+                    crate::settings::Actor::User(user)
+                        | crate::settings::Actor::Administrator(user)
+                ) if user == &target.user
+            );
+            if is_self_allowed {
+                active
+            } else {
+                state.require_admin(actor_id)?
+            }
+        };
         let affects_actor = target.includes(actor);
         if affects_actor && matches!(prepared, Prepared::IssueBearer(_)) {
             return Err(Error::Forbidden);

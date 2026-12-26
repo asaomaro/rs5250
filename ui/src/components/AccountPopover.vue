@@ -19,6 +19,11 @@ const error = ref("");
 const copied = ref(false);
 const serverVersion = ref("");
 
+const newPassword = ref("");
+const pwBusy = ref(false);
+const pwError = ref("");
+const pwSuccess = ref("");
+
 onMounted(() => {
   void authStore.refresh();
   void new NativeApi()
@@ -72,6 +77,43 @@ async function copy(): Promise<void> {
     /* クリップボード不可環境では無視 */
   }
 }
+
+async function changePassword(): Promise<void> {
+  pwError.value = "";
+  pwSuccess.value = "";
+  if (newPassword.value.length < 15) {
+    pwError.value = "パスワードは 15 文字以上で入力してください";
+    return;
+  }
+  pwBusy.value = true;
+  try {
+    const res = await fetch("/api/me/password", {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: newPassword.value })
+    });
+    if (!res.ok && res.status !== 204) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+      throw new Error(body.error ?? body.code ?? `HTTP ${res.status}`);
+    }
+    newPassword.value = "";
+    pwSuccess.value = "パスワードを変更しました";
+  } catch (e) {
+    pwError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    pwBusy.value = false;
+  }
+}
+
+async function logout(): Promise<void> {
+  error.value = "";
+  try {
+    await authStore.logout();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  }
+}
 </script>
 
 <template>
@@ -109,9 +151,28 @@ async function copy(): Promise<void> {
         <p v-if="error" class="err" role="alert">{{ error }}</p>
       </section>
 
+      <section class="password">
+        <div class="title">パスワード変更</div>
+        <form class="pw-form" @submit.prevent="changePassword">
+          <input
+            v-model="newPassword"
+            type="password"
+            minlength="15"
+            placeholder="新しいパスワード（15文字以上）"
+            autocomplete="new-password"
+            required
+          />
+          <button class="ghost" type="submit" :disabled="pwBusy">
+            {{ pwBusy ? "変更中…" : "パスワードを変更" }}
+          </button>
+        </form>
+        <p v-if="pwSuccess" class="ok" role="status">{{ pwSuccess }}</p>
+        <p v-if="pwError" class="err" role="alert">{{ pwError }}</p>
+      </section>
+
       <div class="foot">
         <span v-if="serverVersion" class="ver">{{ serverVersion }}</span>
-        <button class="ghost" @click="authStore.logout()">ログアウト</button>
+        <button class="ghost" @click="logout">ログアウト</button>
       </div>
     </div>
   </div>
@@ -196,6 +257,30 @@ async function copy(): Promise<void> {
 .token-actions {
   display: flex;
   gap: 8px;
+}
+.password {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.pw-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.pw-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.ok {
+  color: var(--t-green, #2e7d32);
+  font-size: 12px;
+  margin: 4px 0 0;
 }
 .foot {
   border-top: 1px solid var(--border);

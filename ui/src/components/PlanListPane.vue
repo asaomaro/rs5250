@@ -94,7 +94,7 @@ function download(): void {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = "ts5250-plans.json";
+  a.download = "rs5250-plans.json";
   a.click();
   URL.revokeObjectURL(url);
 }

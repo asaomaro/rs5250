@@ -83,9 +83,42 @@ pub struct MacroSummary {
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(super) struct PlainMacroPayload {
+    pub plain: Vec<u8>,
+}
+
+/// Macros containing secrets are sealed with the master key; non-secret macros may be stored unsealed.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub(super) enum StoredMacroPayload {
+    Sealed(Sealed),
+    Plain(PlainMacroPayload),
+}
+
+impl StoredMacroPayload {
+    pub(super) fn is_sealed(&self) -> bool {
+        matches!(self, Self::Sealed(_))
+    }
+
+    pub(super) fn validate(&self, limit: usize) -> Result<(), SettingsError> {
+        match self {
+            Self::Sealed(sealed) => sealed.validate(limit),
+            Self::Plain(plain) => {
+                if plain.plain.len() <= limit {
+                    Ok(())
+                } else {
+                    Err(SettingsError::InvalidStorage)
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct MacroRecord {
     pub summary: MacroSummary,
-    pub payload: Sealed,
+    pub payload: StoredMacroPayload,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -124,7 +157,7 @@ impl PersonalStates {
                 record.payload.validate(MAX_MACRO_BYTES)?;
             }
         }
-        if self.has_macros() != self.key_check.is_some() {
+        if self.has_sealed_macros() != self.key_check.is_some() {
             return Err(SettingsError::InvalidStorage);
         }
         if let Some(check) = &self.key_check {
@@ -133,8 +166,10 @@ impl PersonalStates {
         Ok(())
     }
 
-    pub fn has_macros(&self) -> bool {
-        self.entries.iter().any(|entry| !entry.macros.is_empty())
+    pub fn has_sealed_macros(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|entry| entry.macros.iter().any(|record| record.payload.is_sealed()))
     }
 
     pub fn entry(&self, owner: &Owner) -> Option<&PersonalState> {

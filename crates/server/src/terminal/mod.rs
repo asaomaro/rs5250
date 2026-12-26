@@ -327,14 +327,30 @@ pub(crate) enum Error {
 
 impl IntoResponse for Error {
     fn into_response(self) -> Response {
-        let (status, code) = match self {
-            Self::Invalid => (StatusCode::BAD_REQUEST, "INVALID_INPUT"),
-            Self::Missing => (StatusCode::NOT_FOUND, "CONNECTION_NOT_FOUND"),
-            Self::Busy => (StatusCode::CONFLICT, "BUSY"),
-            Self::Stale => (StatusCode::CONFLICT, "STALE_DISPLAY"),
-            Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "UNAVAILABLE"),
+        let (status, code, message) = match self {
+            Self::Invalid => (
+                StatusCode::BAD_REQUEST,
+                "INVALID_INPUT",
+                "入力の形式が不正です",
+            ),
+            Self::Missing => (
+                StatusCode::NOT_FOUND,
+                "CONNECTION_NOT_FOUND",
+                "指定された端末接続が見つかりません",
+            ),
+            Self::Busy => (StatusCode::CONFLICT, "BUSY", "端末は現在処理中です"),
+            Self::Stale => (
+                StatusCode::CONFLICT,
+                "STALE_DISPLAY",
+                "画面が更新されたため操作を再試行してください",
+            ),
+            Self::Unavailable => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "UNAVAILABLE",
+                "現在この端末操作を完了できません",
+            ),
         };
-        response(status, json!({ "error": code }))
+        response(status, json!({ "error": message, "code": code }))
     }
 }
 

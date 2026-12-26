@@ -27,7 +27,7 @@
       },
       {
         "command": "rs5250.openConnection",
-        "title": "rs5250: New Display Connection"
+        "title": "rs5250: New Connection"
       }
     ],
     "menus": {
@@ -79,7 +79,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Optional override path to the native ts5250-server executable. Leave empty to use the bundled native binary."
+          "description": "Optional override path to the native rs5250-server executable. Leave empty to use the bundled native binary."
         }
       }
     }

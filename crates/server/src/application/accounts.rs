@@ -8,7 +8,7 @@ use axum::{
     extract::{Path, Request, State, rejection::PathRejection},
     http::{Method, StatusCode},
     response::{IntoResponse, Response},
-    routing::{delete, get, patch, post},
+    routing::{delete, get, patch, post, put},
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
@@ -25,6 +25,10 @@ pub(super) fn routes(api: Api) -> Router {
             post(change_bearer).delete(change_bearer),
         )
         .route("/me/token", post(change_my_bearer).delete(change_my_bearer))
+        .route(
+            "/me/password",
+            put(change_my_password).patch(change_my_password),
+        )
         .with_state(api)
 }
 
@@ -67,9 +71,11 @@ async fn create(
     request: Request,
 ) -> Result<Response, ApiError> {
     let actor = administrator(&api, access)?;
+    let actor_identity = api.authority.actor(&actor)?;
     let NewAccount { id, role, password } = decode(request).await?;
-    update(
-        api,
+    let target_id = id.as_str().to_owned();
+    let res = update(
+        api.clone(),
         actor,
         AccountChange::Create {
             id,
@@ -77,7 +83,9 @@ async fn create(
             password: Zeroizing::new(password.into_bytes()),
         },
     )
-    .await
+    .await;
+    record_account_audit(&api, &actor_identity, "account.create", target_id, &res);
+    res
 }
 
 type AccountPath = Result<Path<Identifier>, PathRejection>;
@@ -99,9 +107,13 @@ async fn set_role(
     request: Request,
 ) -> Result<Response, ApiError> {
     let actor = administrator(&api, access)?;
+    let actor_identity = api.authority.actor(&actor)?;
     let id = account_id(id)?;
+    let target_id = id.as_str().to_owned();
     let NewRole { role } = decode(request).await?;
-    update(api, actor, AccountChange::SetRole { id, role }).await
+    let res = update(api.clone(), actor, AccountChange::SetRole { id, role }).await;
+    record_account_audit(&api, &actor_identity, "account.role", target_id, &res);
+    res
 }
 
 #[derive(Deserialize)]
@@ -117,17 +129,21 @@ async fn set_password(
     request: Request,
 ) -> Result<Response, ApiError> {
     let actor = administrator(&api, access)?;
+    let actor_identity = api.authority.actor(&actor)?;
     let id = account_id(id)?;
+    let target_id = id.as_str().to_owned();
     let NewPassword { password } = decode(request).await?;
-    update(
-        api,
+    let res = update(
+        api.clone(),
         actor,
         AccountChange::SetPassword {
             id,
             password: Zeroizing::new(password.into_bytes()),
         },
     )
-    .await
+    .await;
+    record_account_audit(&api, &actor_identity, "account.password", target_id, &res);
+    res
 }
 
 async fn remove(
@@ -136,14 +152,12 @@ async fn remove(
     id: AccountPath,
 ) -> Result<Response, ApiError> {
     let actor = administrator(&api, access)?;
-    update(
-        api,
-        actor,
-        AccountChange::Delete {
-            id: account_id(id)?,
-        },
-    )
-    .await
+    let actor_identity = api.authority.actor(&actor)?;
+    let id = account_id(id)?;
+    let target_id = id.as_str().to_owned();
+    let res = update(api.clone(), actor, AccountChange::Delete { id }).await;
+    record_account_audit(&api, &actor_identity, "account.delete", target_id, &res);
+    res
 }
 
 async fn change_bearer(
@@ -153,13 +167,17 @@ async fn change_bearer(
     method: Method,
 ) -> Result<Response, ApiError> {
     let actor = administrator(&api, access)?;
+    let actor_identity = api.authority.actor(&actor)?;
     let id = account_id(id)?;
-    let change = if method == Method::POST {
-        AccountChange::IssueBearer { id }
+    let target_id = id.as_str().to_owned();
+    let (action, change) = if method == Method::POST {
+        ("account.bearer.issue", AccountChange::IssueBearer { id })
     } else {
-        AccountChange::RevokeBearer { id }
+        ("account.bearer.revoke", AccountChange::RevokeBearer { id })
     };
-    update(api, actor, change).await
+    let res = update(api.clone(), actor, change).await;
+    record_account_audit(&api, &actor_identity, action, target_id, &res);
+    res
 }
 
 /// Self-service Bearer token issue/rotate (`POST /api/me/token`) and revoke (`DELETE /api/me/token`).
@@ -169,16 +187,64 @@ async fn change_my_bearer(
     method: Method,
 ) -> Result<Response, ApiError> {
     let principal = access.require()?;
-    let id = match api.authority.actor(&principal)? {
-        Actor::User(id) | Actor::Administrator(id) => id,
+    let actor_identity = api.authority.actor(&principal)?;
+    let id = match &actor_identity {
+        Actor::User(id) | Actor::Administrator(id) => id.clone(),
         Actor::Local => return Err(ApiError::Forbidden),
     };
-    let change = if method == Method::POST {
-        AccountChange::IssueBearer { id }
+    let target_id = id.as_str().to_owned();
+    let (action, change) = if method == Method::POST {
+        ("me.bearer.issue", AccountChange::IssueBearer { id })
     } else {
-        AccountChange::RevokeBearer { id }
+        ("me.bearer.revoke", AccountChange::RevokeBearer { id })
     };
-    update(api, principal, change).await
+    let res = update(api.clone(), principal, change).await;
+    record_account_audit(&api, &actor_identity, action, target_id, &res);
+    res
+}
+
+/// Self-service password change (`PUT /api/me/password` and `PATCH /api/me/password`).
+async fn change_my_password(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let principal = access.require()?;
+    let actor_identity = api.authority.actor(&principal)?;
+    let id = match &actor_identity {
+        Actor::User(id) | Actor::Administrator(id) => id.clone(),
+        Actor::Local => return Err(ApiError::Forbidden),
+    };
+    let NewPassword { password } = decode(request).await?;
+    let password_bytes = Zeroizing::new(password.into_bytes());
+    crate::settings::accounts::validate_password(&password_bytes)
+        .map_err(|_| ApiError::BadRequest)?;
+    let target_id = id.as_str().to_owned();
+    let res = update(
+        api.clone(),
+        principal,
+        AccountChange::SetPassword {
+            id,
+            password: password_bytes,
+        },
+    )
+    .await;
+    record_account_audit(&api, &actor_identity, "me.password", target_id, &res);
+    res
+}
+
+fn record_account_audit(
+    api: &Api,
+    actor: &Actor,
+    action: &str,
+    target_id: String,
+    result: &Result<Response, ApiError>,
+) {
+    let outcome = match result {
+        Ok(resp) if resp.status().is_success() => "ok",
+        _ => "error",
+    };
+    api.audit.record(actor, action, Some(target_id), outcome);
 }
 
 fn administrator(api: &Api, access: Access) -> Result<Principal, ApiError> {

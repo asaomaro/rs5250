@@ -6,12 +6,14 @@
 import { reactive } from "vue";
 import type { PrinterRow, ServiceState, WatchKind, WatchRow } from "@ts5250/server";
 import { parseSettingsRef } from "../native/settings.js";
+import { systemsStore } from "./systems.js";
 
 interface NativePrinterItem {
   handle?: string;
   id?: string;
   ref?: string;
   session_ref?: string;
+  session?: string;
   label?: string;
   name?: string;
   device?: string;
@@ -175,7 +177,52 @@ export const servicesStore = reactive({
       ]);
       const printerItems = Array.isArray(pRaw) ? pRaw : (pRaw?.printers ?? []);
       const watchItems = Array.isArray(wRaw?.watches) ? wRaw.watches : [];
-      state.printers = printerItems.map(normalizePrinter);
+
+      // 保存済みプリンター設定と稼働中のハンドル一覧を統合し、停止中のプリンターも ref 付きで一覧に出す
+      const savedPrinters = systemsStore.sessions.filter((s) => s.sessionType === "printer");
+      const matchedRunning = new Set<number>();
+      const combinedPrinters: PrinterRow[] = [];
+
+      for (const saved of savedPrinters) {
+        const parsed = parseSettingsRef(saved.ref);
+        const matchIdx = printerItems.findIndex((item, idx) => {
+          if (matchedRunning.has(idx)) return false;
+          if (item.ref === saved.ref || item.session_ref === saved.ref) return true;
+          if (parsed && item.session === parsed.id) return true;
+          if (item.label !== undefined && item.label === saved.name) return true;
+          return false;
+        });
+        const hasOutput = saved.hasOutput ?? Boolean(saved.printer?.autoPdfDir || saved.printer?.autoPrint);
+        if (matchIdx >= 0) {
+          matchedRunning.add(matchIdx);
+          const running = normalizePrinter(printerItems[matchIdx]!, matchIdx);
+          combinedPrinters.push({
+            ...running,
+            ref: saved.ref,
+            name: saved.name,
+            service: saved.service ?? running.service,
+            autoStart: saved.autoStart ?? running.autoStart,
+            hasOutput: hasOutput || running.hasOutput
+          });
+        } else {
+          combinedPrinters.push({
+            ref: saved.ref,
+            name: saved.name,
+            state: "stopped",
+            service: saved.service ?? true,
+            autoStart: saved.autoStart ?? false,
+            hasOutput
+          });
+        }
+      }
+
+      for (let i = 0; i < printerItems.length; i++) {
+        if (!matchedRunning.has(i)) {
+          combinedPrinters.push(normalizePrinter(printerItems[i]!, i));
+        }
+      }
+
+      state.printers = combinedPrinters;
       state.watches = watchItems.map(normalizeWatch);
       state.editable = Boolean(wRaw?.editable ?? (!Array.isArray(pRaw) ? pRaw?.editable : false));
       state.loaded = true;

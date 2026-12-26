@@ -177,7 +177,16 @@ const NAMED: Readonly<Record<string, string>> = {
   PageUp: "PageUp",
   PageDown: "PageDown",
   F1: "F1", F2: "F2", F3: "F3", F4: "F4", F5: "F5", F6: "F6",
-  F7: "F7", F8: "F8", F9: "F9", F10: "F10", F11: "F11", F12: "F12"
+  F7: "F7", F8: "F8", F9: "F9", F10: "F10", F11: "F11", F12: "F12",
+  F13: "F13", F14: "F14", F15: "F15", F16: "F16", F17: "F17", F18: "F18", F19: "F19", F20: "F20"
+};
+
+const NUMPAD_CODES: Readonly<Record<string, string>> = {
+  Numpad0: "Numpad0", Numpad1: "Numpad1", Numpad2: "Numpad2", Numpad3: "Numpad3", Numpad4: "Numpad4",
+  Numpad5: "Numpad5", Numpad6: "Numpad6", Numpad7: "Numpad7", Numpad8: "Numpad8", Numpad9: "Numpad9",
+  NumpadEnter: "NumpadEnter", NumpadAdd: "NumpadAdd", NumpadSubtract: "NumpadSubtract",
+  NumpadMultiply: "NumpadMultiply", NumpadDivide: "NumpadDivide", NumpadDecimal: "NumpadDecimal",
+  NumpadEqual: "NumpadEqual", NumpadComma: "NumpadComma"
 };
 
 /** IME で変換中か。**変換中の `keydown` は送らない**（確定前の文字が流れてしまう） */
@@ -194,6 +203,14 @@ function onKeydown(e: KeyboardEvent): void {
   if (composing.value) return;
   // コピー・貼り付けの逃げ道はブラウザに任せる
   if (e.ctrlKey && e.shiftKey && (e.key === "C" || e.key === "V" || e.key === "c" || e.key === "v")) return;
+
+  const numpad = NUMPAD_CODES[e.code];
+  if (numpad !== undefined) {
+    e.preventDefault();
+    send({ key: numpad, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey });
+    followTail();
+    return;
+  }
 
   const named = NAMED[e.key];
   if (named !== undefined) {
@@ -355,6 +372,9 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="view && !view.connected" class="vt-closed">
       切断されました{{ view.closeReason ? "——" + view.closeReason : "" }}
+    </div>
+    <div v-else-if="session?.notice" class="vt-note" role="status">
+      {{ session.notice }}
     </div>
     <div v-else-if="view && !view.hostEchoes" class="vt-note">
       ホストがエコーを返していません（打った文字は画面に出ません）

@@ -143,6 +143,14 @@ fn make_system(id: &str, host: &str, port: u16, security: Security) -> System {
         id: Identifier::new(id).unwrap(),
         label: Label::new(id).unwrap(),
         endpoint: Endpoint::new(host, port, security).unwrap(),
+        ccsid: None,
+        spool_ccsid: None,
+        katakana_variant: None,
+        ifs_path: None,
+        sql_initial: None,
+        color: None,
+        signon_user: None,
+        auto_signon: None,
     }
 }
 
@@ -156,6 +164,14 @@ fn make_tn5250_session(id: &str, system_id: &str) -> Session {
         device: None,
         display_options: None,
         printer_options: None,
+        keep_alive: None,
+        idle_timeout: None,
+        connection_hold: None,
+        watermark: None,
+        rescue_action: None,
+        auto_start: None,
+        associated_printer_timeout: None,
+        close_associated_printer_with_last_session: None,
     }
 }
 
@@ -480,9 +496,9 @@ fn mcp_stdio_jsonrpc_boundaries_pipelining_and_lifecycle() {
     // Unknown tool
     assert_eq!(replies[7]["id"], 3);
     assert_eq!(replies[7]["error"]["code"], -32602);
-    // tools/list returns all 45 tools
+    // tools/list returns all 56 tools
     assert_eq!(replies[8]["id"], 4);
-    assert_eq!(replies[8]["result"]["tools"].as_array().unwrap().len(), 45);
+    assert_eq!(replies[8]["result"]["tools"].as_array().unwrap().len(), 56);
     // Final line without trailing newline processed cleanly
     assert_eq!(replies[9]["id"], 5);
     assert_eq!(replies[9]["result"], json!({}));

@@ -5,16 +5,252 @@ mod save_dialog;
 
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, AtomicUsize, Ordering},
+    atomic::{AtomicBool, Ordering},
 };
-use std::{path::PathBuf, thread, time::Duration};
+use std::{
+    fs,
+    net::TcpListener,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    thread,
+    time::Duration,
+};
 #[cfg(target_os = "macos")]
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::{
-    Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
+    Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
     webview::{NewWindowResponse, PageLoadEvent},
 };
 use ts5250_server::{RunningServer, ServerOptions};
+
+const DEFAULT_DESKTOP_PORT: u16 = 18525;
+const DEFAULT_WINDOW_WIDTH: f64 = 1100.0;
+const DEFAULT_WINDOW_HEIGHT: f64 = 760.0;
+const MIN_WINDOW_WIDTH: f64 = 640.0;
+const MIN_WINDOW_HEIGHT: f64 = 480.0;
+const MAX_WINDOW_WIDTH: f64 = 7680.0;
+const MAX_WINDOW_HEIGHT: f64 = 4320.0;
+const MIN_WINDOW_POS: f64 = -16384.0;
+const MAX_WINDOW_POS: f64 = 16384.0;
+const MIN_ZOOM: f64 = 0.5;
+const MAX_ZOOM: f64 = 2.0;
+const ZOOM_STEP: f64 = 0.1;
+
+/// `--port` が明示されない起動では固定 loopback ポートを優先し、
+/// 再起動を跨いで同一 origin の `localStorage` を維持する。使用中ならエフェメラルへ落とす。
+fn select_default_port() -> u16 {
+    match TcpListener::bind(("127.0.0.1", DEFAULT_DESKTOP_PORT)) {
+        Ok(listener) => {
+            drop(listener);
+            DEFAULT_DESKTOP_PORT
+        }
+        Err(_) => 0,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct WindowState {
+    width: f64,
+    height: f64,
+    x: Option<f64>,
+    y: Option<f64>,
+    maximized: bool,
+}
+
+impl Default for WindowState {
+    fn default() -> Self {
+        Self {
+            width: DEFAULT_WINDOW_WIDTH,
+            height: DEFAULT_WINDOW_HEIGHT,
+            x: None,
+            y: None,
+            maximized: false,
+        }
+    }
+}
+
+impl WindowState {
+    fn sanitized(self) -> Self {
+        let width = if self.width.is_finite() {
+            self.width.clamp(MIN_WINDOW_WIDTH, MAX_WINDOW_WIDTH)
+        } else {
+            DEFAULT_WINDOW_WIDTH
+        };
+        let height = if self.height.is_finite() {
+            self.height.clamp(MIN_WINDOW_HEIGHT, MAX_WINDOW_HEIGHT)
+        } else {
+            DEFAULT_WINDOW_HEIGHT
+        };
+        let (x, y) = match (self.x, self.y) {
+            (Some(x), Some(y))
+                if x.is_finite()
+                    && y.is_finite()
+                    && (MIN_WINDOW_POS..=MAX_WINDOW_POS).contains(&x)
+                    && (MIN_WINDOW_POS..=MAX_WINDOW_POS).contains(&y) =>
+            {
+                (Some(x), Some(y))
+            }
+            _ => (None, None),
+        };
+        Self {
+            width,
+            height,
+            x,
+            y,
+            maximized: self.maximized,
+        }
+    }
+}
+
+fn load_window_state(path: &Path) -> WindowState {
+    let Ok(raw) = fs::read_to_string(path) else {
+        return WindowState::default();
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return WindowState::default();
+    };
+    let Some(obj) = value.as_object() else {
+        return WindowState::default();
+    };
+    WindowState {
+        width: obj
+            .get("width")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(DEFAULT_WINDOW_WIDTH),
+        height: obj
+            .get("height")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(DEFAULT_WINDOW_HEIGHT),
+        x: obj.get("x").and_then(serde_json::Value::as_f64),
+        y: obj.get("y").and_then(serde_json::Value::as_f64),
+        maximized: obj
+            .get("maximized")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
+    }
+    .sanitized()
+}
+
+fn save_window_state(path: &Path, state: &WindowState) {
+    let sanitized = state.clone().sanitized();
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let payload = serde_json::json!({
+        "width": sanitized.width,
+        "height": sanitized.height,
+        "x": sanitized.x,
+        "y": sanitized.y,
+        "maximized": sanitized.maximized,
+    });
+    let Ok(bytes) = serde_json::to_vec_pretty(&payload) else {
+        return;
+    };
+    let tmp = path.with_extension("json.tmp");
+    if fs::write(&tmp, &bytes).is_ok() {
+        if fs::rename(&tmp, path).is_err() {
+            let _ = fs::write(path, &bytes);
+            let _ = fs::remove_file(&tmp);
+        }
+    }
+}
+
+fn clamp_zoom(factor: f64) -> f64 {
+    if !factor.is_finite() {
+        return 1.0;
+    }
+    ((factor * 100.0).round() / 100.0).clamp(MIN_ZOOM, MAX_ZOOM)
+}
+
+fn apply_zoom(window: &tauri::WebviewWindow, zoom_state: &Mutex<f64>, delta: Option<f64>) {
+    let next = {
+        let mut factor = zoom_state.lock().unwrap();
+        *factor = match delta {
+            Some(step) => clamp_zoom(*factor + step),
+            None => 1.0,
+        };
+        *factor
+    };
+    let _ = window.set_zoom(next);
+}
+
+/// 外部ホスト向けの `http://` / `https://` URL かどうかを判定する。
+/// 所有サーバーや内蔵 `tauri.localhost`、資格情報付き URL、その他スキームは除外する。
+fn is_external_http_url(url: &tauri::Url, server_origin: Option<&tauri::Url>) -> bool {
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return false;
+    }
+    if url.host_str() == Some("tauri.localhost") {
+        return false;
+    }
+    if server_origin.is_some_and(|origin| url.origin() == origin.origin()) {
+        return false;
+    }
+    true
+}
+
+/// 外部 URL を OS 標準ブラウザーで非同期起動する（標準入出力は切り離す）。
+fn open_external_url(url: &tauri::Url) {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = Command::new("xdg-open")
+            .arg(url.as_str())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = Command::new("open")
+            .arg(url.as_str())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = Command::new("cmd")
+            .args(["/C", "start", "", url.as_str()])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    {
+        let _ = url;
+    }
+}
+
+/// Ctrl/Cmd + `=` / `-` / `0` を検知し、ネイティブの `WebviewWindow::set_zoom` へ橋渡しする。
+const ZOOM_SHORTCUT_SCRIPT: &str = r#"(() => {
+  if (window.__rs5250ZoomInit) return;
+  window.__rs5250ZoomInit = true;
+  let seq = 0;
+  window.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    let action = null;
+    if (e.key === '=' || e.key === '+' || e.code === 'NumpadAdd') action = 'in';
+    else if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') action = 'out';
+    else if (e.key === '0' || e.code === 'Numpad0') action = 'reset';
+    if (!action) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const prev = document.title;
+    seq += 1;
+    document.title = 'RS5250_ZOOM:' + action + ':' + seq;
+    setTimeout(() => {
+      if (document.title.startsWith('RS5250_ZOOM:')) {
+        document.title = prev || 'rs5250';
+      }
+    }, 50);
+  }, true);
+})();"#;
 
 struct Session {
     stopped: AtomicBool,
@@ -22,6 +258,7 @@ struct Session {
     origin: Mutex<Option<tauri::Url>>,
     status_url: Mutex<Option<tauri::Url>>,
     status: Mutex<String>,
+    zoom: Mutex<f64>,
 }
 
 impl Session {
@@ -123,21 +360,35 @@ const DOM_PROBE: &str = r#"(() => {
 fn start_worker(
     app: tauri::AppHandle,
     session: Arc<Session>,
-    options: ServerOptions,
+    mut options: ServerOptions,
     authentication: ts5250_server::settings::Authentication,
     host_ca_der: Option<PathBuf>,
+    fallback_ephemeral: bool,
     smoke: bool,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         if session.stopped.load(Ordering::Relaxed) {
             return;
         }
-        let result = RunningServer::start_with_access(
+        let mut result = RunningServer::start_with_access(
             &options,
-            authentication,
+            authentication.clone(),
             host_ca_der.as_deref(),
             &session.stopped,
         );
+        if result.is_err()
+            && fallback_ephemeral
+            && options.port != 0
+            && !session.stopped.load(Ordering::Relaxed)
+        {
+            options.port = 0;
+            result = RunningServer::start_with_access(
+                &options,
+                authentication,
+                host_ca_der.as_deref(),
+                &session.stopped,
+            );
+        }
         match result {
             Ok(server) => {
                 let url: tauri::Url = server.url().parse().unwrap();
@@ -236,7 +487,22 @@ fn build_app_menu(app: &tauri::App) -> tauri::Result<tauri::menu::Menu<tauri::Wr
         .build()?;
 
     let reload_item = MenuItemBuilder::with_id("view-reload", "Reload").build(app)?;
-    let view_menu = SubmenuBuilder::new(app, "View").item(&reload_item).build()?;
+    let zoom_in_item = MenuItemBuilder::with_id("view-zoom-in", "Zoom In")
+        .accelerator("CmdOrCtrl+=")
+        .build(app)?;
+    let zoom_out_item = MenuItemBuilder::with_id("view-zoom-out", "Zoom Out")
+        .accelerator("CmdOrCtrl+-")
+        .build(app)?;
+    let zoom_reset_item = MenuItemBuilder::with_id("view-zoom-reset", "Actual Size")
+        .accelerator("CmdOrCtrl+0")
+        .build(app)?;
+    let view_menu = SubmenuBuilder::new(app, "View")
+        .item(&reload_item)
+        .separator()
+        .item(&zoom_in_item)
+        .item(&zoom_out_item)
+        .item(&zoom_reset_item)
+        .build()?;
 
     let window_menu = SubmenuBuilder::new(app, "Window")
         .item(&PredefinedMenuItem::minimize(app, None)?)
@@ -256,12 +522,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let input: Vec<_> = std::env::args_os().skip(1).collect();
     if input.len() == 1 && (input[0] == "--help" || input[0] == "-h") {
         println!(
-            "使用法: ts5250-desktop [--web-root <web-directory>] [--port <0..65535>] [--state-dir <directory>] [--accounts] [--host-ca-der <file>] [--smoke-test]"
+            "使用法: rs5250-desktop [--web-root <web-directory>] [--port <0..65535>] [--state-dir <directory>] [--accounts] [--host-ca-der <file>] [--smoke-test]"
         );
         return Ok(());
     }
+    let explicit_port = input.iter().any(|arg| arg == "--port");
     let mut parsed = ts5250_server::arguments::parse(input, &["--smoke-test", "--smoke-close"])?;
     let smoke = parsed.switches.contains("--smoke-test");
+    if !explicit_port && parsed.options.port == 0 {
+        parsed.options.port = select_default_port();
+    }
+    let fallback_ephemeral = !explicit_port && parsed.options.port != 0;
     if parsed.options.state_dir.is_none() && !smoke {
         parsed.options.state_dir = ts5250_server::arguments::default_state_dir();
     }
@@ -269,6 +540,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if close_on_ready && !smoke {
         return Err("--smoke-closeは--smoke-testと一緒に指定してください".into());
     }
+    let webview_data_dir = parsed.options.state_dir.as_ref().map(|state| {
+        let dir = state.join("webview");
+        let _ = fs::create_dir_all(&dir);
+        dir
+    });
+    let window_state_path = parsed
+        .options
+        .state_dir
+        .as_ref()
+        .filter(|_| !smoke)
+        .map(|state| state.join("window-state.json"));
+    let initial_window_state = window_state_path
+        .as_deref()
+        .map(load_window_state)
+        .unwrap_or_default();
     // WebView2 chooses a destination before the smoke test can scope it to its own temporary state.
     let fixture_downloads = parsed
         .options
@@ -283,6 +569,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         origin: Mutex::new(None),
         status_url: Mutex::new(None),
         status: Mutex::new(String::new()),
+        zoom: Mutex::new(1.0),
     });
     let worker = Arc::new(Mutex::new(None));
     let signal = Arc::new(AtomicBool::new(false));
@@ -293,11 +580,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let signal_for_worker = signal.clone();
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let builder = builder.on_menu_event(|app, event| {
-        if event.id().as_ref() == "view-reload"
-            && let Some(window) = app.get_webview_window("main")
-        {
-            let _ = window.reload();
+    let menu_session = session.clone();
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_menu_event(move |app, event| {
+        let Some(window) = app.get_webview_window("main") else {
+            return;
+        };
+        match event.id().as_ref() {
+            "view-reload" => {
+                let _ = window.reload();
+            }
+            "view-zoom-in" => apply_zoom(&window, &menu_session.zoom, Some(ZOOM_STEP)),
+            "view-zoom-out" => apply_zoom(&window, &menu_session.zoom, Some(-ZOOM_STEP)),
+            "view-zoom-reset" => apply_zoom(&window, &menu_session.zoom, None),
+            _ => {}
         }
     });
     let app = builder
@@ -308,21 +604,41 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 app.set_menu(menu)?;
             }
             let nav_session = setup_session.clone();
+            let new_window_session = setup_session.clone();
             let load_session = setup_session.clone();
             let title_session = setup_session.clone();
             let download_session = setup_session.clone();
-            let pending_downloads = Arc::new(AtomicUsize::new(0));
-            let window=WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("rs5250")
-                .inner_size(1100.0, 760.0)
-                .incognito(true)
-                .devtools(false)
-                .disable_drag_drop_handler()
+            let pending_downloads = Arc::new(save_dialog::PendingDownloads::new());
+            let mut window_builder =
+                WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                    .title("rs5250")
+                    .inner_size(initial_window_state.width, initial_window_state.height)
+                    .devtools(false)
+                    .disable_drag_drop_handler()
+                    .initialization_script(ZOOM_SHORTCUT_SCRIPT);
+            if let Some(data_dir) = webview_data_dir {
+                window_builder = window_builder.data_directory(data_dir);
+            }
+            if let (Some(x), Some(y)) = (initial_window_state.x, initial_window_state.y) {
+                window_builder = window_builder.position(x, y);
+            }
+            if initial_window_state.maximized {
+                window_builder = window_builder.maximized(true);
+            }
+            let window = window_builder
                 .on_navigation(move |url| {
                     policy::allowed(url, nav_session.origin.lock().unwrap().as_ref())
                 })
-                // 外部リンクと印刷windowの製品対応はT5で個別に検証する。
-                .on_new_window(|_, _| NewWindowResponse::Deny)
+                .on_new_window(move |url, _| {
+                    if url.as_str() == "about:blank" {
+                        return NewWindowResponse::Allow;
+                    }
+                    let server_origin = new_window_session.origin.lock().unwrap().clone();
+                    if is_external_http_url(&url, server_origin.as_ref()) {
+                        open_external_url(&url);
+                    }
+                    NewWindowResponse::Deny
+                })
                 .on_download(move |webview, event| {
                     #[cfg(any(target_os = "linux", target_os = "macos"))]
                     {
@@ -409,6 +725,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 })
                 .on_document_title_changed(move |window, title| {
+                    if let Some(rest) = title.strip_prefix("RS5250_ZOOM:") {
+                        let action = rest.split(':').next().unwrap_or("");
+                        match action {
+                            "in" => apply_zoom(&window, &title_session.zoom, Some(ZOOM_STEP)),
+                            "out" => apply_zoom(&window, &title_session.zoom, Some(-ZOOM_STEP)),
+                            "reset" => apply_zoom(&window, &title_session.zoom, None),
+                            _ => {}
+                        }
+                        let _ = window.set_title("rs5250");
+                        return;
+                    }
                     if !smoke || title.len()>=1024 { return; }
                     let Some(record)=title.strip_prefix("TS5250_PROBE:") else { return; };
                     let Ok(value)=serde_json::from_str::<serde_json::Value>(record) else { return; };
@@ -440,6 +767,90 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
                 })
                 .build()?;
+            if let Some(state_path) = window_state_path {
+                let tracked_state = Arc::new(Mutex::new(initial_window_state));
+                let win_handle = window.clone();
+                window.on_window_event(move |event| match event {
+                    WindowEvent::Resized(size) => {
+                        let scale = win_handle
+                            .scale_factor()
+                            .ok()
+                            .filter(|s| s.is_finite() && *s > 0.0)
+                            .unwrap_or(1.0);
+                        let maximized = win_handle.is_maximized().unwrap_or(false);
+                        let snapshot = {
+                            let mut st = tracked_state.lock().unwrap();
+                            st.maximized = maximized;
+                            if !maximized && size.width > 0 && size.height > 0 {
+                                st.width = (size.width as f64 / scale)
+                                    .clamp(MIN_WINDOW_WIDTH, MAX_WINDOW_WIDTH);
+                                st.height = (size.height as f64 / scale)
+                                    .clamp(MIN_WINDOW_HEIGHT, MAX_WINDOW_HEIGHT);
+                            }
+                            st.clone()
+                        };
+                        save_window_state(&state_path, &snapshot);
+                    }
+                    WindowEvent::Moved(pos) => {
+                        let scale = win_handle
+                            .scale_factor()
+                            .ok()
+                            .filter(|s| s.is_finite() && *s > 0.0)
+                            .unwrap_or(1.0);
+                        let maximized = win_handle.is_maximized().unwrap_or(false);
+                        let snapshot = {
+                            let mut st = tracked_state.lock().unwrap();
+                            st.maximized = maximized;
+                            if !maximized {
+                                st.x = Some(
+                                    (pos.x as f64 / scale).clamp(MIN_WINDOW_POS, MAX_WINDOW_POS),
+                                );
+                                st.y = Some(
+                                    (pos.y as f64 / scale).clamp(MIN_WINDOW_POS, MAX_WINDOW_POS),
+                                );
+                            }
+                            st.clone()
+                        };
+                        save_window_state(&state_path, &snapshot);
+                    }
+                    WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => {
+                        let scale = win_handle
+                            .scale_factor()
+                            .ok()
+                            .filter(|s| s.is_finite() && *s > 0.0)
+                            .unwrap_or(1.0);
+                        let maximized = win_handle.is_maximized().unwrap_or(false);
+                        let snapshot = {
+                            let mut st = tracked_state.lock().unwrap();
+                            st.maximized = maximized;
+                            if !maximized {
+                                if let Ok(size) = win_handle.inner_size()
+                                    && size.width > 0
+                                    && size.height > 0
+                                {
+                                    st.width = (size.width as f64 / scale)
+                                        .clamp(MIN_WINDOW_WIDTH, MAX_WINDOW_WIDTH);
+                                    st.height = (size.height as f64 / scale)
+                                        .clamp(MIN_WINDOW_HEIGHT, MAX_WINDOW_HEIGHT);
+                                }
+                                if let Ok(pos) = win_handle.outer_position() {
+                                    st.x = Some(
+                                        (pos.x as f64 / scale)
+                                            .clamp(MIN_WINDOW_POS, MAX_WINDOW_POS),
+                                    );
+                                    st.y = Some(
+                                        (pos.y as f64 / scale)
+                                            .clamp(MIN_WINDOW_POS, MAX_WINDOW_POS),
+                                    );
+                                }
+                            }
+                            st.clone()
+                        };
+                        save_window_state(&state_path, &snapshot);
+                    }
+                    _ => {}
+                });
+            }
             *setup_session.status_url.lock().unwrap()=Some(window.url()?);
             if smoke { println!("{}", serde_json::json!({"event":"window-ready"})); }
             *worker_slot.lock().unwrap() = Some(start_worker(
@@ -448,6 +859,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 parsed.options,
                 parsed.authentication,
                 parsed.host_ca_der,
+                fallback_ephemeral,
                 smoke,
             ));
             let handle = app.handle().clone();
@@ -481,5 +893,85 @@ fn main() {
     if let Err(error) = run() {
         eprintln!("起動できませんでした: {error}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn external_http_url_allows_external_hosts_and_blocks_local_or_other_schemes() {
+        let server = tauri::Url::parse("http://127.0.0.1:18525/").unwrap();
+        assert!(is_external_http_url(
+            &tauri::Url::parse("https://example.com/docs").unwrap(),
+            Some(&server)
+        ));
+        assert!(is_external_http_url(
+            &tauri::Url::parse("http://example.org/").unwrap(),
+            Some(&server)
+        ));
+        for raw in [
+            "http://127.0.0.1:18525/api/printers",
+            "http://tauri.localhost/index.html",
+            "https://user:pass@example.com/",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "data:text/html,hello",
+            "about:blank",
+        ] {
+            assert!(
+                !is_external_http_url(&tauri::Url::parse(raw).unwrap(), Some(&server)),
+                "{raw}"
+            );
+        }
+    }
+
+    #[test]
+    fn clamp_zoom_keeps_bounds_and_avoids_float_drift() {
+        assert_eq!(clamp_zoom(1.0 + 0.1 + 0.1), 1.2);
+        assert_eq!(clamp_zoom(0.1), 0.5);
+        assert_eq!(clamp_zoom(3.5), 2.0);
+        assert_eq!(clamp_zoom(f64::NAN), 1.0);
+        assert_eq!(clamp_zoom(f64::INFINITY), 1.0);
+    }
+
+    #[test]
+    fn window_state_roundtrip_and_sanitization() {
+        let base = std::env::temp_dir().join(format!("rs5250-winstate-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let path = base.join("window-state.json");
+
+        // Missing file falls back to default.
+        assert_eq!(load_window_state(&path), WindowState::default());
+
+        // Valid state round-trips cleanly.
+        let saved = WindowState {
+            width: 1280.0,
+            height: 820.0,
+            x: Some(120.0),
+            y: Some(80.0),
+            maximized: true,
+        };
+        save_window_state(&path, &saved);
+        assert_eq!(load_window_state(&path), saved);
+
+        // Out-of-bounds values are clamped on load.
+        fs::write(
+            &path,
+            r#"{"width":200,"height":100,"x":999999,"y":10,"maximized":false}"#,
+        )
+        .unwrap();
+        let clamped = load_window_state(&path);
+        assert_eq!(clamped.width, MIN_WINDOW_WIDTH);
+        assert_eq!(clamped.height, MIN_WINDOW_HEIGHT);
+        assert_eq!(clamped.x, None);
+        assert_eq!(clamped.y, None);
+
+        // Corrupt JSON falls back to default.
+        fs::write(&path, "not-json").unwrap();
+        assert_eq!(load_window_state(&path), WindowState::default());
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

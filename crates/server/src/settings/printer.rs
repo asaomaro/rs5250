@@ -31,13 +31,27 @@ pub enum PrinterOutputMode {
 }
 
 /// Choices safe to store in both shared and personal configurations.
-#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedPrinterOptions {
     #[serde(default)]
     pub output_mode: PrinterOutputMode,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform_to: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_size: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pdf_font_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pdf_font_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_pdf_dir: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_print: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_print_printer: Option<String>,
 }
 
 impl Session {
@@ -125,6 +139,7 @@ mod tests {
         route.printer_options = Some(SavedPrinterOptions {
             output_mode: PrinterOutputMode::Confirm,
             transform_to: Some("*HP4".into()),
+            ..SavedPrinterOptions::default()
         });
         let (options, policy) = route.printer_spec().unwrap().unwrap();
         assert_eq!(

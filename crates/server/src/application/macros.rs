@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     authority::Principal,
-    settings::{Identifier, Label, MacroPayload, MacroSummary, SettingsStore},
+    settings::{Identifier, Label, MacroPayload, MacroSummary, SettingsError, SettingsStore},
 };
 use axum::{
     Extension, Router,
@@ -265,15 +265,6 @@ async fn list(
     read(&api, access, |_, store, actor| {
         let scope = personal_scope(actor);
         let can_store_secrets = store.has_key();
-        if !can_store_secrets {
-            return Ok(json(
-                StatusCode::OK,
-                MacroListResponse {
-                    macros: Vec::new(),
-                    can_store_secrets: false,
-                },
-            ));
-        }
         let summaries: Vec<MacroSummary> = store
             .list_macros(actor, &scope)
             .map_err(super::Error::from)?
@@ -282,9 +273,11 @@ async fn list(
             .collect();
         let mut macros = Vec::with_capacity(summaries.len());
         for summary in &summaries {
-            let payload = store
-                .resolve_macro(actor, &scope, &summary.id)
-                .map_err(super::Error::from)?;
+            let payload = match store.resolve_macro(actor, &scope, &summary.id) {
+                Ok(payload) => payload,
+                Err(SettingsError::MissingKey) => continue,
+                Err(err) => return Err(super::Error::from(err).into()),
+            };
             let stored = decode_stored(&payload)?;
             macros.push(to_public(summary, stored));
         }
@@ -292,7 +285,7 @@ async fn list(
             StatusCode::OK,
             MacroListResponse {
                 macros,
-                can_store_secrets: true,
+                can_store_secrets,
             },
         ))
     })
@@ -327,14 +320,18 @@ async fn create(
             })
             .collect(),
     };
+    let has_secrets = stored.steps.iter().any(|step| !step.secrets.is_empty());
     let payload = encode_stored(&stored)?;
     let summary = MacroSummary { id, label };
     let public = to_public(&summary, stored);
     write(api, access, move |_, store, actor| {
         let scope = personal_scope(actor);
-        let _ = store
-            .save_macro(actor, &scope, summary, &payload)
-            .map_err(super::Error::from)?;
+        let result = if has_secrets {
+            store.save_macro(actor, &scope, summary, &payload)
+        } else {
+            store.save_plain_macro(actor, &scope, summary, &payload)
+        };
+        let _ = result.map_err(super::Error::from)?;
         Ok(json(
             StatusCode::CREATED,
             serde_json::json!({ "macro": public }),
@@ -359,12 +356,16 @@ async fn rename(
             .map_err(super::Error::from)?;
         let mut stored = decode_stored(&existing)?;
         stored.updated_at = now_millis();
+        let has_secrets = stored.steps.iter().any(|step| !step.secrets.is_empty());
         let payload = encode_stored(&stored)?;
         let summary = MacroSummary { id, label };
         let public = to_public(&summary, stored);
-        let _ = store
-            .save_macro(actor, &scope, summary, &payload)
-            .map_err(super::Error::from)?;
+        let result = if has_secrets {
+            store.save_macro(actor, &scope, summary, &payload)
+        } else {
+            store.save_plain_macro(actor, &scope, summary, &payload)
+        };
+        let _ = result.map_err(super::Error::from)?;
         Ok(json(StatusCode::OK, serde_json::json!({ "macro": public })))
     })
     .await

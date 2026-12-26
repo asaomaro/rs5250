@@ -253,13 +253,27 @@ async fn login(State(api): State<Api>, request: Request) -> Result<Response, Api
         return Err(ApiError::Forbidden);
     }
     let SignIn { id, password } = decode(request).await?;
+    let target_id = id.as_str().to_owned();
     let LoginAttempt { result, expired } = api
         .authority
-        .login(id, Zeroizing::new(password.into_bytes()))
+        .login(id.clone(), Zeroizing::new(password.into_bytes()))
         .await;
     api.retire_grants(&expired);
-    let login = result?;
+    let login = match result {
+        Ok(login) => login,
+        Err(error) => {
+            api.audit.record(
+                &Actor::User(id),
+                "auth.login.failed",
+                Some(target_id),
+                "error",
+            );
+            return Err(error.into());
+        }
+    };
     let actor = api.authority.actor(&login.principal)?;
+    api.audit
+        .record(&actor, "auth.login.success", Some(target_id), "ok");
     let value = login.credential.to_hex();
     let has_bearer = api.authority.has_own_bearer(&login.principal).ok();
     let mut reply = json(
@@ -291,8 +305,18 @@ async fn logout(
 }
 
 async fn retire(api: &Api, principal: &Principal) -> Result<Response, ApiError> {
+    let actor = api.authority.actor(principal).ok();
     let change = api.authority.begin_logout(principal)?;
-    api.finish_cookie(change, false).await?;
+    let finished = api.finish_cookie(change, false).await;
+    if let Some(actor) = &actor {
+        api.audit.record(
+            actor,
+            "auth.logout",
+            None,
+            if finished.is_ok() { "ok" } else { "error" },
+        );
+    }
+    finished?;
     // This reply acknowledges its own revocation with a fixed cookie deletion and no user data.
     let mut reply = StatusCode::NO_CONTENT.into_response();
     reply.headers_mut().insert(
