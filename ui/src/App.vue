@@ -63,6 +63,13 @@ const activeIsEmulator = computed(() => {
   const s = sessionsStore.get(tab);
   return !!s && s.kind !== "printer" && s.meta?.terminal !== "vt";
 });
+/** マクロは 5250 専用（ネイティブマクロは TN3270 非対応） */
+const activeIs5250 = computed(() => {
+  if (!activeIsEmulator.value) return false;
+  const tab = workspaceStore.focusedGroup().activeTab;
+  if (!tab || isPaneTab(tab)) return false;
+  return sessionsStore.get(tab)?.meta?.terminal !== "3270";
+});
 /** アクティブなエミュレーターセッション id（画面設定メニューの対象。非エミュ時は空） */
 const activeSessionId = computed(() => {
   const tab = workspaceStore.focusedGroup().activeTab;
@@ -347,21 +354,60 @@ async function applyInitialQueryParams(): Promise<void> {
   if (matchedSystem) {
     systemsStore.select(matchedSystem.ref);
     workspaceStore.showSystemPicker = false;
-    if (deviceName || protocol || (ccsid !== undefined && !Number.isNaN(ccsid))) {
+    const effectiveProtocol = protocol || (kind === "printer" ? "printer" : "");
+    if (deviceName || effectiveProtocol || (ccsid !== undefined && !Number.isNaN(ccsid))) {
       const candidate = systemsStore.sessions.find((s) => {
         if (s.system !== matchedSystem.ref) return false;
         if (deviceName && s.deviceName !== deviceName) return false;
         if (ccsid !== undefined && !Number.isNaN(ccsid) && s.ccsid !== ccsid) return false;
-        if (protocol === "printer" && s.sessionType !== "printer") return false;
-        if (protocol === "tn3270" && s.terminal !== "3270") return false;
-        if (protocol === "vt" && s.terminal !== "vt") return false;
+        if (effectiveProtocol === "printer" && s.sessionType !== "printer") return false;
+        if (effectiveProtocol === "tn3270" && s.terminal !== "3270") return false;
+        if (effectiveProtocol === "vt" && s.terminal !== "vt") return false;
         return true;
       });
       if (candidate) {
         await openConfigured.open(candidate.ref);
       }
     }
+    return;
   }
+
+  if (kind === "printer") {
+    const candidate = systemsStore.sessions.find((s) => {
+      if (s.sessionType !== "printer") return false;
+      if (deviceName && s.deviceName !== deviceName) return false;
+      if (ccsid !== undefined && !Number.isNaN(ccsid) && s.ccsid !== ccsid) return false;
+      return true;
+    });
+    if (candidate) {
+      systemsStore.select(candidate.system);
+      workspaceStore.showSystemPicker = false;
+      await openConfigured.open(candidate.ref);
+    }
+  }
+}
+
+const saveToast = ref("");
+let saveToastTimer: ReturnType<typeof setTimeout> | undefined;
+
+function dismissSaveToast(): void {
+  saveToast.value = "";
+  if (saveToastTimer !== undefined) {
+    clearTimeout(saveToastTimer);
+    saveToastTimer = undefined;
+  }
+}
+
+function onSaveDialog(ev: Event): void {
+  const detail = (ev as CustomEvent<{ message?: string }>).detail;
+  const msg = typeof detail?.message === "string" ? detail.message.trim() : "";
+  if (!msg) return;
+  saveToast.value = msg;
+  if (saveToastTimer !== undefined) clearTimeout(saveToastTimer);
+  saveToastTimer = setTimeout(() => {
+    saveToast.value = "";
+    saveToastTimer = undefined;
+  }, 6000);
 }
 
 onMounted(() => {
@@ -374,10 +420,15 @@ onMounted(() => {
   checkNarrow();
   window.addEventListener("resize", checkNarrow);
   window.addEventListener("keydown", onGlobalKey);
+  window.addEventListener("rs5250:save-dialog", onSaveDialog);
+  window.addEventListener("ts5250:save-dialog", onSaveDialog);
 });
 onBeforeUnmount(() => {
   window.removeEventListener("resize", checkNarrow);
   window.removeEventListener("keydown", onGlobalKey);
+  window.removeEventListener("rs5250:save-dialog", onSaveDialog);
+  window.removeEventListener("ts5250:save-dialog", onSaveDialog);
+  if (saveToastTimer !== undefined) clearTimeout(saveToastTimer);
 });
 </script>
 
@@ -449,7 +500,7 @@ onBeforeUnmount(() => {
           ⬇ HTML
         </button>
         <!-- マクロは 5250 セッション専用（記録も再生も画面操作なので） -->
-        <MacroMenu v-if="activeIsEmulator" :session-id="activeSessionId" />
+        <MacroMenu v-if="activeIs5250" :session-id="activeSessionId" />
         <ViewSettingsMenu
           v-if="viewMenuTarget"
           :key="viewMenuTarget.sessionId"
@@ -467,6 +518,10 @@ onBeforeUnmount(() => {
 
     <AccountPopover v-if="showAccount" @close="showAccount = false" />
     <KeybindingsPanel v-if="showKeys" @close="showKeys = false" />
+    <div v-if="saveToast" class="save-toast" role="status" aria-live="polite">
+      <span>{{ saveToast }}</span>
+      <button type="button" class="save-toast-close" aria-label="閉じる" @click="dismissSaveToast">✕</button>
+    </div>
 
     <!--
       **ワークスペースは外さない**（`20260802-keep-pane-state`・利用者の指示）。
@@ -673,5 +728,30 @@ main.workspace {
 /* ワークスペースの入れ物。`main` の高さをそのまま分割ツリーへ渡す */
 .ws-root {
   height: 100%;
+}
+.save-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+}
+.save-toast-close {
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 12px;
 }
 </style>

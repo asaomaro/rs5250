@@ -1,9 +1,13 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { kindFromFilename, parseDocument, serializeDocument, type Rs5250Document } from "../src/schema.js";
 import { ExtensionSecretCrypto, type SecretStorageLike } from "../src/secretCrypto.js";
 import { buildWebviewHtml } from "../src/webviewHtml.js";
 import { buildInitialPath, createRefCountedService, Rs5250EditorProvider } from "../src/rs5250EditorProvider.js";
+import { ServiceManager } from "../src/serviceManager.js";
 import { EXTENSION_MODE_PRODUCTION, resolveNativePaths } from "../src/paths.js";
 
 function memorySecrets(): SecretStorageLike {
@@ -69,6 +73,22 @@ describe("webviewHtml.ts", () => {
     assert.equal(html.includes('<script>alert("x")</script>'), false);
     assert.throws(() => buildWebviewHtml({ port: 0, title: "bad" }));
   });
+
+  test("derives CSP frame-src origin from externalUrl for Remote VS Code and rejects unsafe schemes", () => {
+    const html = buildWebviewHtml({
+      port: 41234,
+      title: "Remote Session",
+      externalUrl: "https://codespace-41234.app.github.dev/?kind=display&host=ibmi.local",
+    });
+    assert.ok(html.includes("frame-src https://codespace-41234.app.github.dev;"));
+    assert.ok(html.includes('src="https://codespace-41234.app.github.dev/?kind=display&amp;host=ibmi.local"'));
+    assert.throws(() =>
+      buildWebviewHtml({ port: 41234, title: "Bad", externalUrl: "javascript:alert(1)" })
+    );
+    assert.throws(() =>
+      buildWebviewHtml({ port: 41234, title: "Bad", externalUrl: "not-a-url" })
+    );
+  });
 });
 
 describe("createRefCountedService & Rs5250EditorProvider", () => {
@@ -102,15 +122,22 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     assert.equal(svc.count(), 0);
   });
 
-  test("provider passes document parameters in initialPath, updates encrypted password, and releases once on dispose", async () => {
+  test("provider passes document parameters in initialPath, decrypts password for sync, updates encrypted password, and releases once on dispose", async () => {
     const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
     let released = 0;
+    const syncedCalls: Array<{ port: number; doc: Rs5250Document; password?: string }> = [];
+    const logs: string[] = [];
     const provider = new Rs5250EditorProvider({
       secretCrypto: crypto,
       acquireService: async () => ({ port: 41234 }),
       releaseService: async () => { released += 1; },
-      log: () => {},
+      log: (m) => { logs.push(m); },
+      syncDocument: async (port, doc, password) => {
+        syncedCalls.push({ port, doc, password });
+        return { systemId: doc.systemId ?? "sys-1", sessionId: doc.sessionId };
+      },
     });
+    const encryptedPassword = crypto.encrypt("TopSecret99");
     const doc: Rs5250Document = {
       version: 1,
       kind: "sql",
@@ -121,14 +148,35 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
       protocol: "tn5250",
       deviceName: "DEV01",
       ccsid: 939,
+      user: "QUSER",
+      encryptedPassword,
       systemId: "sys-1",
       sessionId: "sess-2",
     };
     const docText = serializeDocument(doc);
+    const initialPath = buildInitialPath(doc);
     assert.equal(
-      buildInitialPath(doc),
-      "/?kind=sql&systemId=sys-1&sessionId=sess-2&host=127.0.0.1&port=8471&protocol=tn5250&deviceName=DEV01&ccsid=939"
+      initialPath,
+      "/?kind=sql&systemId=sys-1&sessionId=sess-2&host=127.0.0.1&port=8471&security=plaintext&label=SQL+Session&protocol=tn5250&deviceName=DEV01&ccsid=939&user=QUSER"
     );
+    assert.equal(initialPath.includes("TopSecret99"), false);
+    assert.equal(initialPath.includes("enc:v1:"), false);
+
+    // Printer documents must set protocol=printer in initialPath.
+    const prtPath = buildInitialPath({
+      version: 1,
+      kind: "printer",
+      label: "PRT01",
+      host: "ibmi.local",
+      port: 992,
+      security: "tls",
+      user: "PRTUSR",
+    });
+    assert.ok(prtPath.includes("kind=printer"));
+    assert.ok(prtPath.includes("protocol=printer"));
+    assert.ok(prtPath.includes("security=tls"));
+    assert.ok(prtPath.includes("label=PRT01"));
+    assert.ok(prtPath.includes("user=PRTUSR"));
 
     let disposeCb: (() => void) | undefined;
     const panel = {
@@ -142,14 +190,100 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     );
     assert.ok(parsed);
     assert.equal(panel.title, "SQL Session");
-    assert.ok(panel.webview.html.includes("http://127.0.0.1:41234/?kind=sql&amp;systemId=sys-1&amp;sessionId=sess-2&amp;host=127.0.0.1&amp;port=8471&amp;protocol=tn5250&amp;deviceName=DEV01&amp;ccsid=939"));
-    const updated = provider.updateEncryptedPassword(parsed, "TopSecret99");
-    assert.equal(updated.includes("TopSecret99"), false);
-    assert.equal(crypto.decrypt(parseDocument(updated).encryptedPassword!), "TopSecret99");
+    assert.equal(syncedCalls.length, 1);
+    assert.equal(syncedCalls[0]?.password, "TopSecret99");
+    assert.equal(panel.webview.html.includes("TopSecret99"), false);
+    assert.equal(logs.join("\n").includes("TopSecret99"), false);
+    assert.ok(panel.webview.html.includes("http://127.0.0.1:41234/?kind=sql&amp;systemId=sys-1&amp;sessionId=sess-2&amp;host=127.0.0.1&amp;port=8471&amp;security=plaintext&amp;label=SQL+Session&amp;protocol=tn5250&amp;deviceName=DEV01&amp;ccsid=939&amp;user=QUSER"));
+    const updated = provider.updateEncryptedPassword(parsed, "AnotherSecret!");
+    assert.equal(updated.includes("AnotherSecret!"), false);
+    assert.equal(crypto.decrypt(parseDocument(updated).encryptedPassword!), "AnotherSecret!");
 
     disposeCb?.();
     disposeCb?.();
     assert.equal(released, 1);
+  });
+
+  test("provider resolves external URI via asExternalUri and reacts to onDidChangeTextDocument until disposed", async () => {
+    const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
+    let changeListener: ((event: { document: { uri: { fsPath: string }; getText(): string } }) => void) | undefined;
+    let listenerDisposed = 0;
+    const syncLabels: string[] = [];
+
+    const provider = new Rs5250EditorProvider({
+      secretCrypto: crypto,
+      acquireService: async () => ({ port: 45678 }),
+      releaseService: async () => {},
+      log: () => {},
+      syncDocument: async (_port, doc) => {
+        syncLabels.push(doc.label);
+        return { systemId: "sys-remote" };
+      },
+      asExternalUri: async (target) =>
+        target.replace("http://127.0.0.1:45678", "https://remote-45678.example.dev"),
+      onDidChangeTextDocument: (listener) => {
+        changeListener = listener;
+        return {
+          dispose() {
+            listenerDisposed += 1;
+            changeListener = undefined;
+          },
+        };
+      },
+    });
+
+    const doc1 = serializeDocument({
+      version: 1,
+      kind: "display",
+      label: "First Label",
+      host: "ibmi.local",
+      port: 992,
+      security: "tls",
+      protocol: "tn5250",
+    });
+    const doc2 = serializeDocument({
+      version: 1,
+      kind: "display",
+      label: "Updated Label",
+      host: "ibmi.local",
+      port: 992,
+      security: "tls",
+      protocol: "tn3270",
+    });
+
+    let disposeCb: (() => void) | undefined;
+    const panel = {
+      title: "",
+      webview: { options: {}, html: "" },
+      onDidDispose(cb: () => void) { disposeCb = cb; },
+    };
+
+    await provider.resolveCustomTextEditor(
+      { uri: { fsPath: "/tmp/remote.rs5250emu" }, getText: () => doc1 },
+      panel
+    );
+    assert.equal(panel.title, "First Label");
+    assert.ok(panel.webview.html.includes("frame-src https://remote-45678.example.dev;"));
+    assert.ok(panel.webview.html.includes("https://remote-45678.example.dev/?kind=display"));
+    assert.deepEqual(syncLabels, ["First Label"]);
+    assert.ok(changeListener, "onDidChangeTextDocument listener should be registered");
+
+    // Unrelated document change is ignored.
+    changeListener({ document: { uri: { fsPath: "/tmp/other.rs5250emu" }, getText: () => doc2 } });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(panel.title, "First Label");
+
+    // External edit to the same document updates settings and webview.
+    changeListener({ document: { uri: { fsPath: "/tmp/remote.rs5250emu" }, getText: () => doc2 } });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(panel.title, "Updated Label");
+    assert.ok(panel.webview.html.includes("protocol=tn3270"));
+    assert.deepEqual(syncLabels, ["First Label", "Updated Label"]);
+
+    // Disposing panel cleans up change listener.
+    disposeCb?.();
+    assert.equal(listenerDisposed, 1);
+    assert.equal(changeListener, undefined);
   });
 
   test("disposing panel before acquireService resolves does not leak ref-count", async () => {
@@ -229,6 +363,28 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     assert.ok(panel.webview.html.includes("default-src 'none';"));
     assert.ok(panel.webview.html.includes("Invalid rs5250 Document"));
     assert.ok(panel.webview.html.includes("Invalid JSON document"));
+  });
+});
+
+describe("serviceManager.ts validation", () => {
+  test("rejects with clear error when serverBinaryPath does not exist", async () => {
+    const scratch = mkdtempSync(join(tmpdir(), "rs5250-sm-unit-"));
+    try {
+      const missingBin = join(scratch, "does-not-exist", "rs5250-server");
+      const sm = new ServiceManager({
+        lockFilePath: join(scratch, "service.json"),
+        serverBinaryPath: missingBin,
+        webRootPath: join(scratch, "ui-dist"),
+        stateDirPath: join(scratch, "state"),
+        windowId: "win-unit",
+      });
+      await assert.rejects(
+        () => sm.acquire(),
+        new RegExp(`rs5250-server binary not found: ${missingBin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)
+      );
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
   });
 });
 

@@ -1,8 +1,8 @@
-//! Native CLI control tool (`ts5250ctl`) for the `ts5250-server` HTTP API.
+//! Native CLI control tool (`rs5250ctl`) for the `rs5250-server` HTTP API.
 //!
 //! Uses only `std::net::TcpStream` and `serde_json` (no extra crate dependencies),
 //! sends `Host` and `Origin` headers matching the target authority, and supports
-//! optional bearer authentication via `--bearer` or `TS5250_BEARER`.
+//! optional bearer authentication via `--bearer` or `RS5250_BEARER` / `TS5250_BEARER`.
 
 use serde_json::{Value, json};
 use std::{
@@ -36,6 +36,14 @@ enum Command {
     Printer(PrinterCmd),
     Host(HostCmd),
     Admin(AdminCmd),
+    Watches(WatchesCmd),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum WatchesCmd {
+    List,
+    Create { json_body: Option<String> },
+    Delete { id: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,6 +87,14 @@ enum PrinterCmd {
         job: u64,
         choice: String,
     },
+    Pdf {
+        handle: String,
+        job: u64,
+    },
+    File {
+        handle: String,
+        job: u64,
+    },
     Close {
         handle: String,
     },
@@ -101,15 +117,15 @@ impl fmt::Display for CliError {
 }
 
 fn usage() -> &'static str {
-    "Usage: ts5250ctl [--url <http://host:port>] [--bearer <token>] <command>
+    "Usage: rs5250ctl [--url <http://host:port>] [--bearer <token>] <command>
 
 Environment:
-  TS5250_URL       Base URL (default: http://127.0.0.1:8080)
-  TS5250_BEARER    Optional bearer token for authenticated servers
+  RS5250_URL       Base URL (fallback: TS5250_URL, default: http://127.0.0.1:8080)
+  RS5250_BEARER    Optional bearer token (fallback: TS5250_BEARER)
 
 Commands:
   --help, -h                                     Show this help
-  version                                        Show ts5250ctl version
+  version                                        Show rs5250ctl version
   server-version                                 GET /api/version
   health                                         GET /healthz
   access                                         GET /api/access
@@ -128,18 +144,31 @@ Commands:
   printer jobs <handle>                          GET /api/printers/<handle>
   printer decision <handle> <job> <written|cancel>
                                                  POST /api/printers/<handle>/jobs/<job>/decision
+  printer pdf <handle> <job>                     GET /api/printers/<handle>/jobs/<job>/pdf
+  printer file <handle> <job>                    GET /api/printers/<handle>/jobs/<job>/file
   printer close <handle>                         DELETE /api/printers/<handle>
+
+  ifs zip [--json <json>]                        POST /api/host/ifs/zip
+  messages <list|send|reply|remove|clear> [--json <json>]
+                                                 POST /api/host/messages/...
+  upload [--json <json>]                         POST /api/host/upload
+  command-template [--json <json>]               POST /api/host/command/template
+
+  watches list                                   GET /api/watches
+  watches create [--json <json>]                 POST /api/watches
+  watches delete <id>                            DELETE /api/watches/<id>
 
   admin sessions                                 GET /api/admin/sessions
   admin close <handle>                           DELETE /api/admin/sessions/<handle>
   admin logs                                     GET /api/admin/logs
 
   host <subcommand> [--json <json>]              POST/GET /api/host/... (reads stdin if --json omitted)
-    subcommands: attributes, signon-verify, command, sql, sql-explain, plans,
-                 objects, jobs, users, spools, members, action, program, pcml-parse, pcml-call,
+    subcommands: attributes, signon-verify, command, command-template, sql, sql-explain, plans,
+                 upload, objects, jobs, users, spools, members, action, program, pcml-parse, pcml-call,
                  dtaq-attributes, dtaq-send, dtaq-receive, dtaq-create, dtaq-clear, dtaq-delete,
-                 ifs-limits, ifs-list, ifs-read, ifs-write, ifs-mkdir, ifs-rename, ifs-delete,
-                 spool-read, spool-html, spool-pdf, spool-delete"
+                 ifs-limits, ifs-list, ifs-read, ifs-write, ifs-mkdir, ifs-rename, ifs-delete, ifs-zip,
+                 spool-read, spool-html, spool-pdf, spool-delete,
+                 messages-list, messages-send, messages-reply, messages-remove, messages-clear"
 }
 
 fn parse_args(
@@ -230,6 +259,19 @@ fn parse_args(
         "printer" => Command::Printer(parse_printer_args(&rest[1..])?),
         "host" => Command::Host(parse_host_args(&rest[1..])?),
         "admin" => Command::Admin(parse_admin_args(&rest[1..])?),
+        "ifs" => Command::Host(parse_ifs_args(&rest[1..])?),
+        "messages" => Command::Host(parse_messages_args(&rest[1..])?),
+        "upload" => Command::Host(HostCmd {
+            method: "POST",
+            endpoint: "/api/host/upload",
+            json_body: parse_optional_json(&rest[1..], "upload")?,
+        }),
+        "command-template" => Command::Host(HostCmd {
+            method: "POST",
+            endpoint: "/api/host/command/template",
+            json_body: parse_optional_json(&rest[1..], "command-template")?,
+        }),
+        "watches" => Command::Watches(parse_watches_args(&rest[1..])?),
         other => return Err(CliError(format!("unknown command: {other}"))),
     };
 
@@ -371,6 +413,26 @@ fn parse_printer_args(args: &[String]) -> Result<PrinterCmd, CliError> {
                 choice,
             })
         }
+        "pdf" => {
+            if args.len() != 3 {
+                return Err(CliError("printer pdf requires <handle> <job>".to_owned()));
+            }
+            let handle = validate_handle(&args[1])?;
+            let job: u64 = args[2]
+                .parse()
+                .map_err(|_| CliError("<job> must be a non-negative integer".to_owned()))?;
+            Ok(PrinterCmd::Pdf { handle, job })
+        }
+        "file" => {
+            if args.len() != 3 {
+                return Err(CliError("printer file requires <handle> <job>".to_owned()));
+            }
+            let handle = validate_handle(&args[1])?;
+            let job: u64 = args[2]
+                .parse()
+                .map_err(|_| CliError("<job> must be a non-negative integer".to_owned()))?;
+            Ok(PrinterCmd::File { handle, job })
+        }
         "close" => {
             if args.len() != 2 {
                 return Err(CliError("printer close requires <handle>".to_owned()));
@@ -414,6 +476,81 @@ fn parse_admin_args(args: &[String]) -> Result<AdminCmd, CliError> {
     }
 }
 
+fn parse_optional_json(rest: &[String], cmd_name: &str) -> Result<Option<String>, CliError> {
+    if rest.is_empty() {
+        Ok(None)
+    } else if rest.len() == 2 && rest[0] == "--json" {
+        Ok(Some(rest[1].clone()))
+    } else {
+        Err(CliError(format!(
+            "{cmd_name} accepts only optional --json <json>"
+        )))
+    }
+}
+
+fn parse_ifs_args(args: &[String]) -> Result<HostCmd, CliError> {
+    let Some(sub) = args.first().map(String::as_str) else {
+        return Err(CliError("ifs requires a subcommand (zip)".to_owned()));
+    };
+    match sub {
+        "zip" => Ok(HostCmd {
+            method: "POST",
+            endpoint: "/api/host/ifs/zip",
+            json_body: parse_optional_json(&args[1..], "ifs zip")?,
+        }),
+        other => Err(CliError(format!("unknown ifs subcommand: {other}"))),
+    }
+}
+
+fn parse_messages_args(args: &[String]) -> Result<HostCmd, CliError> {
+    let Some(sub) = args.first().map(String::as_str) else {
+        return Err(CliError(
+            "messages requires a subcommand (list|send|reply|remove|clear)".to_owned(),
+        ));
+    };
+    let endpoint = match sub {
+        "list" => "/api/host/messages/list",
+        "send" => "/api/host/messages/send",
+        "reply" => "/api/host/messages/reply",
+        "remove" => "/api/host/messages/remove",
+        "clear" => "/api/host/messages/clear",
+        other => return Err(CliError(format!("unknown messages subcommand: {other}"))),
+    };
+    Ok(HostCmd {
+        method: "POST",
+        endpoint,
+        json_body: parse_optional_json(&args[1..], &format!("messages {sub}"))?,
+    })
+}
+
+fn parse_watches_args(args: &[String]) -> Result<WatchesCmd, CliError> {
+    let Some(sub) = args.first().map(String::as_str) else {
+        return Err(CliError(
+            "watches requires a subcommand (list|create|delete)".to_owned(),
+        ));
+    };
+    match sub {
+        "list" => {
+            if args.len() != 1 {
+                return Err(CliError("watches list takes no arguments".to_owned()));
+            }
+            Ok(WatchesCmd::List)
+        }
+        "create" => Ok(WatchesCmd::Create {
+            json_body: parse_optional_json(&args[1..], "watches create")?,
+        }),
+        "delete" => {
+            if args.len() != 2 {
+                return Err(CliError("watches delete requires <id>".to_owned()));
+            }
+            Ok(WatchesCmd::Delete {
+                id: validate_handle(&args[1])?,
+            })
+        }
+        other => Err(CliError(format!("unknown watches subcommand: {other}"))),
+    }
+}
+
 fn parse_host_args(args: &[String]) -> Result<HostCmd, CliError> {
     let Some(sub) = args.first().map(String::as_str) else {
         return Err(CliError(
@@ -424,9 +561,11 @@ fn parse_host_args(args: &[String]) -> Result<HostCmd, CliError> {
         "attributes" => ("POST", "/api/host/attributes"),
         "signon-verify" => ("POST", "/api/host/signon/verify"),
         "command" => ("POST", "/api/host/command"),
+        "command-template" => ("POST", "/api/host/command/template"),
         "sql" => ("POST", "/api/host/sql/query"),
         "sql-explain" => ("POST", "/api/host/sql/explain"),
         "plans" => ("POST", "/api/host/plans"),
+        "upload" => ("POST", "/api/host/upload"),
         "objects" => ("POST", "/api/host/lists/objects"),
         "jobs" => ("POST", "/api/host/lists/jobs"),
         "users" => ("POST", "/api/host/lists/users"),
@@ -449,10 +588,16 @@ fn parse_host_args(args: &[String]) -> Result<HostCmd, CliError> {
         "ifs-mkdir" => ("POST", "/api/host/ifs/mkdir"),
         "ifs-rename" => ("POST", "/api/host/ifs/rename"),
         "ifs-delete" => ("POST", "/api/host/ifs/delete"),
+        "ifs-zip" => ("POST", "/api/host/ifs/zip"),
         "spool-read" => ("POST", "/api/host/spool/read"),
         "spool-html" => ("POST", "/api/host/spool/html"),
         "spool-pdf" => ("POST", "/api/host/spool/pdf"),
         "spool-delete" => ("POST", "/api/host/spool/delete"),
+        "messages-list" => ("POST", "/api/host/messages/list"),
+        "messages-send" => ("POST", "/api/host/messages/send"),
+        "messages-reply" => ("POST", "/api/host/messages/reply"),
+        "messages-remove" => ("POST", "/api/host/messages/remove"),
+        "messages-clear" => ("POST", "/api/host/messages/clear"),
         other => return Err(CliError(format!("unknown host subcommand: {other}"))),
     };
     let rest = &args[1..];
@@ -698,7 +843,7 @@ fn run(config: CliConfig) -> Result<ExitCode, CliError> {
             return Ok(ExitCode::SUCCESS);
         }
         Command::Version => {
-            println!("ts5250ctl {}", env!("CARGO_PKG_VERSION"));
+            println!("rs5250ctl {}", env!("CARGO_PKG_VERSION"));
             return Ok(ExitCode::SUCCESS);
         }
         _ => {}
@@ -706,6 +851,10 @@ fn run(config: CliConfig) -> Result<ExitCode, CliError> {
 
     let target = parse_http_url(&config.url)?;
     let bearer = config.bearer.as_deref();
+    let raw_binary = matches!(
+        config.command,
+        Command::Printer(PrinterCmd::Pdf { .. } | PrinterCmd::File { .. })
+    );
 
     let (method, path, body): (&str, String, Option<Vec<u8>>) = match config.command {
         Command::Help | Command::Version => unreachable!(),
@@ -750,6 +899,14 @@ fn run(config: CliConfig) -> Result<ExitCode, CliError> {
                         .map_err(|e| CliError(format!("JSON encode failed: {e}")))?,
                 ),
             ),
+            PrinterCmd::Pdf { handle, job } => {
+                ("GET", format!("/api/printers/{handle}/jobs/{job}/pdf"), None)
+            }
+            PrinterCmd::File { handle, job } => (
+                "GET",
+                format!("/api/printers/{handle}/jobs/{job}/file"),
+                None,
+            ),
             PrinterCmd::Close { handle } => ("DELETE", format!("/api/printers/{handle}"), None),
         },
         Command::Admin(cmd) => match cmd {
@@ -758,6 +915,21 @@ fn run(config: CliConfig) -> Result<ExitCode, CliError> {
                 ("DELETE", format!("/api/admin/sessions/{handle}"), None)
             }
             AdminCmd::Logs => ("GET", "/api/admin/logs".to_owned(), None),
+        },
+        Command::Watches(cmd) => match cmd {
+            WatchesCmd::List => ("GET", "/api/watches".to_owned(), None),
+            WatchesCmd::Create { json_body } => {
+                let raw = match json_body {
+                    Some(text) => text,
+                    None => read_json_stdin()?,
+                };
+                (
+                    "POST",
+                    "/api/watches".to_owned(),
+                    Some(validate_json_object(&raw)?),
+                )
+            }
+            WatchesCmd::Delete { id } => ("DELETE", format!("/api/watches/{id}"), None),
         },
         Command::Host(cmd) => {
             if cmd.method == "GET" {
@@ -778,7 +950,9 @@ fn run(config: CliConfig) -> Result<ExitCode, CliError> {
 
     let resp = send_http(&target, method, &path, bearer, body.as_deref())?;
     if !resp.body.is_empty() {
-        if let Ok(parsed) = serde_json::from_slice::<Value>(&resp.body) {
+        if raw_binary && resp.status < 400 {
+            let _ = io::stdout().write_all(&resp.body);
+        } else if let Ok(parsed) = serde_json::from_slice::<Value>(&resp.body) {
             if let Ok(pretty) = serde_json::to_string_pretty(&parsed) {
                 println!("{pretty}");
             } else {
@@ -802,12 +976,18 @@ fn run(config: CliConfig) -> Result<ExitCode, CliError> {
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
-    let env_url = env::var("TS5250_URL").ok();
-    let env_bearer = env::var("TS5250_BEARER").ok();
+    let env_url = env::var("RS5250_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| env::var("TS5250_URL").ok());
+    let env_bearer = env::var("RS5250_BEARER")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| env::var("TS5250_BEARER").ok());
     match parse_args(&args, env_url, env_bearer).and_then(run) {
         Ok(code) => code,
         Err(err) => {
-            eprintln!("ts5250ctl: {err}");
+            eprintln!("rs5250ctl: {err}");
             ExitCode::FAILURE
         }
     }
@@ -1073,5 +1253,96 @@ mod tests {
         let resp = parse_http_response(raw).unwrap();
         assert_eq!(resp.status, 200);
         assert_eq!(resp.body, b"hello world");
+    }
+
+    #[test]
+    fn parse_parity_subcommands_ifs_messages_upload_template_watches_printer() {
+        assert_eq!(
+            parse_args(&s(&["ifs", "zip", "--json", "{}"]), None, None)
+                .unwrap()
+                .command,
+            Command::Host(HostCmd {
+                method: "POST",
+                endpoint: "/api/host/ifs/zip",
+                json_body: Some("{}".to_owned()),
+            })
+        );
+        for (sub, ep) in [
+            ("list", "/api/host/messages/list"),
+            ("send", "/api/host/messages/send"),
+            ("reply", "/api/host/messages/reply"),
+            ("remove", "/api/host/messages/remove"),
+        ] {
+            assert_eq!(
+                parse_args(&s(&["messages", sub, "--json", "{}"]), None, None)
+                    .unwrap()
+                    .command,
+                Command::Host(HostCmd {
+                    method: "POST",
+                    endpoint: ep,
+                    json_body: Some("{}".to_owned()),
+                })
+            );
+        }
+        assert_eq!(
+            parse_args(&s(&["upload", "--json", "{}"]), None, None)
+                .unwrap()
+                .command,
+            Command::Host(HostCmd {
+                method: "POST",
+                endpoint: "/api/host/upload",
+                json_body: Some("{}".to_owned()),
+            })
+        );
+        assert_eq!(
+            parse_args(&s(&["command-template", "--json", "{}"]), None, None)
+                .unwrap()
+                .command,
+            Command::Host(HostCmd {
+                method: "POST",
+                endpoint: "/api/host/command/template",
+                json_body: Some("{}".to_owned()),
+            })
+        );
+        assert_eq!(
+            parse_args(&s(&["watches", "list"]), None, None)
+                .unwrap()
+                .command,
+            Command::Watches(WatchesCmd::List)
+        );
+        assert_eq!(
+            parse_args(&s(&["watches", "create", "--json", "{}"]), None, None)
+                .unwrap()
+                .command,
+            Command::Watches(WatchesCmd::Create {
+                json_body: Some("{}".to_owned()),
+            })
+        );
+        assert_eq!(
+            parse_args(&s(&["watches", "delete", "w123"]), None, None)
+                .unwrap()
+                .command,
+            Command::Watches(WatchesCmd::Delete {
+                id: "w123".to_owned(),
+            })
+        );
+        assert_eq!(
+            parse_args(&s(&["printer", "pdf", "h1", "7"]), None, None)
+                .unwrap()
+                .command,
+            Command::Printer(PrinterCmd::Pdf {
+                handle: "h1".to_owned(),
+                job: 7,
+            })
+        );
+        assert_eq!(
+            parse_args(&s(&["printer", "file", "h1", "7"]), None, None)
+                .unwrap()
+                .command,
+            Command::Printer(PrinterCmd::File {
+                handle: "h1".to_owned(),
+                job: 7,
+            })
+        );
     }
 }

@@ -16,7 +16,7 @@ use serde::Serialize;
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex, Weak},
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch},
@@ -56,6 +56,7 @@ pub(crate) struct RegisteredTerminal {
     protocol: DisplayProtocol,
     owner: Actor,
     creator: Principal,
+    connected_at: u64,
     state: Mutex<EntryState>,
     input: mpsc::Sender<runner::Job>,
     stop: watch::Sender<bool>,
@@ -71,6 +72,7 @@ struct EntryState {
     closing: bool,
     busy: Option<GrantId>,
     finished_at: Option<Instant>,
+    reserved_by: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,6 +150,10 @@ pub(crate) struct ListedTerminal {
     pub(crate) label: Label,
     pub(crate) state: &'static str,
     pub(crate) protocol: DisplayProtocol,
+    pub(crate) owner: String,
+    pub(crate) connected_at: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) reserved_by: Option<String>,
 }
 
 pub(crate) struct ListedTerminals {
@@ -230,12 +236,17 @@ impl Registry {
         let (input, incoming) = mpsc::channel(1);
         let (stop, stopping) = watch::channel(false);
         let (claimed, acquiring) = watch::channel(false);
+        let connected_at = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
         let entry = Arc::new(RegisteredTerminal {
             handle: handle.clone(),
             label,
             protocol: plan.protocol(),
             owner,
             creator,
+            connected_at,
             state: Mutex::new(EntryState {
                 phase: Phase::Connecting,
                 association,
@@ -243,6 +254,7 @@ impl Registry {
                 closing: false,
                 busy: None,
                 finished_at: None,
+                reserved_by: None,
             }),
             input,
             stop,
@@ -292,6 +304,26 @@ impl Registry {
         principal: &Principal,
     ) -> Result<ListedTerminals, RegistryError> {
         let actor = authority.actor(principal)?;
+        self.collect_listed(authority, |entry| entry.owner == actor)
+    }
+
+    pub(crate) fn list_all(
+        &self,
+        authority: &Authority,
+        principal: &Principal,
+    ) -> Result<ListedTerminals, RegistryError> {
+        let actor = authority.actor(principal)?;
+        if !matches!(actor, Actor::Administrator(_) | Actor::Local) {
+            return Err(AccessError::Forbidden.into());
+        }
+        self.collect_listed(authority, |_| true)
+    }
+
+    fn collect_listed(
+        &self,
+        authority: &Authority,
+        include: impl Fn(&RegisteredTerminal) -> bool,
+    ) -> Result<ListedTerminals, RegistryError> {
         let entries: Vec<_> = {
             let mut book = self.book.lock().expect("terminal registry");
             book.prune();
@@ -302,7 +334,7 @@ impl Registry {
             entries: Vec::new(),
         };
         for entry in entries {
-            if !can_see(&actor, &entry.owner) || authority.actor(&entry.creator).is_err() {
+            if !include(&entry) || authority.actor(&entry.creator).is_err() {
                 continue;
             }
             let state = entry.state.lock().expect("registered terminal");
@@ -324,11 +356,43 @@ impl Registry {
                 label: entry.label.clone(),
                 state: phase,
                 protocol: entry.protocol,
+                owner: actor_owner(&entry.owner),
+                connected_at: entry.connected_at,
+                reserved_by: state.reserved_by.clone(),
             });
             drop(state);
             listed.entries.push(entry);
         }
         Ok(listed)
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn set_reserved(&self, handle: &str, by: Option<String>) -> Result<(), Error> {
+        let entry = {
+            let mut book = self.book.lock().expect("terminal registry");
+            book.prune();
+            book.entries.get(handle).cloned().ok_or(Error::Missing)?
+        };
+        let mut state = entry.state.lock().expect("registered terminal");
+        if state.closing {
+            return Err(Error::Missing);
+        }
+        state.reserved_by = by;
+        Ok(())
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn reserved_by(&self, handle: &str) -> Result<Option<String>, Error> {
+        let entry = {
+            let mut book = self.book.lock().expect("terminal registry");
+            book.prune();
+            book.entries.get(handle).cloned().ok_or(Error::Missing)?
+        };
+        let state = entry.state.lock().expect("registered terminal");
+        if state.closing {
+            return Err(Error::Missing);
+        }
+        Ok(state.reserved_by.clone())
     }
 
     /// Hold each listed entry through handoff so explicit close and publication
@@ -463,6 +527,13 @@ impl Book {
 
 fn can_see(actor: &Actor, owner: &Actor) -> bool {
     actor == owner || matches!(actor, Actor::Administrator(_))
+}
+
+fn actor_owner(actor: &Actor) -> String {
+    match actor {
+        Actor::Local => "local".to_owned(),
+        Actor::User(id) | Actor::Administrator(id) => id.as_str().to_owned(),
+    }
 }
 
 impl RegisteredTerminal {

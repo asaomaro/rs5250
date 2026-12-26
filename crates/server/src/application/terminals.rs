@@ -23,7 +23,7 @@ use serde::Deserialize;
 use std::sync::Arc;
 use tokio::sync::{OwnedSemaphorePermit, oneshot};
 
-const MAX_INPUT_BODY: usize = 4096;
+const MAX_INPUT_BODY: usize = 32768;
 // A full alternate-screen draft is one bounded intent, never a sequence of input HTTP requests.
 const MAX_DRAFT_BODY: usize = 256 * 1024;
 const MAX_SAVED_REPLY: usize = 8 * 1024 * 1024;
@@ -135,8 +135,23 @@ async fn start(
         .terminals
         .start(api.authority.clone(), actor.clone(), label, plan)
     {
-        Ok(entry) => entry,
-        Err(error) => return Ok(error.into_response()),
+        Ok(entry) => {
+            if let Ok(audit_actor) = api.authority.actor(&actor) {
+                api.audit.record(
+                    &audit_actor,
+                    "terminal.open",
+                    Some(entry.handle().to_owned()),
+                    "ok",
+                );
+            }
+            entry
+        }
+        Err(error) => {
+            if let Ok(audit_actor) = api.authority.actor(&actor) {
+                api.audit.record(&audit_actor, "terminal.open", None, "error");
+            }
+            return Ok(error.into_response());
+        }
     };
     let reply = json(
         StatusCode::ACCEPTED,
@@ -420,6 +435,7 @@ async fn disconnect(
         Err(error) => return error.into_response(),
     };
     let proof = entry.creator();
+    let handle_id = entry.handle().to_owned();
     let (closed, closing) = oneshot::channel();
     let registry = api.terminals.clone();
     tokio::spawn(async move {
@@ -432,6 +448,18 @@ async fn disconnect(
         Ok(Ok(())) => terminal::closed_response(),
         _ => terminal::Error::Unavailable.into_response(),
     };
+    if let Ok(audit_actor) = api.authority.actor(&actor) {
+        api.audit.record(
+            &audit_actor,
+            "terminal.close",
+            Some(handle_id),
+            if reply.status().is_success() {
+                "ok"
+            } else {
+                "error"
+            },
+        );
+    }
     api.publish_for(&actor, &[proof], reply)
 }
 

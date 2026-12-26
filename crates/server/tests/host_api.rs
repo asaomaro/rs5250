@@ -520,8 +520,8 @@ fn host_api_auth_scope_validation_and_stored_credentials() {
     );
     assert_eq!(r.status, 400);
 
-    // Oversized body (> 64 KiB) -> 413
-    let huge = "a".repeat(70 * 1024);
+    // Oversized body (> 1 MiB) -> 413
+    let huge = "a".repeat(1_100 * 1024);
     let r = post_json(
         &server,
         "/api/host/attributes",
@@ -541,7 +541,7 @@ fn host_api_auth_scope_validation_and_stored_credentials() {
         assert_eq!(r.status, 400);
     }
 
-    // dtaq/receive wait_seconds > 30 -> 400
+    // dtaq/receive wait_seconds > 60 -> 400
     let r = post_json(
         &server,
         "/api/host/dtaq/receive",
@@ -552,7 +552,7 @@ fn host_api_auth_scope_validation_and_stored_credentials() {
             "credentials": { "user": "USER", "password": "PWD" },
             "library": "LIB",
             "name": "QUEUE",
-            "wait_seconds": 31
+            "wait_seconds": 61
         }),
     );
     assert_eq!(r.status, 400);

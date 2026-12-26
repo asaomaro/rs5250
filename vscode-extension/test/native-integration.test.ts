@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { createServer, type AddressInfo, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -19,7 +20,10 @@ describe("native rs5250-server integration (Node-free PATH)", () => {
     const scratch = mkdtempSync(join(tmpdir(), "rs5250-vscode-int-"));
     const lockFile = join(scratch, "service.json");
     const stateDir = join(scratch, "state");
-    const nodeFreeEnv: NodeJS.ProcessEnv = { PATH: "/no-node-runtime" };
+    const nodeFreeEnv: NodeJS.ProcessEnv = {
+      PATH: "/no-node-runtime",
+      TS5250_STATE_KEY: randomBytes(32).toString("hex"),
+    };
 
     const win1 = new ServiceManager({
       lockFilePath: lockFile,
@@ -41,12 +45,19 @@ describe("native rs5250-server integration (Node-free PATH)", () => {
     });
 
     try {
-      // Window 1 spawns real Rust rs5250-server with PATH=/no-node-runtime.
-      const first = await win1.acquire();
+      // Window 1 serializes concurrent acquire() calls without spawning duplicate servers.
+      const [first, concurrent] = await Promise.all([win1.acquire(), win1.acquire()]);
       assert.ok(first.port > 0);
+      assert.equal(concurrent.port, first.port);
+      assert.equal(concurrent.pid, first.pid);
       if (process.platform !== "win32") {
         assert.equal(statSync(stateDir).mode & 0o777, 0o700);
       }
+      // Atomic writeLock must not leave stray temp files behind.
+      assert.equal(
+        readdirSync(scratch).filter((name) => name.includes(".tmp.")).length,
+        0
+      );
 
       // Window 2 arbitrates and shares the same running native server.
       const second = await win2.acquire();
@@ -193,23 +204,41 @@ describe("native rs5250-server integration (Node-free PATH)", () => {
         webview: { options: {}, html: "" },
         onDidDispose(cb: () => void) { disposePanel = cb; },
       };
+      const encryptedPassword = crypto.encrypt("TestPass123!");
+      const docContent = serializeDocument({
+        version: 1,
+        kind: "display",
+        label: "Demo 5250",
+        host: "127.0.0.1",
+        port: 23,
+        security: "plaintext",
+        protocol: "tn5250",
+        encryptedPassword,
+      });
       await provider.resolveCustomTextEditor(
         {
           uri: { fsPath: join(scratch, "demo.rs5250emu") },
-          getText: () =>
-            serializeDocument({
-              version: 1,
-              kind: "display",
-              label: "Demo 5250",
-              host: "127.0.0.1",
-              port: 23,
-              security: "plaintext",
-              protocol: "tn5250",
-            }),
+          getText: () => docContent,
         },
         panel
       );
-      assert.ok(panel.webview.html.includes(`http://127.0.0.1:${first.port}/?kind=display&amp;host=127.0.0.1&amp;port=23&amp;protocol=tn5250`));
+      assert.ok(panel.webview.html.includes(`http://127.0.0.1:${first.port}/?kind=display`));
+      assert.ok(panel.webview.html.includes("host=127.0.0.1&amp;port=23&amp;security=plaintext&amp;label=Demo+5250&amp;protocol=tn5250"));
+      assert.equal(panel.webview.html.includes("TestPass123!"), false);
+
+      // Document sync upserted system/session into rs5250-server personal settings and stored credential.
+      const syncedSettings = await client.getSettings();
+      assert.equal(syncedSettings.configuration.systems.length, 1);
+      assert.equal(syncedSettings.configuration.systems[0]?.label, "Demo 5250");
+      assert.equal(syncedSettings.configuration.sessions.length, 1);
+      const syncedSystemId = syncedSettings.configuration.systems[0]!.id;
+      const credRes = await fetch(
+        `http://127.0.0.1:${first.port}/api/settings/credentials/${encodeURIComponent(syncedSystemId)}`,
+        { headers: { Origin: `http://127.0.0.1:${first.port}` } }
+      );
+      assert.equal(credRes.status, 200);
+      const credBody = (await credRes.json()) as { present?: boolean };
+      assert.equal(credBody.present, true);
 
       // Disposing panel releases window 2; server MUST remain alive while window 1 still holds a ref.
       disposePanel?.();

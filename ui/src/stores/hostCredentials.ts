@@ -19,7 +19,7 @@ export interface HostCredentialDraft {
   useStored: boolean;
 }
 
-const HOST_TAB_PREFIXES = ["list:", "sql:", "ifs:", "spool:", "cmd:"] as const;
+const HOST_TAB_PREFIXES = ["list:", "sql:", "ifs:", "spool:", "cmd:", "plan:", "transfer:", "msg:", "dtaq:", "pgm:", "pcml:"] as const;
 
 const entries = reactive<Record<string, HostCredentialDraft>>({});
 const inflight = new Set<AbortController>();

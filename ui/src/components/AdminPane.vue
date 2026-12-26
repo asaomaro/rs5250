@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { openSession } from "../session-controller.js";
 import { ref, computed, watch } from "vue";
 import LoadingBar from "./LoadingBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
 import { paneFeatureOf } from "../paneLabels.js";
+import { authStore } from "../stores/auth.js";
+import { sessionsStore } from "../stores/sessions.js";
+import { workspaceStore } from "../stores/workspace.js";
 
 /**
  * `tabId`: このペインのタブ ID。
@@ -52,10 +54,10 @@ interface OwnSession {
 }
 interface LogRow {
   ts: number;
-  op: string;
+  actor: string;
+  event: string;
+  target?: string;
   result: string;
-  code?: string;
-  sessionId?: string;
 }
 
 const users = ref<PublicUser[]>([]);
@@ -83,7 +85,10 @@ const rows = computed<SessionRow[]>(() => {
 });
 const logs = ref<LogRow[]>([]);
 const error = ref("");
+const notice = ref("");
 const issued = ref<{ username: string; token: string } | undefined>();
+const resetTarget = ref<string | null>(null);
+const resetPassword = ref("");
 
 // 新規ユーザー
 const nu = ref({ username: "", password: "", role: "user" as "admin" | "user" });
@@ -137,6 +142,7 @@ const { visible: loading, busy, run } = useDelayedLoading();
 
 async function refresh(): Promise<void> {
   error.value = "";
+  notice.value = "";
   await run(async () => {
   try {
     if (view.value === "users") {
@@ -169,10 +175,10 @@ async function refresh(): Promise<void> {
       const items = body.logs ?? body.entries ?? [];
       logs.value = items.map((e) => ({
         ts: e.timestamp_ms,
-        op: e.action,
-        result: e.outcome,
-        code: e.actor,
-        ...(e.target ? { sessionId: e.target } : {})
+        actor: e.actor,
+        event: e.action,
+        ...(e.target ? { target: e.target } : {}),
+        result: e.outcome
       }));
     }
   } catch (e) {
@@ -182,6 +188,12 @@ async function refresh(): Promise<void> {
 }
 
 async function createUser(): Promise<void> {
+  error.value = "";
+  notice.value = "";
+  if (nu.value.password.length < 15) {
+    error.value = "パスワードは 15 文字以上で入力してください";
+    return;
+  }
   try {
     await api("/api/accounts", {
       method: "POST",
@@ -194,6 +206,52 @@ async function createUser(): Promise<void> {
     });
     nu.value = { username: "", password: "", role: "user" };
     await refresh();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  }
+}
+async function changeRole(username: string, role: "admin" | "user"): Promise<void> {
+  error.value = "";
+  notice.value = "";
+  try {
+    await api(`/api/accounts/${encodeURIComponent(username)}/role`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ role: role === "admin" ? "administrator" : "user" })
+    });
+    await refresh();
+    notice.value = `ユーザー「${username}」のロールを ${role} に変更しました`;
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  }
+}
+function openResetPassword(username: string): void {
+  error.value = "";
+  notice.value = "";
+  if (resetTarget.value === username) {
+    resetTarget.value = null;
+    resetPassword.value = "";
+  } else {
+    resetTarget.value = username;
+    resetPassword.value = "";
+  }
+}
+async function submitResetPassword(username: string): Promise<void> {
+  error.value = "";
+  notice.value = "";
+  if (resetPassword.value.length < 15) {
+    error.value = "パスワードは 15 文字以上で入力してください";
+    return;
+  }
+  try {
+    await api(`/api/accounts/${encodeURIComponent(username)}/password`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: resetPassword.value })
+    });
+    resetTarget.value = null;
+    resetPassword.value = "";
+    notice.value = `ユーザー「${username}」のパスワードを再設定しました`;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   }
@@ -221,24 +279,46 @@ async function issueToken(username: string): Promise<void> {
     error.value = e instanceof Error ? e.message : String(e);
   }
 }
-/**
- * **既にあるセッションをこのタブで開く**（新規に接続しない）。
- *
- * MCP や HLLAPI が開いた画面を、あとから人が見るための導線。
- * すでに別のタブが見ていても構わない——**両方に画面と予約の通知が届く**。
- */
-async function attach(id: string): Promise<void> {
-  const o = ownOf(id);
+async function revokeToken(username: string): Promise<void> {
+  if (typeof confirm === "function" && !confirm(`ユーザー「${username}」のトークンを失効しますか？`)) return;
+  error.value = "";
+  notice.value = "";
   try {
-    await openSession({ type: "open", sessionId: id }, o?.name ?? id.slice(0, 8));
+    await api(`/api/accounts/${encodeURIComponent(username)}/bearer`, { method: "DELETE" });
+    if (issued.value?.username === username) issued.value = undefined;
+    await refresh();
+    notice.value = `ユーザー「${username}」のトークンを失効しました`;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   }
 }
+/**
+ * **既にあるセッションのタブへフォーカスする**（ネイティブモードでは WsClient による再アタッチを行わない）。
+ */
+function attach(id: string): void {
+  error.value = "";
+  notice.value = "";
+  for (const g of workspaceStore.groups()) {
+    for (const tab of g.tabs) {
+      const s = sessionsStore.get(tab);
+      const conn = s && (s.client.kind === "native" || s.client.kind === "native-printer") ? s.client.connection : undefined;
+      if (tab === id || conn === id) {
+        workspaceStore.setActiveTab(g.id, tab);
+        workspaceStore.focus(g.id);
+        workspaceStore.showLauncher = false;
+        return;
+      }
+    }
+  }
+  notice.value = "このセッションは現在のワークスペースに開かれていません（ネイティブモードでは別タブからの再アタッチは非対応です）";
+}
 
 async function terminate(id: string): Promise<void> {
   try {
-    await api(`/api/admin/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const path = authStore.isAdmin
+      ? `/api/admin/sessions/${encodeURIComponent(id)}`
+      : `/api/terminals/${encodeURIComponent(id)}`;
+    await api(path, { method: "DELETE" });
     await refresh();
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -261,6 +341,7 @@ watch(view, refresh, { immediate: true });
       <button class="ghost" :disabled="busy" @click="refresh">再読み込み</button>
     </div>
     <p v-if="error" class="err" role="alert">{{ error }}</p>
+    <p v-if="notice" class="notice" role="status">{{ notice }}</p>
     <LoadingBar v-if="loading" />
 
     <!-- ユーザー管理 -->
@@ -272,20 +353,57 @@ watch(view, refresh, { immediate: true });
       <table>
         <thead><tr><th>ユーザー</th><th>role</th><th>トークン</th><th></th></tr></thead>
         <tbody>
-          <tr v-for="u in users" :key="u.username">
-            <td>{{ u.username }}</td>
-            <td>{{ u.role }}</td>
-            <td>{{ u.tokenCount }}</td>
-            <td class="actions">
-              <button @click="issueToken(u.username)">トークン発行</button>
-              <button class="danger" @click="deleteUser(u.username)">削除</button>
-            </td>
-          </tr>
+          <template v-for="u in users" :key="u.username">
+            <tr>
+              <td>{{ u.username }}</td>
+              <td>
+                <select
+                  class="role-select"
+                  :aria-label="`${u.username} のロール`"
+                  :value="u.role"
+                  @change="changeRole(u.username, ($event.target as HTMLSelectElement).value as 'admin' | 'user')"
+                >
+                  <option value="user">user</option>
+                  <option value="admin">admin</option>
+                </select>
+              </td>
+              <td>{{ u.tokenCount }}</td>
+              <td class="actions">
+                <button @click="openResetPassword(u.username)">パスワード再設定</button>
+                <button @click="issueToken(u.username)">トークン発行</button>
+                <button v-if="u.tokenCount > 0" @click="revokeToken(u.username)">トークン失効</button>
+                <button class="danger" @click="deleteUser(u.username)">削除</button>
+              </td>
+            </tr>
+            <tr v-if="resetTarget === u.username" class="reset-row">
+              <td colspan="4">
+                <form class="reset-form" @submit.prevent="submitResetPassword(u.username)">
+                  <input
+                    v-model="resetPassword"
+                    type="password"
+                    minlength="15"
+                    placeholder="パスワード（15文字以上）"
+                    autocomplete="new-password"
+                    required
+                  />
+                  <button type="submit">更新</button>
+                  <button type="button" class="ghost" @click="openResetPassword(u.username)">キャンセル</button>
+                </form>
+              </td>
+            </tr>
+          </template>
         </tbody>
       </table>
       <form class="new" @submit.prevent="createUser">
         <input v-model="nu.username" placeholder="ユーザー名" required />
-        <input v-model="nu.password" type="password" placeholder="パスワード" required />
+        <input
+          v-model="nu.password"
+          type="password"
+          minlength="15"
+          placeholder="パスワード（15文字以上）"
+          autocomplete="new-password"
+          required
+        />
         <select v-model="nu.role"><option value="user">user</option><option value="admin">admin</option></select>
         <button type="submit">追加</button>
       </form>
@@ -325,13 +443,14 @@ watch(view, refresh, { immediate: true });
     <!-- ログ -->
     <div v-else class="section">
       <table class="logs">
-        <thead><tr><th>時刻</th><th>op</th><th>result</th><th>code</th></tr></thead>
+        <thead><tr><th>時刻</th><th>ユーザー</th><th>イベント</th><th>対象</th><th>結果</th></tr></thead>
         <tbody>
-          <tr v-for="(l, i) in logs" :key="i" :class="{ err: l.result === 'error' }">
+          <tr v-for="(l, i) in logs" :key="i" :class="{ err: l.result === 'error' || l.result === 'denied' }">
             <td>{{ new Date(l.ts).toLocaleTimeString() }}</td>
-            <td>{{ l.op }}</td>
+            <td>{{ l.actor }}</td>
+            <td>{{ l.event }}</td>
+            <td>{{ l.target ?? "" }}</td>
             <td>{{ l.result }}</td>
-            <td>{{ l.code ?? "" }}</td>
           </tr>
         </tbody>
       </table>
@@ -347,6 +466,10 @@ watch(view, refresh, { immediate: true });
 .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex: none; }
 .bar b { font-family: var(--mono); }
 .err { color: #c62828; }
+.notice { color: var(--accent, #2e7d32); margin: 4px 0; }
+.role-select { padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); font-size: 12px; }
+.reset-form { display: flex; gap: 6px; align-items: center; }
+.reset-form input { padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); min-width: 220px; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
 /* 列見出しはスクロールしても残す。border-collapse: collapse では sticky な th の罫線が

@@ -533,3 +533,109 @@ fn timeout_quarantine_releases_writer_only_and_never_retries_the_update() {
         );
     });
 }
+
+#[test]
+fn regular_user_can_manage_own_bearer_and_password_but_cannot_touch_others() {
+    let (_tmp, _root, auth) = configured();
+    run(async {
+        let admin = mint(&auth, "admin").principal;
+        create(&auth, &admin, "alice", Role::User).await;
+        create(&auth, &admin, "bob", Role::User).await;
+
+        let alice_cookie = mint(&auth, "alice").principal;
+
+        // Regular user can issue own bearer token via cookie.
+        let issued = auth
+            .begin_account_update(
+                &alice_cookie,
+                AccountChange::IssueBearer { id: key("alice") },
+            )
+            .await
+            .unwrap()
+            .commit()
+            .unwrap()
+            .bearer
+            .unwrap();
+        let alice_bearer = auth
+            .authenticate(CredentialKind::Bearer, &issued)
+            .unwrap();
+        assert!(auth.has_own_bearer(&alice_cookie).unwrap());
+
+        // Issuing a bearer while authenticated with that same bearer is still forbidden.
+        assert!(matches!(
+            auth.begin_account_update(
+                &alice_bearer,
+                AccountChange::IssueBearer { id: key("alice") },
+            )
+            .await,
+            Err(Error::Forbidden)
+        ));
+
+        // Regular user can revoke own bearer token.
+        auth.begin_account_update(
+            &alice_cookie,
+            AccountChange::RevokeBearer { id: key("alice") },
+        )
+        .await
+        .unwrap()
+        .commit()
+        .unwrap();
+        assert!(!auth.has_own_bearer(&alice_cookie).unwrap());
+        assert!(auth.authenticate(CredentialKind::Bearer, &issued).is_err());
+
+        // Regular user CANNOT touch another user's account (bearer, password, role, delete, create).
+        for forbidden in [
+            AccountChange::IssueBearer { id: key("bob") },
+            AccountChange::RevokeBearer { id: key("bob") },
+            AccountChange::SetPassword {
+                id: key("bob"),
+                password: password("synthetic-replacement-pw"),
+            },
+            AccountChange::SetRole {
+                id: key("alice"),
+                role: Role::Administrator,
+            },
+            AccountChange::SetRole {
+                id: key("bob"),
+                role: Role::Administrator,
+            },
+            AccountChange::Delete { id: key("alice") },
+            AccountChange::Delete { id: key("bob") },
+            AccountChange::Create {
+                id: key("charlie"),
+                role: Role::User,
+                password: password("synthetic-replacement-pw"),
+            },
+        ] {
+            assert!(matches!(
+                auth.begin_account_update(&alice_cookie, forbidden).await,
+                Err(Error::Forbidden)
+            ));
+        }
+
+        // Regular user can change own password; old cookie is retired and new password works.
+        let pw_update = auth
+            .begin_account_update(
+                &alice_cookie,
+                AccountChange::SetPassword {
+                    id: key("alice"),
+                    password: password("alice-new-strong-password"),
+                },
+            )
+            .await
+            .unwrap();
+        let result = pw_update.commit().unwrap();
+        assert!(result.retired.contains(&alice_cookie.grant()));
+        assert!(auth.actor(&alice_cookie).is_err());
+        assert!(matches!(
+            auth.login(key("alice"), password(PASSWORD)).await.result,
+            Err(Error::InvalidCredential)
+        ));
+        assert!(
+            auth.login(key("alice"), password("alice-new-strong-password"))
+                .await
+                .result
+                .is_ok()
+        );
+    });
+}

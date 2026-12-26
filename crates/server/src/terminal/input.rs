@@ -4,6 +4,7 @@ use serde::Deserialize;
 use ts5250_tn3270::{
     datastream::{Aid, FunctionKey},
     edit::EditKey,
+    session::IbmIKey,
 };
 use ts5250_tn5250::{
     aid_keys::AidKey,
@@ -15,7 +16,10 @@ use ts5250_tn5250::{
 };
 use ts5250_vt::{
     geometry::Size,
-    input::{Key as VtKey, Modifiers as VtModifiers},
+    input::{
+        Key as VtKey, Keypad as VtKeypad, Modifiers as VtModifiers, MouseAction, MouseButton,
+        MouseEvent, WheelDirection,
+    },
 };
 
 pub(super) const MAX_TEXT_CHARS: usize = 64;
@@ -37,7 +41,9 @@ impl SavedAction {
     pub(super) const fn uses_vt_input_version(&self) -> bool {
         matches!(
             self,
-            Self::Vt(VtInput::Key(..) | VtInput::Text(_) | VtInput::Paste(_))
+            Self::Vt(
+                VtInput::Key(..) | VtInput::Text { .. } | VtInput::Paste(_) | VtInput::Mouse(_)
+            )
         )
     }
 }
@@ -55,7 +61,12 @@ pub(crate) enum Tn3270Input {
     Text(String),
     Edit(EditKey),
     Insert,
+    Reset,
     Aid(Aid),
+    Function(FunctionKey),
+    IbmIKey(IbmIKey),
+    PageUp,
+    PageDown,
     Cursor { row: u16, column: u16 },
 }
 
@@ -65,6 +76,7 @@ impl Tn3270Action {
             Self::Text { text } if valid_text(&text) => Tn3270Input::Text(text),
             Self::Text { .. } => return None,
             Self::Key { key } if key == "insert" => Tn3270Input::Insert,
+            Self::Key { key } if key == "reset" => Tn3270Input::Reset,
             Self::Key { key } => Tn3270Input::Edit(match key.as_str() {
                 "home" => EditKey::Home,
                 "tab" => EditKey::Tab,
@@ -83,14 +95,20 @@ impl Tn3270Action {
                 "field_mark" => EditKey::FieldMark,
                 _ => return None,
             }),
-            Self::Aid { key } => Tn3270Input::Aid(match key.as_str() {
-                "Enter" => Aid::Enter,
-                "Clear" => Aid::Clear,
-                "PA1" => Aid::Pa1,
-                "PA2" => Aid::Pa2,
-                "PA3" => Aid::Pa3,
-                key => Aid::Pf(FunctionKey::new(function_number(key)?)?),
-            }),
+            Self::Aid { key } => match key.as_str() {
+                "Enter" => Tn3270Input::Aid(Aid::Enter),
+                "Clear" => Tn3270Input::Aid(Aid::Clear),
+                "PA1" => Tn3270Input::Aid(Aid::Pa1),
+                "PA2" => Tn3270Input::Aid(Aid::Pa2),
+                "PA3" => Tn3270Input::Aid(Aid::Pa3),
+                "Attn" => Tn3270Input::IbmIKey(IbmIKey::Attention),
+                "SysReq" => Tn3270Input::IbmIKey(IbmIKey::SystemRequest),
+                "Help" => Tn3270Input::IbmIKey(IbmIKey::Help),
+                "Print" => Tn3270Input::IbmIKey(IbmIKey::Print),
+                "PageUp" => Tn3270Input::PageUp,
+                "PageDown" => Tn3270Input::PageDown,
+                key => Tn3270Input::Function(FunctionKey::new(function_number(key)?)?),
+            },
             Self::Cursor { row, column } => Tn3270Input::Cursor { row, column },
         };
         Some(SavedAction::Tn3270(action))
@@ -110,6 +128,8 @@ pub(crate) struct Modifiers {
 pub(crate) enum VtAction {
     Text {
         text: String,
+        #[serde(default)]
+        alt: bool,
     },
     Paste {
         text: String,
@@ -119,6 +139,18 @@ pub(crate) enum VtAction {
         #[serde(default, deserialize_with = "crate::settings::deserialize_object")]
         modifiers: Modifiers,
     },
+    Mouse {
+        button: u8,
+        row: u16,
+        column: u16,
+        pressed: bool,
+        #[serde(default)]
+        shift: bool,
+        #[serde(default)]
+        alt: bool,
+        #[serde(default)]
+        ctrl: bool,
+    },
     Resize {
         rows: u16,
         columns: u16,
@@ -126,17 +158,20 @@ pub(crate) enum VtAction {
 }
 
 pub(crate) enum VtInput {
-    Text(String),
+    Text { text: String, alt: bool },
     Paste(String),
     Key(VtKey, VtModifiers),
+    Mouse(MouseEvent),
     Resize(Size),
 }
 
 impl VtAction {
     pub(crate) fn validated(self) -> Option<SavedAction> {
         let action = match self {
-            Self::Text { text } if !text.is_empty() && !text.chars().any(char::is_control) => {
-                VtInput::Text(text)
+            Self::Text { text, alt }
+                if !text.is_empty() && !text.chars().any(char::is_control) =>
+            {
+                VtInput::Text { text, alt }
             }
             Self::Paste { text } if !text.is_empty() => VtInput::Paste(text),
             Self::Text { .. } | Self::Paste { .. } => return None,
@@ -156,6 +191,22 @@ impl VtAction {
                     "end" => VtKey::End,
                     "page_up" => VtKey::PageUp,
                     "page_down" => VtKey::PageDown,
+                    "Keypad0" | "keypad_0" => VtKey::Keypad(VtKeypad::Digit(0)),
+                    "Keypad1" | "keypad_1" => VtKey::Keypad(VtKeypad::Digit(1)),
+                    "Keypad2" | "keypad_2" => VtKey::Keypad(VtKeypad::Digit(2)),
+                    "Keypad3" | "keypad_3" => VtKey::Keypad(VtKeypad::Digit(3)),
+                    "Keypad4" | "keypad_4" => VtKey::Keypad(VtKeypad::Digit(4)),
+                    "Keypad5" | "keypad_5" => VtKey::Keypad(VtKeypad::Digit(5)),
+                    "Keypad6" | "keypad_6" => VtKey::Keypad(VtKeypad::Digit(6)),
+                    "Keypad7" | "keypad_7" => VtKey::Keypad(VtKeypad::Digit(7)),
+                    "Keypad8" | "keypad_8" => VtKey::Keypad(VtKeypad::Digit(8)),
+                    "Keypad9" | "keypad_9" => VtKey::Keypad(VtKeypad::Digit(9)),
+                    "KeypadEnter" | "keypad_enter" => VtKey::Keypad(VtKeypad::Enter),
+                    "KeypadPlus" | "keypad_plus" => VtKey::Keypad(VtKeypad::Add),
+                    "KeypadMinus" | "keypad_minus" => VtKey::Keypad(VtKeypad::Subtract),
+                    "KeypadMultiply" | "keypad_multiply" => VtKey::Keypad(VtKeypad::Multiply),
+                    "KeypadDivide" | "keypad_divide" => VtKey::Keypad(VtKeypad::Divide),
+                    "KeypadDecimal" | "keypad_decimal" => VtKey::Keypad(VtKeypad::Decimal),
                     text if modifiers.control && text.len() == 1 => {
                         VtKey::Control(text.chars().next()?)
                     }
@@ -169,6 +220,52 @@ impl VtAction {
                         control: modifiers.control,
                     },
                 )
+            }
+            Self::Mouse {
+                button,
+                row,
+                column,
+                pressed,
+                shift,
+                alt,
+                ctrl,
+            } => {
+                let action = match button {
+                    0 => {
+                        if pressed {
+                            MouseAction::Press(MouseButton::Left)
+                        } else {
+                            MouseAction::Release(MouseButton::Left)
+                        }
+                    }
+                    1 => {
+                        if pressed {
+                            MouseAction::Press(MouseButton::Middle)
+                        } else {
+                            MouseAction::Release(MouseButton::Middle)
+                        }
+                    }
+                    2 => {
+                        if pressed {
+                            MouseAction::Press(MouseButton::Right)
+                        } else {
+                            MouseAction::Release(MouseButton::Right)
+                        }
+                    }
+                    64 => MouseAction::Wheel(WheelDirection::Up),
+                    65 => MouseAction::Wheel(WheelDirection::Down),
+                    _ => return None,
+                };
+                VtInput::Mouse(MouseEvent {
+                    action,
+                    row,
+                    column,
+                    modifiers: VtModifiers {
+                        shift,
+                        alt,
+                        control: ctrl,
+                    },
+                })
             }
             Self::Resize { rows, columns } => VtInput::Resize(Size::new(rows, columns).ok()?),
         };

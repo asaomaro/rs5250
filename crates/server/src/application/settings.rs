@@ -167,12 +167,14 @@ impl SettingsApi {
                 device_name,
                 associated_printer,
                 enhanced,
+                screen_size,
             }) => {
                 let transport = self.prepare(endpoint)?;
-                let mut options = DisplayOptions::new(DisplayConfig {
-                    ccsid,
-                    alternate: ScreenSize::Size27x132,
-                });
+                let alternate = match screen_size.as_deref() {
+                    Some("24x80") => ScreenSize::Size24x80,
+                    _ => ScreenSize::Size27x132,
+                };
+                let mut options = DisplayOptions::new(DisplayConfig { ccsid, alternate });
                 if enhanced {
                     options.profile = ts5250_tn5250::datastream::query_reply::DisplayProfile::Enhanced;
                 }

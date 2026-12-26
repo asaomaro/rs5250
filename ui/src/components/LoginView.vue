@@ -12,10 +12,10 @@ async function submit(): Promise<void> {
   busy.value = true;
   try {
     const ok = await authStore.login(username.value, password.value);
-    if (!ok) error.value = "ユーザー名またはパスワードが違います";
+    if (!ok) error.value = (authStore as { lastError?: string }).lastError || "ユーザー名またはパスワードが違います";
     else password.value = "";
-  } catch {
-    error.value = "ログインに失敗しました";
+  } catch (e) {
+    error.value = e instanceof Error && e.message ? e.message : "ログインに失敗しました";
   } finally {
     busy.value = false;
   }

@@ -1,5 +1,17 @@
 /** Project sanitized native publications into the existing ScreenGrid props, without decoding host bytes. */
-import type {Cell, Field, GuiConstructs, GuiGridLine, GuiScrollBar, GuiSelectionField, GuiWindow, ScreenSnapshot, ScreenColor} from '@ts5250/tn5250';
+import type {
+  Cell,
+  Field,
+  GuiConstructs,
+  GuiGridLine,
+  GuiScrollBar,
+  GuiSelectionField,
+  GuiWindow,
+  GuiWindowBorder,
+  GuiWindowBorderChars,
+  ScreenSnapshot,
+  ScreenColor,
+} from '@ts5250/tn5250';
 import {rawSentinel} from '@ts5250/tn5250/browser';
 import {SI_MARK, SO_MARK} from '@ts5250/tn5250/edit/fieldValidate';
 import {NativeRequestError} from './api.js';
@@ -12,6 +24,7 @@ export interface NativeField {
   dup_enabled: boolean; auto_enter: boolean; field_exit_required: boolean;
   requires_field_exit: boolean; adjust: string | null; monocase: boolean;
   mandatory_enter: boolean; dbcs: 'none' | 'only' | 'pure' | 'either' | 'open';
+  dbcs_content?: boolean;
   continued: 'first' | 'middle' | 'last' | null;
   progression: number | null; sequential_progression: boolean;
   unicode_ccsid: number | null; maximum_return_bytes: number | null;
@@ -20,14 +33,29 @@ export interface NativeField {
 export type NativeGridEdge = [number, 'top' | 'bottom' | 'left' | 'right', [number, number] | null];
 export interface NativeWindow {
   origin: number; width: number; depth: number; active: boolean;
-  title: [number, number] | null; footer: [number, number] | null;
+  restrict_cursor?: boolean;
+  pulldown?: boolean;
+  border?: GuiWindowBorder | null;
+  title: [number, number] | null;
+  footer: [number, number] | null;
+  title_align?: 'center' | 'left' | 'right';
+  title_cba?: number;
+  footer_align?: 'center' | 'left' | 'right';
+  footer_cba?: number;
 }
 export interface NativeChoice {
   origin: number; text_start: number; text_length: number;
   available: boolean; selected: boolean; focused: boolean;
 }
 export interface NativeBarCell { at: number; click: boolean; drag: boolean; }
-export interface NativeBar { cells: (NativeBarCell | null)[]; }
+export interface NativeBar {
+  cells: (NativeBarCell | null)[];
+  axis?: 'horizontal' | 'vertical';
+  total?: number;
+  first?: number;
+  thumb_offset?: number;
+  thumb_length?: number;
+}
 export interface NativeSelection {
   kind: 'single' | 'multiple' | 'menu' | 'button';
   choices: NativeChoice[];
@@ -35,9 +63,13 @@ export interface NativeSelection {
 }
 export interface NativeView {
   ccsid: number;
+  katakana_variant?: 'katakana' | 'katakana-ex';
+  reserved_by?: string | null;
   version: string; rows: 24 | 27; cols: 80 | 132;
   cells: [string | null, number, number, number][];
-  cell_kinds: string[]; fields: NativeField[];
+  cell_kinds: string[];
+  raw_bytes?: (number | null)[];
+  fields: NativeField[];
   cursor: number | null; caret_position: number; locked: boolean; insert: boolean;
   home: number; cursor_input_only: boolean; command_attention: number[];
   sysreq: boolean; error_message: boolean; message_waiting: boolean; alarm_count: number;
@@ -61,6 +93,28 @@ function enumeration<const T extends string>(value: unknown, choices: readonly T
 }
 function array(value: unknown): unknown[] { if (!Array.isArray(value)) return invalid(); return value; }
 
+function parseWindowBorder(value: unknown): GuiWindowBorder | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const b = object(value);
+  const cba = typeof b.cba === 'number' && Number.isSafeInteger(b.cba) ? b.cba : 0x20;
+  let chars: GuiWindowBorderChars | undefined;
+  if (b.chars && typeof b.chars === 'object' && !Array.isArray(b.chars)) {
+    const c = b.chars as ObjectValue;
+    if (
+      typeof c.ulbc === 'string' && typeof c.tbc === 'string' && typeof c.urbc === 'string' &&
+      typeof c.lbc === 'string' && typeof c.rbc === 'string' && typeof c.llbc === 'string' &&
+      typeof c.bbc === 'string' && typeof c.lrbc === 'string'
+    ) {
+      chars = {
+        ulbc: c.ulbc, tbc: c.tbc, urbc: c.urbc, lbc: c.lbc,
+        rbc: c.rbc, llbc: c.llbc, bbc: c.bbc, lrbc: c.lrbc,
+      };
+    }
+  }
+  return chars ? {cba, chars} : {cba};
+}
+
 /** Check publication geometry before allocating the matrix the original Vue component reads. */
 export function nativeView(value: unknown): NativeView {
   const row = object(value);
@@ -80,6 +134,16 @@ export function nativeView(value: unknown): NativeView {
     return value;
   });
   if (cells.length !== size || cell_kinds.length !== size) return invalid();
+  let raw_bytes: (number | null)[] | undefined;
+  if (row.raw_bytes !== undefined && row.raw_bytes !== null) {
+    const rawArr = array(row.raw_bytes);
+    if (rawArr.length === size) {
+      raw_bytes = rawArr.map(entry => {
+        if (entry === null || entry === undefined) return null;
+        return number(entry, 255);
+      });
+    }
+  }
   const fields = array(row.fields).map(value => {
     const f = object(value), start = number(f.start, size - 1), length = number(f.length, size);
     if (length === 0 || start + length > size) return invalid();
@@ -93,6 +157,7 @@ export function nativeView(value: unknown): NativeView {
       adjust: f.adjust === null ? null : enumeration(f.adjust, ['mandatory_fill', 'right_zero', 'right_blank']),
       monocase: boolean(f.monocase), mandatory_enter: boolean(f.mandatory_enter),
       dbcs: enumeration(f.dbcs, ['none', 'only', 'pure', 'either', 'open']),
+      ...(typeof f.dbcs_content === 'boolean' ? {dbcs_content: f.dbcs_content} : {}),
       continued: f.continued === null ? null : enumeration(f.continued, ['first', 'middle', 'last']),
       progression: f.progression === null ? null : number(f.progression, 65535),
       sequential_progression: boolean(f.sequential_progression),
@@ -103,16 +168,22 @@ export function nativeView(value: unknown): NativeView {
   });
   const bar = (value: unknown): NativeBar => {
     const b = object(value);
-    return {
+    const out: NativeBar = {
       cells: array(b.cells).map(entry => {
         if (entry === null) return null;
         const c = object(entry);
         return {at: number(c.at, size - 1), click: boolean(c.click), drag: boolean(c.drag)};
       }),
     };
+    if (b.axis === 'horizontal' || b.axis === 'vertical') out.axis = b.axis;
+    if (typeof b.total === 'number' && Number.isSafeInteger(b.total) && b.total >= 0) out.total = b.total;
+    if (typeof b.first === 'number' && Number.isSafeInteger(b.first) && b.first >= 0) out.first = b.first;
+    if (typeof b.thumb_offset === 'number' && Number.isSafeInteger(b.thumb_offset) && b.thumb_offset >= 0) out.thumb_offset = b.thumb_offset;
+    if (typeof b.thumb_length === 'number' && Number.isSafeInteger(b.thumb_length) && b.thumb_length >= 0) out.thumb_length = b.thumb_length;
+    return out;
   };
   const label = (value: unknown): [number, number] | null => {
-    if (value === null) return null;
+    if (value === null || value === undefined) return null;
     const pair = array(value);
     if (pair.length !== 2) return invalid();
     return [number(pair[0], size - 1), number(pair[1], size)];
@@ -132,10 +203,19 @@ export function nativeView(value: unknown): NativeView {
   });
   const windows: NativeWindow[] = array(row.windows).map(value => {
     const w = object(value);
-    return {
+    const border = parseWindowBorder(w.border);
+    const out: NativeWindow = {
       origin: number(w.origin, size - 1), width: number(w.width, cols), depth: number(w.depth, rows),
       active: boolean(w.active), title: label(w.title), footer: label(w.footer),
     };
+    if (typeof w.restrict_cursor === 'boolean') out.restrict_cursor = w.restrict_cursor;
+    if (typeof w.pulldown === 'boolean') out.pulldown = w.pulldown;
+    if (border !== undefined) out.border = border;
+    if (w.title_align === 'center' || w.title_align === 'left' || w.title_align === 'right') out.title_align = w.title_align;
+    if (typeof w.title_cba === 'number' && Number.isSafeInteger(w.title_cba)) out.title_cba = w.title_cba;
+    if (w.footer_align === 'center' || w.footer_align === 'left' || w.footer_align === 'right') out.footer_align = w.footer_align;
+    if (typeof w.footer_cba === 'number' && Number.isSafeInteger(w.footer_cba)) out.footer_cba = w.footer_cba;
+    return out;
   });
   const selections: NativeSelection[] = array(row.selections).map(value => {
     const s = object(value);
@@ -155,7 +235,11 @@ export function nativeView(value: unknown): NativeView {
   const scrollbars: NativeBar[] = array(row.scrollbars).map(bar);
   return {
     ccsid: number(row.ccsid, 65535),
-    version: row.version, rows: rows as 24 | 27, cols: cols as 80 | 132, cells, cell_kinds, fields,
+    ...(row.katakana_variant === 'katakana' || row.katakana_variant === 'katakana-ex' ? {katakana_variant: row.katakana_variant} : {}),
+    ...(typeof row.reserved_by === 'string' || row.reserved_by === null ? {reserved_by: row.reserved_by} : {}),
+    version: row.version, rows: rows as 24 | 27, cols: cols as 80 | 132, cells, cell_kinds,
+    ...(raw_bytes !== undefined ? {raw_bytes} : {}),
+    fields,
     cursor: row.cursor === null ? null : number(row.cursor, size - 1), caret_position: number(row.caret_position, size - 1),
     home: number(row.home, size - 1), cursor_input_only: boolean(row.cursor_input_only),
     command_attention: array(row.command_attention).map(value => {
@@ -169,7 +253,7 @@ export function nativeView(value: unknown): NativeView {
 }
 
 /** Extract sanitized text from already-masked public cells without exposing hidden bytes. */
-function publicText(view: NativeView, start: number, length: number): string {
+export function publicText(view: NativeView, start: number, length: number): string {
   const end = Math.min(view.cells.length, start + length);
   let out = '';
   for (let i = start; i < end; i++) {
@@ -194,12 +278,23 @@ function projectGui(view: NativeView, point: (position: number) => {row: number;
   });
   const windows: GuiWindow[] = view.windows.map((w, index) => {
     const pos = point(w.origin);
-    const titleSpan = w.title ?? w.footer;
-    return {
+    const titleObj = w.title
+      ? {text: publicText(view, w.title[0], w.title[1]), align: w.title_align ?? ('center' as const), footer: false, cba: w.title_cba ?? 0x20}
+      : undefined;
+    const footerObj = w.footer
+      ? {text: publicText(view, w.footer[0], w.footer[1]), align: w.footer_align ?? ('center' as const), footer: true, cba: w.footer_cba ?? 0x20}
+      : undefined;
+    const primaryTitle = titleObj ?? footerObj;
+    const win: GuiWindow & {footer?: typeof footerObj} = {
       id: index + 1, row: pos.row, col: pos.col, width: w.width, height: w.depth,
-      restrictCursor: false, current: w.active, pulldown: false,
-      ...(titleSpan ? {title: {text: publicText(view, titleSpan[0], titleSpan[1]), align: 'center' as const, footer: w.title === null, cba: 0x20}} : {}),
+      restrictCursor: w.restrict_cursor ?? false,
+      current: w.active,
+      pulldown: w.pulldown ?? false,
+      ...(w.border ? {border: w.border} : {}),
+      ...(primaryTitle ? {title: primaryTitle} : {}),
+      ...(titleObj && footerObj ? {footer: footerObj} : {}),
     };
+    return win;
   });
   const selectionFields: GuiSelectionField[] = view.selections.map((s, index) => {
     const first = s.choices[0];
@@ -208,8 +303,12 @@ function projectGui(view: NativeView, point: (position: number) => {row: number;
     return {
       id: index, row: pos.row, col: pos.col, kind, fieldType: 0, multiple: s.kind === 'multiple',
       choices: s.choices.map((c, ci) => ({
-        index: ci, text: publicText(view, c.text_start, c.text_length),
-        selected: c.selected, available: c.available,
+        index: ci,
+        text: publicText(view, c.text_start, c.text_length),
+        selected: c.selected,
+        available: c.available,
+        origin: point(c.origin),
+        focused: c.focused,
       })),
     };
   });
@@ -218,11 +317,18 @@ function projectGui(view: NativeView, point: (position: number) => {row: number;
     const present = bar.cells.filter((c): c is NativeBarCell => c !== null);
     if (present.length === 0) return;
     const first = point(present[0]!.at);
-    const horizontal = present.length > 1 ? point(present[1]!.at).row === first.row : false;
+    const horizontal = bar.axis !== undefined
+      ? bar.axis === 'horizontal'
+      : (present.length > 1 ? point(present[1]!.at).row === first.row : false);
     const thumbIndex = present.findIndex(c => c.drag);
     scrollBars.push({
-      id, row: first.row, col: first.col, horizontal,
-      total: bar.cells.length, sliderPos: thumbIndex >= 0 ? thumbIndex : 0, size: present.length,
+      id,
+      row: first.row,
+      col: first.col,
+      horizontal,
+      total: bar.total ?? bar.cells.length,
+      sliderPos: bar.first ?? bar.thumb_offset ?? (thumbIndex >= 0 ? thumbIndex : 0),
+      size: bar.thumb_length ?? present.length,
     });
   };
   for (let i = 0; i < view.scrollbars.length; i++) {
@@ -235,27 +341,31 @@ function projectGui(view: NativeView, point: (position: number) => {row: number;
   return {gridLines, windows, selectionFields, scrollBars};
 }
 
-/** Project sanitized native publications into the existing ScreenGrid model; embedded field controls stay guarded. */
+/** Project sanitized native publications into the existing ScreenGrid model. */
 export function screenForVue(sessionId: string, view: NativeView): ScreenSnapshot {
-  if (view.cursor === null || view.cells.some(cell => cell[1] === 4)
-      || view.fields.some(field =>
-        view.cell_kinds.slice(field.start, field.start + field.length).some(kind => ['attribute', 'control', 'unmappable'].includes(kind)))) {
+  if (view.cells.some(cell => cell[1] === 4)) {
     throw new NativeRequestError(0, 'UNSUPPORTED_VIEW');
   }
   const point = (position: number) => ({row: Math.floor(position / view.cols) + 1, col: position % view.cols + 1});
   const cells: Cell[][] = Array.from({length: view.rows}, (_, r) => view.cells.slice(r * view.cols, (r + 1) * view.cols).map((cell, column) => {
-    const kind = view.cell_kinds[r * view.cols + column]!;
+    const idx = r * view.cols + column;
+    const kind = view.cell_kinds[idx]!;
+    const rawByte = view.raw_bytes?.[idx];
     return {
       char: cell[0] ?? ' ', color: COLORS[cell[2]]!,
       kind: kind === 'attribute' ? 'attr' : kind === 'shift_out' ? 'so' : kind === 'shift_in' ? 'si' : kind === 'trail' ? 'dbcs-tail' : kind === 'wide' ? 'dbcs-lead' : kind === 'unmappable' ? 'unmappable' : 'sbcs',
       nonDisplay: kind === 'masked', reverse: (cell[3] & 1) !== 0,
       underline: (cell[3] & 2) !== 0, blink: (cell[3] & 4) !== 0, columnSeparator: (cell[3] & 8) !== 0,
+      ...(typeof rawByte === 'number' && kind !== 'null' ? {rawByte} : {}),
     };
   }));
   const ordered = [...view.fields].sort((a, b) => a.start - b.start);
   const fields: Field[] = ordered.map((field, i) => {
+    const fieldKinds = view.cell_kinds.slice(field.start, field.start + field.length);
     // The native privacy union also includes saved/overlapping declarations, beyond the field's own attribute.
-    const hidden = field.hidden || view.cell_kinds.slice(field.start, field.start + field.length).includes('masked');
+    const hidden = field.hidden || fieldKinds.includes('masked');
+    const dbcsContent = field.dbcs_content === true
+      || (field.dbcs === 'none' && fieldKinds.some(k => k === 'shift_out' || k === 'shift_in' || k === 'wide'));
     return {
     index: i + 1, ...point(field.start), length: field.length,
     protected: field.bypass, hidden,
@@ -268,6 +378,7 @@ export function screenForVue(sessionId: string, view: NativeView): ScreenSnapsho
     autoEnter: field.auto_enter, mandatoryEnter: field.mandatory_enter, dupEnable: field.dup_enabled,
     ...(field.adjust === null ? {} : {adjust: field.adjust === 'mandatory_fill' ? 'mandatory-fill' as const : field.adjust === 'right_zero' ? 'right-zero' as const : 'right-blank' as const}),
     ...(field.dbcs === 'none' ? {} : {dbcsType: field.dbcs}),
+    ...(dbcsContent ? {dbcsContent: true} : {}),
     ...(field.either_active ? {eitherDbcsOn: true} : {}),
     ...(field.word_wrap ? {wordWrap: true} : {}),
     ...(field.continued === null ? {} : {continued: field.continued}),
@@ -298,7 +409,8 @@ export function screenForVue(sessionId: string, view: NativeView): ScreenSnapsho
   }; });
   const gui = projectGui(view, point);
   const systemMessage = view.error_message ? publicText(view, (view.rows - 1) * view.cols, view.cols) : undefined;
-  return {sessionId, rows: view.rows, cols: view.cols, cursor: point(view.caret_position), keyboardLocked: view.locked, cells, fields,
+  const cursor = view.cursor === null ? {row: 0, col: 0} : point(view.caret_position);
+  return {sessionId, rows: view.rows, cols: view.cols, cursor, keyboardLocked: view.locked, cells, fields,
     home: point(view.home), caKeys: view.command_attention, cursorInputOnly: view.cursor_input_only,
     ...(gui ? {gui} : {}),
     ...(systemMessage !== undefined ? {systemMessage, systemMessageSeq: Number(view.version)} : {}),

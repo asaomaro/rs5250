@@ -452,7 +452,7 @@ export function classifyHostError(status: number, body: unknown): HostApiError {
   if (status === 403) {
     return new HostApiError(status, code, "この操作を行う権限がありません");
   }
-  if (status === 409 || code === "CONFLICT") {
+  if (code === "CONFLICT") {
     return new HostApiError(
       status,
       "CONFLICT",

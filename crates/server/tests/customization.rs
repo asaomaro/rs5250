@@ -399,7 +399,7 @@ fn macros_api_crud_encryption_secrecy_isolation_and_no_key_fail_closed() {
     let _env_guard = ENV_LOCK.lock().unwrap();
     let assets = dist();
 
-    // Part A: No state key -> fail-closed (canStoreSecrets=false, POST -> 409 MISSING_KEY)
+    // Part A: No state key -> non-secret macros succeed (canStoreSecrets=false), secret macros fail-closed (409 MISSING_KEY)
     {
         let _key_guard = StateKeyGuard::set(None);
         let (_root, state) = state_dir();
@@ -416,15 +416,27 @@ fn macros_api_crud_encryption_secrecy_isolation_and_no_key_fail_closed() {
             listed.json(),
             json!({ "macros": [], "canStoreSecrets": false })
         );
-        let created = http_request(
+        let created_plain = http_request(
             addr,
             "POST",
             "/api/macros",
             None,
             Some(&sample_macro_form("NoKeyMacro", None)),
         );
-        assert_eq!(created.status, 409);
-        assert_eq!(created.json()["code"], "MISSING_KEY");
+        assert_eq!(created_plain.status, 201);
+        let listed_after = http_request(addr, "GET", "/api/macros", None, None);
+        assert_eq!(listed_after.status, 200);
+        assert_eq!(listed_after.json()["canStoreSecrets"], false);
+        assert_eq!(listed_after.json()["macros"].as_array().unwrap().len(), 1);
+        let created_secret = http_request(
+            addr,
+            "POST",
+            "/api/macros",
+            None,
+            Some(&sample_macro_form("NoKeySecretMacro", Some("S3CR3T"))),
+        );
+        assert_eq!(created_secret.status, 409);
+        assert_eq!(created_secret.json()["code"], "MISSING_KEY");
     }
 
     // Part B: With state key + authenticated multi-user isolation

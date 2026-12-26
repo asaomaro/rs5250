@@ -7,22 +7,45 @@ use std::{
     time::Duration,
 };
 
-const ENV_URL: &str = "TS5250_HLLAPI_URL";
-const ENV_TOKEN: &str = "TS5250_API_TOKEN";
-const DEFAULT_URL: &str = "http://127.0.0.1:3400/api/hllapi";
+const ENV_HLLAPI_URL_PRIMARY: &str = "RS5250_HLLAPI_URL";
+const ENV_HLLAPI_URL_FALLBACK: &str = "TS5250_HLLAPI_URL";
+const ENV_BASE_URL_PRIMARY: &str = "RS5250_URL";
+const ENV_BASE_URL_FALLBACK: &str = "TS5250_URL";
+const ENV_TOKEN_VARS: [&str; 4] = [
+    "RS5250_API_TOKEN",
+    "RS5250_BEARER",
+    "TS5250_API_TOKEN",
+    "TS5250_BEARER",
+];
+const DEFAULT_URL: &str = "http://127.0.0.1:8080/api/hllapi";
 const TIMEOUT: Duration = Duration::from_secs(45);
 const MAX_RESPONSE_BYTES: usize = 512 * 1024;
 
-/// Parse an `http://host[:port][/path]` URL. Non-HTTP schemes are rejected.
+/// Parse an `http://host[:port][/path]` or `http://[ipv6][:port][/path]` URL.
+/// Non-HTTP schemes are rejected. Returned `host` is unbracketed for `TcpStream::connect`.
 pub(crate) fn split_url(url: &str) -> Option<(String, u16, String)> {
     let rest = url.strip_prefix("http://")?;
     let (authority, path) = match rest.find('/') {
         Some(at) => (&rest[..at], &rest[at..]),
         None => (rest, "/"),
     };
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((h, p)) => (h.to_string(), p.parse::<u16>().ok()?),
-        None => (authority.to_string(), 80),
+    let (host, port) = if let Some(inner) = authority.strip_prefix('[') {
+        let end = inner.find(']')?;
+        let host_part = &inner[..end];
+        let after = &inner[end + 1..];
+        let port = if after.is_empty() {
+            80
+        } else if let Some(p) = after.strip_prefix(':') {
+            p.parse::<u16>().ok()?
+        } else {
+            return None;
+        };
+        (host_part.to_string(), port)
+    } else {
+        match authority.rsplit_once(':') {
+            Some((h, p)) => (h.to_string(), p.parse::<u16>().ok()?),
+            None => (authority.to_string(), 80),
+        }
     };
     if host.is_empty() || host.contains(char::is_whitespace) || path.contains(char::is_whitespace) {
         return None;
@@ -30,10 +53,42 @@ pub(crate) fn split_url(url: &str) -> Option<(String, u16, String)> {
     Some((host, port, path.to_string()))
 }
 
+fn resolve_hllapi_url(
+    hllapi_primary: Option<String>,
+    hllapi_fallback: Option<String>,
+    base_primary: Option<String>,
+    base_fallback: Option<String>,
+) -> String {
+    if let Some(url) = hllapi_primary
+        .or(hllapi_fallback)
+        .filter(|s| !s.trim().is_empty())
+    {
+        return url;
+    }
+    if let Some(base) = base_primary
+        .or(base_fallback)
+        .filter(|s| !s.trim().is_empty())
+    {
+        let trimmed = base.trim().trim_end_matches('/');
+        if trimmed.ends_with("/api/hllapi") {
+            return trimmed.to_owned();
+        }
+        return format!("{trimmed}/api/hllapi");
+    }
+    DEFAULT_URL.to_string()
+}
+
 /// Post JSON to `POST /api/hllapi` and return the body only when HTTP status is 200.
 pub(crate) fn post_json(body: &str) -> Option<String> {
-    let url = env::var(ENV_URL).unwrap_or_else(|_| DEFAULT_URL.to_string());
-    let token = env::var(ENV_TOKEN).ok().filter(|t| !t.is_empty());
+    let url = resolve_hllapi_url(
+        env::var(ENV_HLLAPI_URL_PRIMARY).ok(),
+        env::var(ENV_HLLAPI_URL_FALLBACK).ok(),
+        env::var(ENV_BASE_URL_PRIMARY).ok(),
+        env::var(ENV_BASE_URL_FALLBACK).ok(),
+    );
+    let token = ENV_TOKEN_VARS
+        .iter()
+        .find_map(|name| env::var(name).ok().filter(|t| !t.is_empty()));
     post_json_to(&url, token.as_deref(), body)
 }
 
@@ -51,10 +106,15 @@ pub(crate) fn post_json_to(url: &str, token: Option<&str>, body: &str) -> Option
         Some(_) => return None,
         None => String::new(),
     };
+    let header_host = if host.contains(':') {
+        format!("[{host}]")
+    } else {
+        host.clone()
+    };
     let req = format!(
         "POST {path} HTTP/1.1\r\n\
-         Host: {host}:{port}\r\n\
-         Origin: http://{host}:{port}\r\n\
+         Host: {header_host}:{port}\r\n\
+         Origin: http://{header_host}:{port}\r\n\
          Content-Type: application/json\r\n\
          Content-Length: {len}\r\n\
          {auth}\
@@ -118,5 +178,54 @@ fn decode_chunked(mut rest: &str) -> Option<String> {
             return None;
         }
         rest = &after[size + 2..];
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split_url_handles_ipv4_and_bracketed_ipv6() {
+        assert_eq!(
+            split_url("http://127.0.0.1:8080/api/hllapi"),
+            Some(("127.0.0.1".to_owned(), 8080, "/api/hllapi".to_owned()))
+        );
+        assert_eq!(
+            split_url("http://[::1]:8080/api/hllapi"),
+            Some(("::1".to_owned(), 8080, "/api/hllapi".to_owned()))
+        );
+        assert_eq!(
+            split_url("http://[::1]/api/hllapi"),
+            Some(("::1".to_owned(), 80, "/api/hllapi".to_owned()))
+        );
+        assert_eq!(split_url("http://[::1/api/hllapi"), None);
+        assert_eq!(split_url("http://[::1]abc/api/hllapi"), None);
+        assert_eq!(split_url("https://[::1]:8080/api/hllapi"), None);
+    }
+
+    #[test]
+    fn resolve_hllapi_url_prefers_rs5250_and_defaults_to_8080() {
+        assert_eq!(
+            resolve_hllapi_url(None, None, None, None),
+            "http://127.0.0.1:8080/api/hllapi"
+        );
+        assert_eq!(
+            resolve_hllapi_url(None, None, Some("http://[::1]:9000/".to_owned()), None),
+            "http://[::1]:9000/api/hllapi"
+        );
+        assert_eq!(
+            resolve_hllapi_url(
+                None,
+                None,
+                Some("http://127.0.0.1:8081".to_owned()),
+                Some("http://127.0.0.1:8082".to_owned()),
+            ),
+            "http://127.0.0.1:8081/api/hllapi"
+        );
+        assert_eq!(
+            resolve_hllapi_url(None, None, None, Some("http://127.0.0.1:8082".to_owned())),
+            "http://127.0.0.1:8082/api/hllapi"
+        );
     }
 }

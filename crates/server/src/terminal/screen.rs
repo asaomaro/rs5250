@@ -4,11 +4,12 @@ use serde::Serialize;
 use ts5250_tn5250::{
     datastream::input::FieldInputInfo,
     screen::{
+        attributes::DisplayAttribute,
         error::ScreenError,
         field::{ContinuedSegment, DbcsType, FieldSpec, Progression, SelfCheck, Shift},
         grid::GridDirection,
         limits::ScreenLimits,
-        model::{PublicCell, PublicContent, Screen},
+        model::{Columns, PublicCell, PublicContent, Screen},
         scrollbar::{ScreenScrollbar, ScrollbarAxis, ScrollbarPaint},
         selection::SelectionKind,
         window::WindowLabel,
@@ -24,6 +25,7 @@ pub(super) struct View {
     cols: usize,
     cells: Vec<Cell>,
     cell_kinds: Vec<&'static str>,
+    raw_bytes: Vec<Option<u8>>,
     fields: Vec<FieldMetadata>,
     grid: Vec<Edge>,
     windows: Vec<Window>,
@@ -68,6 +70,7 @@ struct FieldMetadata {
     monocase: bool,
     mandatory_enter: bool,
     dbcs: &'static str,
+    dbcs_content: bool,
     continued: Option<&'static str>,
     progression: Option<usize>,
     sequential_progression: bool,
@@ -77,7 +80,7 @@ struct FieldMetadata {
 }
 
 impl FieldMetadata {
-    fn new(field: &FieldSpec, input: &FieldInputInfo) -> Self {
+    fn new(field: &FieldSpec, input: &FieldInputInfo, dbcs_content: bool) -> Self {
         let flags = field.ffw;
         Self {
             start: field.start,
@@ -121,6 +124,7 @@ impl FieldMetadata {
                 DbcsType::Either => "either",
                 DbcsType::Open => "open",
             },
+            dbcs_content,
             continued: match field.continued {
                 ContinuedSegment::None => None,
                 ContinuedSegment::First => Some("first"),
@@ -175,8 +179,63 @@ impl From<&PublicCell> for Cell {
     }
 }
 
+/// Derive the sanitized SBCS EBCDIC byte for visible cells so the browser can
+/// distinguish `0x40` spaces from `0x00` NULs and toggle Kana/Latin display.
+/// Masked cells always return `None` to avoid leaking hidden content.
+fn raw_byte(ccsid: u32, cell: &PublicCell) -> Option<u8> {
+    match cell.content {
+        PublicContent::Blank => None,
+        PublicContent::Null => Some(0x00),
+        PublicContent::ShiftOut => Some(0x0e),
+        PublicContent::ShiftIn => Some(0x0f),
+        PublicContent::Control(byte) => Some(byte),
+        PublicContent::Glyph {
+            ch,
+            columns: Columns::One,
+        } => encode_sbcs(ccsid, ch),
+        PublicContent::Glyph { .. } | PublicContent::Trail | PublicContent::Attribute => None,
+    }
+}
+
+fn encode_sbcs(ccsid: u32, ch: char) -> Option<u8> {
+    let table: &[u8] = match ccsid {
+        37 => include_bytes!("../../../ebcdic/src/data/ibm37-sbcs-encode.bin"),
+        273 => include_bytes!("../../../ebcdic/src/data/ibm273-sbcs-encode.bin"),
+        930 | 5026 => include_bytes!("../../../ebcdic/src/data/ibm930-sbcs-encode.bin"),
+        939 | 931 | 5035 => include_bytes!("../../../ebcdic/src/data/ibm939-sbcs-encode.bin"),
+        1399 => include_bytes!("../../../ebcdic/src/data/ibm1399-sbcs-encode.bin"),
+        _ => return (ch == ' ').then_some(0x40),
+    };
+    let key = u32::from(ch);
+    let mut low = 0usize;
+    let mut high = table.len() / 8;
+    while low < high {
+        let mid = low + (high - low) / 2;
+        let offset = mid * 8;
+        let stored = u32::from_le_bytes(table[offset..offset + 4].try_into().ok()?);
+        match stored.cmp(&key) {
+            std::cmp::Ordering::Less => low = mid + 1,
+            std::cmp::Ordering::Greater => high = mid,
+            std::cmp::Ordering::Equal => {
+                let value = u32::from_le_bytes(table[offset + 4..offset + 8].try_into().ok()?);
+                return u8::try_from(value).ok();
+            }
+        }
+    }
+    None
+}
+
 #[derive(Serialize)]
 struct Edge(usize, &'static str, Option<(u8, u8)>);
+
+#[derive(Serialize)]
+struct WindowBorder {
+    outer_attr: u16,
+    inner_attr: u16,
+    chars: [u16; 8],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    color: Option<u8>,
+}
 
 #[derive(Serialize)]
 struct Window {
@@ -184,13 +243,19 @@ struct Window {
     width: u8,
     depth: u8,
     active: bool,
+    cursor_restricted: bool,
+    pull_down: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    border: Option<WindowBorder>,
     title: Option<(usize, u16)>,
     footer: Option<(usize, u16)>,
 }
 
 #[derive(Serialize)]
 struct Selection {
+    origin: usize,
     kind: &'static str,
+    field_type: &'static str,
     choices: Vec<Choice>,
     bar: Option<Bar>,
 }
@@ -201,12 +266,19 @@ struct Choice {
     text_start: usize,
     text_length: u16,
     available: bool,
+    cursorable: bool,
     selected: bool,
     focused: bool,
 }
 
 #[derive(Serialize)]
 struct Bar {
+    axis: &'static str,
+    total: u32,
+    first: u32,
+    thumb_offset: u8,
+    thumb_length: u8,
+    moves_cursor: bool,
     cells: Vec<Option<BarCell>>,
 }
 
@@ -220,6 +292,15 @@ struct BarCell {
 impl Bar {
     fn project(screen: &Screen, bar: ScreenScrollbar) -> Self {
         Self {
+            axis: match bar.axis {
+                ScrollbarAxis::Vertical => "vertical",
+                ScrollbarAxis::Horizontal => "horizontal",
+            },
+            total: bar.total,
+            first: bar.first,
+            thumb_offset: bar.thumb_offset,
+            thumb_length: bar.thumb_length,
+            moves_cursor: bar.moves_cursor,
             cells: (0..usize::from(bar.span))
                 .map(|offset| {
                     let cell = screen.scrollbar_cell(bar, offset)?;
@@ -245,6 +326,11 @@ impl View {
         let geometry = screen.geometry();
         let cells = screen.cells().iter().map(Cell::from).collect();
         let cell_kinds = screen.cells().iter().map(cell_kind).collect();
+        let raw_bytes = screen
+            .cells()
+            .iter()
+            .map(|cell| raw_byte(display.ccsid, cell))
+            .collect();
         if screen.fields().len() != display.input_fields.len()
             || screen
                 .fields()
@@ -258,7 +344,27 @@ impl View {
             .fields()
             .iter()
             .zip(display.input_fields.iter())
-            .map(|(field, input)| FieldMetadata::new(field, input))
+            .map(|(field, input)| {
+                let dbcs_content = field.dbcs == DbcsType::None
+                    && screen
+                        .cells()
+                        .get(field.start..field.start + field.len)
+                        .is_some_and(|slice| {
+                            slice.iter().any(|cell| {
+                                matches!(
+                                    cell.content,
+                                    PublicContent::ShiftOut
+                                        | PublicContent::ShiftIn
+                                        | PublicContent::Trail
+                                        | PublicContent::Glyph {
+                                            columns: Columns::Two,
+                                            ..
+                                        }
+                                )
+                            })
+                        });
+                FieldMetadata::new(field, input, dbcs_content)
+            })
             .collect();
         let grid = screen
             .grid_edges()
@@ -281,13 +387,36 @@ impl View {
             .windows()
             .iter()
             .enumerate()
-            .map(|(i, w)| Window {
-                origin: w.origin,
-                width: w.width,
-                depth: w.depth,
-                active: screen.active_window() == Some(i),
-                title: w.title.map(label),
-                footer: w.footer.map(label),
+            .map(|(i, w)| {
+                let color = u8::try_from(w.border[0])
+                    .ok()
+                    .and_then(|raw| DisplayAttribute::new(raw).ok())
+                    .map(|attr| attr.color() as u8);
+                Window {
+                    origin: w.origin,
+                    width: w.width,
+                    depth: w.depth,
+                    active: screen.active_window() == Some(i),
+                    cursor_restricted: w.cursor_restricted,
+                    pull_down: w.pull_down,
+                    border: Some(WindowBorder {
+                        outer_attr: w.border[0],
+                        inner_attr: w.border[9],
+                        chars: [
+                            w.border[1],
+                            w.border[2],
+                            w.border[3],
+                            w.border[4],
+                            w.border[5],
+                            w.border[6],
+                            w.border[7],
+                            w.border[8],
+                        ],
+                        color,
+                    }),
+                    title: w.title.map(label),
+                    footer: w.footer.map(label),
+                }
             })
             .collect();
         let focus = screen.selection_focus();
@@ -295,27 +424,33 @@ impl View {
             .selections()
             .iter()
             .enumerate()
-            .map(|(field, s)| Selection {
-                kind: match s.kind {
+            .map(|(field, s)| {
+                let kind = match s.kind {
                     SelectionKind::SingleChoice => "single",
                     SelectionKind::MultipleChoice => "multiple",
                     SelectionKind::MenuBar => "menu",
                     SelectionKind::PushButtons => "button",
-                },
-                choices: s
-                    .choices
-                    .iter()
-                    .enumerate()
-                    .map(|(choice, c)| Choice {
-                        origin: c.origin,
-                        text_start: c.text_start,
-                        text_length: c.text_length,
-                        available: c.available,
-                        selected: c.selected,
-                        focused: focus.is_some_and(|f| f.field == field && f.choice == choice),
-                    })
-                    .collect(),
-                bar: s.scrollbar.map(|b| Bar::project(&display.screen, b.into())),
+                };
+                Selection {
+                    origin: s.origin,
+                    kind,
+                    field_type: kind,
+                    choices: s
+                        .choices
+                        .iter()
+                        .enumerate()
+                        .map(|(choice, c)| Choice {
+                            origin: c.origin,
+                            text_start: c.text_start,
+                            text_length: c.text_length,
+                            available: c.available,
+                            cursorable: c.cursorable,
+                            selected: c.selected,
+                            focused: focus.is_some_and(|f| f.field == field && f.choice == choice),
+                        })
+                        .collect(),
+                    bar: s.scrollbar.map(|b| Bar::project(&display.screen, b.into())),
+                }
             })
             .collect();
         let scrollbars = screen
@@ -347,6 +482,7 @@ impl View {
             cols: geometry.cols(),
             cells,
             cell_kinds,
+            raw_bytes,
             fields,
             grid,
             windows,
@@ -412,7 +548,7 @@ mod vue_metadata_tests {
 
     #[test]
     fn field_metadata_is_layout_and_restrictions_without_a_value_channel() {
-        let value = serde_json::to_value(FieldMetadata::new(&field(), &input())).unwrap();
+        let value = serde_json::to_value(FieldMetadata::new(&field(), &input(), false)).unwrap();
         assert_eq!(value["start"], 3);
         assert_eq!(value["length"], 2);
         assert_eq!(value["character_mode"], "signed_numeric");
@@ -470,9 +606,9 @@ mod vue_metadata_tests {
     fn progression_none_is_distinct_from_sequential() {
         let mut f = field();
         f.progress = Progression::None;
-        let none = serde_json::to_value(FieldMetadata::new(&f, &input())).unwrap();
+        let none = serde_json::to_value(FieldMetadata::new(&f, &input(), false)).unwrap();
         f.progress = Progression::Sequential;
-        let sequential = serde_json::to_value(FieldMetadata::new(&f, &input())).unwrap();
+        let sequential = serde_json::to_value(FieldMetadata::new(&f, &input(), false)).unwrap();
         assert_eq!(none["progression"], serde_json::Value::Null);
         assert_eq!(sequential["progression"], serde_json::Value::Null);
         assert_eq!(none["sequential_progression"], false);

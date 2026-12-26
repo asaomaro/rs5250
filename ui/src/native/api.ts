@@ -14,6 +14,14 @@ export interface NativeSystem {
   id: string;
   label: string;
   endpoint: {host: string; port: number; security: 'plaintext' | 'tls'};
+  ccsid?: number | null;
+  spool_ccsid?: number | null;
+  katakana_variant?: 'katakana' | 'katakana-ex' | null;
+  ifs_path?: string | null;
+  sql_initial?: string | null;
+  color?: number | null;
+  signon_user?: string | null;
+  auto_signon?: boolean;
 }
 export interface NativeSession {
   id: string;
@@ -24,10 +32,17 @@ export interface NativeSession {
   device: string | null;
   display_options?: Record<string, unknown>;
   printer_options?: Record<string, unknown>;
+  device_name_retry?: boolean;
+  keep_alive?: boolean;
+  keep_alive_options?: Record<string, unknown>;
+  idle_timeout?: number | 'never';
+  connection_hold?: number | 'never';
+  watermark?: Record<string, unknown>;
+  auto_start?: boolean;
 }
 export type NativeAction =
   | {type: 'commit_draft'; fields: NativeFieldDraft[]; cursor: number; aid: string}
-  | {type: 'text'; text: string}
+  | {type: 'text'; text: string; alt?: boolean}
   | {type: 'paste'; text: string}
   | {type: 'key'; key: string; modifiers?: {shift: boolean; alt: boolean; control: boolean}}
   | {type: 'aid'; key: string}
@@ -62,6 +77,13 @@ export interface NativeMacroStepCommand {
 }
 
 export type NativePrinterPhase = 'connecting' | 'ready' | 'waiting_for_output' | 'resolving_output' | 'closing' | 'closed' | 'failed';
+export interface NativeAutoPdfOutcome {
+  status: string;
+  filename?: string;
+}
+export interface NativeAutoPrintOutcome {
+  status: string;
+}
 export interface NativePrinterJob {
   id: number;
   format: 'scs' | 'host_transformed';
@@ -70,6 +92,8 @@ export interface NativePrinterJob {
   truncated: boolean;
   available: boolean;
   judgment: 'flushed' | 'awaiting' | 'written' | 'cancelled';
+  auto_pdf?: NativeAutoPdfOutcome;
+  auto_print?: NativeAutoPrintOutcome;
 }
 export interface NativePrinterReceipt {
   job: number;
@@ -92,8 +116,8 @@ export type NativeAssociatedPrinter =
   | {state: 'ready'; handle: string; label: string};
 
 export class NativeRequestError extends Error {
-  constructor(public readonly status: number, public readonly code: string) {
-    super('Rustサーバーへの操作を完了できませんでした');
+  constructor(public readonly status: number, public readonly code: string, message?: string) {
+    super(message && message.length > 0 ? message : 'Rustサーバーへの操作を完了できませんでした');
   }
 }
 
@@ -122,19 +146,44 @@ function integer(value: unknown, min: number, max: number): number {
 function system(value: unknown): NativeSystem {
   const row = object(value), endpoint = object(row.endpoint);
   if (endpoint.security !== 'plaintext' && endpoint.security !== 'tls') throw new NativeRequestError(0, 'INVALID_REPLY');
-  return {id: identifier(row.id), label: string(row.label), endpoint: {
+  const out: NativeSystem = {id: identifier(row.id), label: string(row.label), endpoint: {
     host: string(endpoint.host), port: integer(endpoint.port, 1, 65535), security: endpoint.security,
   }};
+  if (typeof row.ccsid === 'number' && Number.isInteger(row.ccsid)) out.ccsid = row.ccsid;
+  if (typeof row.spool_ccsid === 'number' && Number.isInteger(row.spool_ccsid)) out.spool_ccsid = row.spool_ccsid;
+  if (row.katakana_variant === 'katakana' || row.katakana_variant === 'katakana-ex') out.katakana_variant = row.katakana_variant;
+  if (typeof row.ifs_path === 'string') out.ifs_path = row.ifs_path;
+  if (typeof row.sql_initial === 'string') out.sql_initial = row.sql_initial;
+  if (typeof row.color === 'number' && Number.isInteger(row.color)) out.color = row.color;
+  if (typeof row.signon_user === 'string') out.signon_user = row.signon_user;
+  if (typeof row.auto_signon === 'boolean') out.auto_signon = row.auto_signon;
+  return out;
 }
 function session(value: unknown): NativeSession {
   const row = object(value);
   if (row.kind !== 'display' && row.kind !== 'tn3270' && row.kind !== 'vt' && row.kind !== 'printer') throw new NativeRequestError(0, 'INVALID_REPLY');
-  return {id: identifier(row.id), label: string(row.label), system: identifier(row.system), kind: row.kind,
+  const out: NativeSession = {id: identifier(row.id), label: string(row.label), system: identifier(row.system), kind: row.kind,
     ccsid: row.ccsid === null ? null : integer(row.ccsid, 1, 65535),
     device: row.device === null ? null : string(row.device),
-    ...(row.display_options === undefined ? {} : {display_options: object(row.display_options)}),
-    ...(row.printer_options === undefined ? {} : {printer_options: object(row.printer_options)}),
+    ...(row.display_options === undefined || row.display_options === null ? {} : {display_options: object(row.display_options)}),
+    ...(row.printer_options === undefined || row.printer_options === null ? {} : {printer_options: object(row.printer_options)}),
   };
+  if (typeof row.device_name_retry === 'boolean') out.device_name_retry = row.device_name_retry;
+  if (typeof row.keep_alive === 'boolean') out.keep_alive = row.keep_alive;
+  if (row.keep_alive_options && typeof row.keep_alive_options === 'object' && !Array.isArray(row.keep_alive_options)) {
+    out.keep_alive_options = row.keep_alive_options as Record<string, unknown>;
+  }
+  if (row.idle_timeout === 'never' || (typeof row.idle_timeout === 'number' && Number.isInteger(row.idle_timeout))) {
+    out.idle_timeout = row.idle_timeout;
+  }
+  if (row.connection_hold === 'never' || (typeof row.connection_hold === 'number' && Number.isInteger(row.connection_hold))) {
+    out.connection_hold = row.connection_hold;
+  }
+  if (row.watermark && typeof row.watermark === 'object' && !Array.isArray(row.watermark)) {
+    out.watermark = row.watermark as Record<string, unknown>;
+  }
+  if (typeof row.auto_start === 'boolean') out.auto_start = row.auto_start;
+  return out;
 }
 
 /** Each operation owns a bounded request; aborts never trigger a second host operation. */
@@ -155,9 +204,14 @@ export class NativeApi {
     const value: unknown = response.status === 204 ? null : await response.json();
     if (!response.ok) {
       const row = object(value);
-      const code = typeof row.code === 'string' ? row.code : typeof row.error === 'string' ? row.error : undefined;
-      // Never expose an arbitrary server message or submitted field contents as a browser error.
-      throw new NativeRequestError(response.status, code !== undefined && /^[A-Z_]{1,64}$/.test(code) ? code : 'REQUEST_FAILED');
+      const rawCode = typeof row.code === 'string'
+        ? row.code
+        : typeof row.error === 'string' && /^[A-Z_]{1,64}$/.test(row.error)
+          ? row.error
+          : undefined;
+      const code = rawCode !== undefined && /^[A-Z_]{1,64}$/.test(rawCode) ? rawCode : 'REQUEST_FAILED';
+      const message = typeof row.error === 'string' && row.error.length > 0 && row.error !== code ? row.error : undefined;
+      throw new NativeRequestError(response.status, code, message);
     }
     return value;
   }
@@ -190,6 +244,15 @@ export class NativeApi {
   }
   async signOut(signal?: AbortSignal): Promise<void> {
     await this.request('DELETE', '/access/sessions/current', undefined, signal);
+  }
+  async updateMyPassword(password: string, signal?: AbortSignal): Promise<void> {
+    await this.request('PUT', '/me/password', {password}, signal);
+  }
+  async setCredential(id: string, password: string, signal?: AbortSignal): Promise<void> {
+    await this.request('PUT', '/settings/credentials/' + identifier(id), {kind: 'password', password}, signal);
+  }
+  async removeCredential(id: string, signal?: AbortSignal): Promise<void> {
+    await this.request('DELETE', '/settings/credentials/' + identifier(id), undefined, signal);
   }
   async settings(scope: NativeScope, signal?: AbortSignal): Promise<NativeSettings> {
     const value = object(await this.request('GET', '/settings?scope=' + scope, undefined, signal));
@@ -270,6 +333,23 @@ export class NativeApi {
         throw new NativeRequestError(0, 'INVALID_REPLY');
       }
       if (typeof row.truncated !== 'boolean' || typeof row.available !== 'boolean') throw new NativeRequestError(0, 'INVALID_REPLY');
+      let autoPdf: NativeAutoPdfOutcome | undefined;
+      if (row.auto_pdf && typeof row.auto_pdf === 'object' && !Array.isArray(row.auto_pdf)) {
+        const pdfRow = row.auto_pdf as JsonObject;
+        if (typeof pdfRow.status === 'string') {
+          autoPdf = {
+            status: pdfRow.status,
+            ...(typeof pdfRow.filename === 'string' ? {filename: pdfRow.filename} : {}),
+          };
+        }
+      }
+      let autoPrint: NativeAutoPrintOutcome | undefined;
+      if (row.auto_print && typeof row.auto_print === 'object' && !Array.isArray(row.auto_print)) {
+        const printRow = row.auto_print as JsonObject;
+        if (typeof printRow.status === 'string') {
+          autoPrint = {status: printRow.status};
+        }
+      }
       return {
         id: integer(row.id, 1, Number.MAX_SAFE_INTEGER),
         format,
@@ -278,6 +358,8 @@ export class NativeApi {
         truncated: row.truncated,
         available: row.available,
         judgment,
+        ...(autoPdf !== undefined ? {auto_pdf: autoPdf} : {}),
+        ...(autoPrint !== undefined ? {auto_print: autoPrint} : {}),
       };
     });
     const parseReceipt = (raw: unknown): NativePrinterReceipt | null => {

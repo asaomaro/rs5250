@@ -1,16 +1,16 @@
 //! Server version, beacon-friendly session close, and administrator inspection endpoints
 //! (`/api/version`, `/api/sessions/{handle}/close`, `/api/admin/{sessions,logs}`).
 
-use super::{Api, ApiError, access::Access, json, terminals};
+use super::{Api, ApiError, access::Access, json, printers, terminals};
 use crate::{authority::Principal, settings::Actor};
 use axum::{
     Extension, Router,
-    extract::{Path, State, rejection::PathRejection},
+    extract::{Path, Query, State, rejection::PathRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{delete, get, post},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::VecDeque,
     sync::Mutex,
@@ -64,10 +64,11 @@ impl AuditLog {
         }
     }
 
+    /// Returns audit entries newest-first.
     pub(crate) fn snapshot(&self) -> Vec<AuditEntry> {
         self.entries
             .lock()
-            .map(|guard| guard.iter().cloned().collect())
+            .map(|guard| guard.iter().rev().cloned().collect())
             .unwrap_or_default()
     }
 }
@@ -92,7 +93,7 @@ async fn version() -> Response {
     json(
         StatusCode::OK,
         VersionView {
-            name: "ts5250-server",
+            name: "rs5250-server",
             version: env!("CARGO_PKG_VERSION"),
         },
     )
@@ -107,6 +108,28 @@ fn require_admin_or_local(api: &Api, access: Access) -> Result<(Principal, Actor
         Actor::Administrator(_) | Actor::Local => Ok((principal, actor)),
         Actor::User(_) => Err(ApiError::Forbidden),
     }
+}
+
+fn actor_owner(actor: &Actor) -> String {
+    match actor {
+        Actor::Local => "local".to_owned(),
+        Actor::User(id) | Actor::Administrator(id) => id.as_str().to_owned(),
+    }
+}
+
+#[derive(Serialize)]
+struct AdminSessionRow {
+    handle: String,
+    id: String,
+    kind: &'static str,
+    label: String,
+    state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    protocol: Option<String>,
+    owner: String,
+    connected_at: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reserved_by: Option<String>,
 }
 
 async fn beacon_close(
@@ -137,7 +160,83 @@ async fn admin_sessions(
 ) -> Result<Response, ApiError> {
     let (principal, actor) = require_admin_or_local(&api, access)?;
     api.audit.record(&actor, "admin.sessions.list", None, "ok");
-    Ok(terminals::call_list(api, principal).await)
+
+    let mut sessions = Vec::new();
+    let mut grants = Vec::new();
+
+    // 1. All display terminals across all users.
+    let listed_terminals = match api.terminals.list_all(&api.authority, &principal) {
+        Ok(listed) => listed,
+        Err(error) => return Ok(error.into_response()),
+    };
+    for entry in &listed_terminals.entries {
+        grants.push(entry.creator());
+    }
+    for row in listed_terminals.rows {
+        let protocol = serde_json::to_value(row.protocol)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned));
+        let label = serde_json::to_value(&row.label)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default();
+        sessions.push(AdminSessionRow {
+            id: row.handle.clone(),
+            handle: row.handle,
+            kind: "terminal",
+            label,
+            state: row.state.to_owned(),
+            protocol,
+            owner: row.owner,
+            connected_at: row.connected_at,
+            reserved_by: row.reserved_by,
+        });
+    }
+
+    // 2. Running printers visible to administrator/local.
+    if let Ok((printer_rows, printer_grants)) =
+        api.printers.list(&api.authority, &principal, |rows, g| {
+            (rows, g.to_vec())
+        })
+    {
+        grants.extend(printer_grants);
+        for summary in printer_rows {
+            if let Ok(val) = serde_json::to_value(&summary) {
+                let handle = val["handle"].as_str().unwrap_or_default().to_owned();
+                let label = val["label"].as_str().unwrap_or_default().to_owned();
+                let state = val["state"].as_str().unwrap_or("unknown").to_owned();
+                sessions.push(AdminSessionRow {
+                    id: handle.clone(),
+                    handle,
+                    kind: "printer",
+                    label,
+                    state,
+                    protocol: Some("tn5250-printer".to_owned()),
+                    owner: actor_owner(&actor),
+                    connected_at: 0,
+                    reserved_by: None,
+                });
+            }
+        }
+    }
+
+    // 3. Managed DTAQ / MSGQ watches.
+    for (watch, owner) in api.watches.list_all_for_admin() {
+        sessions.push(AdminSessionRow {
+            id: watch.id.clone(),
+            handle: watch.id,
+            kind: "watch",
+            label: watch.label,
+            state: watch.state.to_owned(),
+            protocol: Some(watch.kind.as_str().to_owned()),
+            owner: actor_owner(&owner),
+            connected_at: watch.created_at_ms,
+            reserved_by: None,
+        });
+    }
+
+    let reply = json(StatusCode::OK, sessions);
+    Ok(api.publish_for(&principal, &grants, reply))
 }
 
 async fn admin_close_session(
@@ -147,7 +246,27 @@ async fn admin_close_session(
 ) -> Result<Response, ApiError> {
     let (principal, actor) = require_admin_or_local(&api, access)?;
     let Path(handle) = handle.map_err(|_| ApiError::Missing)?;
-    let response = terminals::call_disconnect(api.clone(), principal, handle.clone()).await;
+
+    let term_resp =
+        terminals::call_disconnect(api.clone(), principal.clone(), handle.clone()).await;
+    let response = if term_resp.status() != StatusCode::NOT_FOUND {
+        term_resp
+    } else {
+        let printer_resp =
+            printers::call_disconnect(api.clone(), principal.clone(), handle.clone()).await;
+        if printer_resp.status() != StatusCode::NOT_FOUND {
+            printer_resp
+        } else {
+            match api.watches.force_delete(&handle) {
+                Ok(()) => api.publish(
+                    &principal,
+                    json(StatusCode::OK, serde_json::json!({ "status": "stopped" })),
+                ),
+                Err(error) => error.into_response(),
+            }
+        }
+    };
+
     api.audit.record(
         &actor,
         "admin.sessions.delete",
@@ -161,18 +280,46 @@ async fn admin_close_session(
     Ok(response)
 }
 
+#[derive(Deserialize)]
+struct LogsQuery {
+    #[serde(default)]
+    limit: Option<usize>,
+}
+
 async fn admin_logs(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
+    Query(query): Query<LogsQuery>,
 ) -> Result<Response, ApiError> {
-    let (principal, actor) = require_admin_or_local(&api, access)?;
-    let entries = api.audit.snapshot();
+    let (principal, _actor) = require_admin_or_local(&api, access)?;
+    let mut entries = api.audit.snapshot();
+    if let Some(limit) = query.limit {
+        entries.truncate(limit.min(MAX_AUDIT_ENTRIES));
+    }
     let reply = json(
         StatusCode::OK,
         serde_json::json!({
             "logs": entries,
         }),
     );
-    let _ = actor;
     Ok(api.publish(&principal, reply).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn audit_log_snapshot_is_newest_first() {
+        let log = AuditLog::default();
+        log.record(&Actor::Local, "first.action", Some("a".into()), "ok");
+        log.record(&Actor::Local, "second.action", Some("b".into()), "ok");
+        log.record(&Actor::Local, "third.action", Some("c".into()), "error");
+
+        let entries = log.snapshot();
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0].action, "third.action");
+        assert_eq!(entries[1].action, "second.action");
+        assert_eq!(entries[2].action, "first.action");
+    }
 }

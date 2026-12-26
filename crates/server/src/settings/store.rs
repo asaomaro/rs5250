@@ -9,7 +9,9 @@ use super::{
         Credential, CredentialRecord, DOCUMENT, PrinterRecord, SharedConfiguration,
         validate_provider,
     },
-    state::{self, MAX_MACRO_BYTES, MacroRecord, PersonalStates},
+    state::{
+        self, MAX_MACRO_BYTES, MacroRecord, PersonalStates, PlainMacroPayload, StoredMacroPayload,
+    },
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -440,10 +442,36 @@ impl SettingsStore {
             .retain(|current| current.summary.id != summary.id);
         target.macros.push(MacroRecord {
             summary,
-            payload: sealed,
+            payload: StoredMacroPayload::Sealed(sealed),
         });
         if candidate.key_check.is_none() {
             candidate.key_check = Some(key.seal_check(state::DOCUMENT)?);
+        }
+        self.publish_state(candidate)
+    }
+
+    /// Insert or replace a macro that contains no secrets without requiring a master key.
+    pub fn save_plain_macro(
+        &mut self,
+        actor: &Actor,
+        scope: &Scope,
+        summary: MacroSummary,
+        payload: &MacroPayload,
+    ) -> Result<CommitStatus, SettingsError> {
+        let owner = self.personal_state_owner(actor, scope)?;
+        let mut candidate = self.state.clone();
+        let target = candidate.edit(owner)?;
+        target
+            .macros
+            .retain(|current| current.summary.id != summary.id);
+        target.macros.push(MacroRecord {
+            summary,
+            payload: StoredMacroPayload::Plain(PlainMacroPayload {
+                plain: payload.as_bytes().to_vec(),
+            }),
+        });
+        if !candidate.has_sealed_macros() {
+            candidate.key_check = None;
         }
         self.publish_state(candidate)
     }
@@ -461,18 +489,22 @@ impl SettingsStore {
             .entry(&owner)
             .and_then(|entry| entry.macros.iter().find(|record| &record.summary.id == id))
             .ok_or(SettingsError::SettingsNotFound)?;
-        self.key
-            .as_ref()
-            .ok_or(SettingsError::MissingKey)?
-            .open(
-                &record.payload,
-                &aad(b"macro", state::DOCUMENT, owner.key(), Some(id)),
-                MAX_MACRO_BYTES,
-            )
-            .map(MacroPayload)
+        match &record.payload {
+            StoredMacroPayload::Sealed(sealed) => self
+                .key
+                .as_ref()
+                .ok_or(SettingsError::MissingKey)?
+                .open(
+                    sealed,
+                    &aad(b"macro", state::DOCUMENT, owner.key(), Some(id)),
+                    MAX_MACRO_BYTES,
+                )
+                .map(MacroPayload),
+            StoredMacroPayload::Plain(plain) => MacroPayload::new(plain.plain.clone()),
+        }
     }
 
-    /// Remove the whole macro and its encrypted payload in the same publication.
+    /// Remove the whole macro and its payload in the same publication.
     pub fn remove_macro(
         &mut self,
         actor: &Actor,
@@ -487,7 +519,7 @@ impl SettingsStore {
         if target.macros.len() == length {
             return Err(SettingsError::SettingsNotFound);
         }
-        if !candidate.has_macros() {
+        if !candidate.has_sealed_macros() {
             candidate.key_check = None;
         }
         self.publish_state(candidate)
@@ -562,6 +594,14 @@ mod tests {
                 id: id("system"),
                 label: Label::new(label).unwrap(),
                 endpoint: Endpoint::new("example.test", 23, Security::Plaintext).unwrap(),
+                ccsid: None,
+                spool_ccsid: None,
+                katakana_variant: None,
+                ifs_path: None,
+                sql_initial: None,
+                color: None,
+                signon_user: None,
+                auto_signon: None,
             }],
             sessions: vec![Session {
                 id: id("terminal"),
@@ -572,6 +612,14 @@ mod tests {
                 printer_options: None,
                 ccsid: None,
                 device: None,
+                keep_alive: None,
+                idle_timeout: None,
+                connection_hold: None,
+                watermark: None,
+                rescue_action: None,
+                auto_start: None,
+                associated_printer_timeout: None,
+                close_associated_printer_with_last_session: None,
             }],
         }
     }
@@ -962,6 +1010,50 @@ mod tests {
         let store = SettingsStore::open(&root, Authentication::Authenticated, None).unwrap();
         assert!(store.list_macros(&alice, &alice_scope).unwrap().is_empty());
         assert_eq!(store.appearance(&bob, &bob_scope).unwrap().font_points(), 8);
+    }
+
+    #[test]
+    fn plain_macros_persist_and_resolve_without_master_key() {
+        let base = tempfile::tempdir().unwrap();
+        let root = base.path().join("store");
+        let alice = Actor::User(id("alice"));
+        let alice_scope = Scope::Owned(id("alice"));
+        let macro_id = id("plain-action");
+        let payload = MacroPayload::new(br#"{"steps":[]}"#.to_vec()).unwrap();
+
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, None).unwrap();
+        assert!(!store.has_key());
+        store
+            .save_plain_macro(
+                &alice,
+                &alice_scope,
+                MacroSummary {
+                    id: macro_id.clone(),
+                    label: Label::new("Plain").unwrap(),
+                },
+                &payload,
+            )
+            .unwrap();
+        assert_eq!(
+            store
+                .resolve_macro(&alice, &alice_scope, &macro_id)
+                .unwrap()
+                .as_bytes(),
+            payload.as_bytes()
+        );
+        drop(store);
+
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, None).unwrap();
+        assert_eq!(store.list_macros(&alice, &alice_scope).unwrap().len(), 1);
+        assert_eq!(
+            store
+                .resolve_macro(&alice, &alice_scope, &macro_id)
+                .unwrap()
+                .as_bytes(),
+            payload.as_bytes()
+        );
+        store.remove_macro(&alice, &alice_scope, &macro_id).unwrap();
+        assert!(store.list_macros(&alice, &alice_scope).unwrap().is_empty());
     }
 
     #[test]

@@ -1,29 +1,53 @@
 /**
- * データ待ち行列の**常駐監視**の状態（`20260723-dtaq-watch-notify`）。
+ * データ待ち行列・メッセージ待ち行列の**常駐監視**の状態。
  *
- * ## セッションの store と分けている理由
- *
- * 監視は**サーバーのレジストリが所有する**。ブラウザを閉じても続き、タブを閉じても止まらない
- * （research F1）。つまり `sessionsStore`（1 タブ = 1 接続で、閉じたら切断）とは
- * **寿命の規則がまるで違う**ので同じ箱に入れない。
- *
- * ここが持つのは**サーバーの状態の写し**だけ。真実は常にサーバー側にあり、
- * 購読したときに一覧を配り直してもらう（`watch-subscribe` → `watch-list`）。
- *
- * ## WS は自前で 1 本張る
- *
- * 監視コンソールは pane タブで 5250 セッションを持たないため、
- * セッション用の WS には乗れない。`watch-*` は `open` を要さないので 1 本だけ張る。
+ * Rust ネイティブ REST API（`/api/watches`, `/api/watches/{id}/events`,
+ * `POST /api/watches/{id}/{stop,resume}`, `DELETE /api/watches/{id}`）のポーリングで
+ * サーバー側の監視レジストリと同期する。
  */
-import { reactive } from "vue";
-import type { WatchView, WatchEntryView, WsServerMessage } from "@ts5250/server";
-import { WsClient, wsUrl } from "../ws-client.js";
+import { reactive, watch } from "vue";
+import type { ServiceState, WatchEntryView, WatchKind, WatchView } from "@ts5250/server";
+import { authStore } from "./auth.js";
+import { systemsStore } from "./systems.js";
+import { parseSettingsRef } from "../native/settings.js";
 
 /** 履歴の保持件数（画面側）。サーバー側の上限（200）と同じにして食い違いを作らない */
 const HISTORY_LIMIT = 200;
+const POLL_MS = 3000;
+
+interface NativeWatchRow {
+  id: string;
+  kind: WatchKind;
+  ref?: string;
+  label?: string;
+  system: string;
+  library: string;
+  name: string;
+  interval_ms?: number;
+  state: string;
+  event_count?: number;
+  received?: number;
+  created_at_ms?: number;
+  startedAt?: string;
+  error?: string;
+  stale?: boolean;
+  undelivered?: number;
+  hasWebhook?: boolean;
+}
+
+interface NativeWatchEvent {
+  seq?: number;
+  at?: number;
+  timestamp_ms?: number;
+  text?: string;
+  summary?: string;
+  bytes?: number;
+  sender?: string;
+  message?: WatchEntryView["message"];
+}
 
 const state = reactive({
-  /** サーバーが持っている監視の一覧（購読で配られる） */
+  /** サーバーが持っている監視の一覧 */
   watches: [] as WatchView[],
   /** 監視ごとの履歴（`watchId` → 到着順） */
   histories: new Map<string, WatchEntryView[]>(),
@@ -34,48 +58,132 @@ const state = reactive({
   connected: false
 });
 
-let client: WsClient | undefined;
-let connecting: Promise<void> | undefined;
+let pollTimer: ReturnType<typeof setInterval> | undefined;
+let polling = false;
+const lastReceived = new Map<string, number>();
 
-function onMessage(msg: WsServerMessage): void {
-  switch (msg.type) {
-    case "watch-list":
-      state.watches = msg.watches;
-      // 消えた監視の履歴・未読は捨てる（サーバーに無いものを画面が持ち続けない）
-      for (const id of [...state.histories.keys()]) {
-        if (!msg.watches.some((w) => w.id === id)) {
-          state.histories.delete(id);
-          state.unread.delete(id);
-        }
-      }
-      break;
-    case "watch-entry": {
-      const list = state.histories.get(msg.watchId) ?? [];
-      list.push(msg.entry);
-      if (list.length > HISTORY_LIMIT) list.splice(0, list.length - HISTORY_LIMIT);
-      state.histories.set(msg.watchId, list);
-      state.unread.set(msg.watchId, (state.unread.get(msg.watchId) ?? 0) + 1);
-      const w = state.watches.find((x) => x.id === msg.watchId);
-      if (w) w.received = msg.received;
-      break;
+function toWatchState(raw: string | undefined): ServiceState {
+  const s = (raw ?? "").toLowerCase();
+  if (s === "listening" || s === "running" || s === "active") return "listening";
+  if (s === "reconnecting" || s === "connecting" || s === "starting") return "reconnecting";
+  if (s === "error" || s === "failed") return "error";
+  return "stopped";
+}
+
+function normalizeWatch(raw: NativeWatchRow): WatchView {
+  const label = raw.label?.trim() ? raw.label : `${raw.library}/${raw.name}`;
+  const received = raw.event_count ?? raw.received ?? 0;
+  const startedAt =
+    raw.startedAt ??
+    (raw.created_at_ms !== undefined ? new Date(raw.created_at_ms).toISOString() : "");
+  return {
+    id: raw.id,
+    kind: raw.kind,
+    ref: raw.ref ?? raw.id,
+    label,
+    state: toWatchState(raw.state),
+    received,
+    startedAt,
+    ...(raw.error !== undefined ? { error: raw.error } : {}),
+    ...(raw.stale ? { stale: true } : {}),
+    ...(raw.undelivered !== undefined ? { undelivered: raw.undelivered } : {}),
+    ...(raw.hasWebhook !== undefined ? { hasWebhook: raw.hasWebhook } : {})
+  };
+}
+
+function normalizeEvent(raw: NativeWatchEvent, index: number): WatchEntryView {
+  const text = raw.text ?? raw.summary ?? "";
+  return {
+    seq: raw.seq ?? index + 1,
+    at: raw.at ?? raw.timestamp_ms ?? 0,
+    text,
+    bytes: raw.bytes ?? text.length,
+    ...(raw.sender !== undefined ? { sender: raw.sender } : {}),
+    ...(raw.message !== undefined ? { message: raw.message } : {})
+  };
+}
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: "same-origin",
+    cache: "no-store",
+    ...init
+  });
+  const body = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg =
+      body && typeof body === "object" && "error" in body && typeof (body as { error?: unknown }).error === "string"
+        ? (body as { error: string }).error
+        : `HTTP ${res.status}`;
+    throw new Error(msg);
+  }
+  return body as T;
+}
+
+async function fetchEvents(id: string): Promise<void> {
+  const encoded = encodeURIComponent(id);
+  let events: NativeWatchEvent[] = [];
+  try {
+    const res = await fetch(`/api/watches/${encoded}/events`, {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+    if (res.status === 404) {
+      // Fallback to GET /api/watches/{id} returning { watch, events }
+      const detail = await fetchJson<{ events?: NativeWatchEvent[] }>(`/api/watches/${encoded}`);
+      events = Array.isArray(detail?.events) ? detail.events : [];
+    } else if (res.ok) {
+      const body = (await res.json().catch(() => null)) as NativeWatchEvent[] | { events?: NativeWatchEvent[] } | null;
+      events = Array.isArray(body) ? body : (body?.events ?? []);
+    } else {
+      return;
     }
-    case "watch-state": {
-      const w = state.watches.find((x) => x.id === msg.watchId);
-      if (w) {
-        w.state = msg.state;
-        if (msg.error !== undefined) w.error = msg.error;
-        else delete w.error;
+  } catch {
+    return;
+  }
+  const normalized = events.slice(-HISTORY_LIMIT).map(normalizeEvent);
+  state.histories.set(id, normalized);
+}
+
+async function refresh(): Promise<void> {
+  if (polling) return;
+  polling = true;
+  try {
+    const data = await fetchJson<{ watches?: NativeWatchRow[] } | NativeWatchRow[]>("/api/watches");
+    const rows = Array.isArray(data) ? data : (data?.watches ?? []);
+    const next = rows.map(normalizeWatch);
+    const ids = new Set(next.map((w) => w.id));
+
+    // 消えた監視の履歴・未読は捨てる
+    for (const id of [...state.histories.keys()]) {
+      if (!ids.has(id)) {
+        state.histories.delete(id);
+        state.unread.delete(id);
+        lastReceived.delete(id);
       }
-      break;
     }
-    case "watch-history":
-      state.histories.set(msg.watchId, msg.entries);
-      break;
-    case "error":
-      state.error = msg.message;
-      break;
-    default:
-      break; // 監視に関係のないメッセージは無視（同じ WS 型を共有しているため）
+
+    const toFetchEvents: string[] = [];
+    for (const w of next) {
+      const prev = lastReceived.get(w.id);
+      if (prev !== undefined && w.received > prev) {
+        state.unread.set(w.id, (state.unread.get(w.id) ?? 0) + (w.received - prev));
+        if (state.histories.has(w.id)) toFetchEvents.push(w.id);
+      }
+      lastReceived.set(w.id, w.received);
+    }
+
+    state.watches = next;
+    state.connected = true;
+    state.error = "";
+
+    if (toFetchEvents.length > 0) {
+      await Promise.all(toFetchEvents.map((id) => fetchEvents(id)));
+    }
+  } catch (e) {
+    state.error = e instanceof Error ? e.message : String(e);
+  } finally {
+    polling = false;
   }
 }
 
@@ -90,26 +198,16 @@ export const watchesStore = reactive({
     return state.connected;
   },
 
-  /**
-   * その監視の履歴（新しいものが後ろ）。
-   *
-   * **選んでいる監視は画面側が持つ**——監視コンソールはシステムごとに分かれた
-   * （`watchScope.ts`）ので、選択が store にあると **2 枚のコンソールが 1 つの選択を
-   * 奪い合う**（片方で行を選ぶともう片方の履歴まで入れ替わる）。
-   */
+  /** その監視の履歴（新しいものが後ろ） */
   historyOf(id: string | undefined): WatchEntryView[] {
     return id === undefined ? [] : (state.histories.get(id) ?? []);
   },
 
-  /**
-   * 履歴をまだ持っていなければ取り寄せる（行を選んだとき・一覧が届いたときに呼ぶ）。
-   *
-   * **一覧が来ただけでは履歴は付いてこない。** これを呼ばないとリロード後に
-   * 「監視は出ているのに履歴が空」になる（実機 E2E で踏んだ）。requirement の
-   * 「開き直すと閉じていた間の到着が履歴にある」はここが要る。
-   */
+  /** 履歴をまだ持っていなければ取り寄せる */
   ensureHistory(id: string | undefined): void {
-    if (id !== undefined && !state.histories.has(id)) client?.send({ type: "watch-history", watchId: id });
+    if (id !== undefined && !state.histories.has(id)) {
+      void fetchEvents(id);
+    }
   },
 
   /** その監視の未読件数（一覧の行に出す） */
@@ -117,76 +215,99 @@ export const watchesStore = reactive({
     return state.unread.get(id) ?? 0;
   },
 
-  /**
-   * 全監視の未読合計。
-   *
-   * **タブのバッジはこれではない**——コンソールがシステムごとに分かれてからは、
-   * そのタブに出る監視だけを数える（`watchScope.ts` の `unreadForTab`）。
-   */
+  /** 全監視の未読合計 */
   get totalUnread(): number {
     let n = 0;
     for (const v of state.unread.values()) n += v;
     return n;
   },
 
-  /**
-   * 購読する（冪等）。**タブを開くたびに呼んでよい**——
-   * サーバーが今ある監視の一覧を配り直すので、閉じていた間の変化がここで揃う。
-   */
+  /** REST ポーリングを開始して一覧を同期する（冪等） */
   async connect(): Promise<void> {
-    if (client) {
-      client.send({ type: "watch-subscribe" });
-      return;
-    }
-    if (connecting) return connecting;
-    const c = new WsClient(wsUrl(), { onServerMessage: onMessage }, "監視");
-    connecting = c
-      .connect()
-      .then(() => {
-        client = c;
-        state.connected = true;
-        c.send({ type: "watch-subscribe" });
-      })
-      .catch((e: unknown) => {
-        state.error = e instanceof Error ? e.message : String(e);
-      })
-      .finally(() => {
-        connecting = undefined;
-      });
-    return connecting;
+    await refresh();
+    pollTimer ??= setInterval(() => void refresh(), POLL_MS);
   },
 
-  /** セッション設定（`srv:` / `own:`）から監視を始める */
+  /** ポーリングタイマーを停止して切断状態にする */
+  disconnect(): void {
+    if (pollTimer !== undefined) {
+      clearInterval(pollTimer);
+      pollTimer = undefined;
+    }
+    state.connected = false;
+  },
+
+  /** セッション設定参照から監視を始める（`POST /api/watches`） */
   async start(ref: string): Promise<void> {
     state.error = "";
-    await this.connect();
-    client?.send({ type: "watch-start", session: ref });
+    try {
+      const saved = systemsStore.sessions.find((s) => s.ref === ref);
+      const parsedSys = saved ? parseSettingsRef(saved.system) : undefined;
+      let payload: Record<string, unknown>;
+      if (saved?.dtaqWatch && parsedSys) {
+        payload = {
+          kind: "dtaq",
+          system: parsedSys.id,
+          library: saved.dtaqWatch.library,
+          name: saved.dtaqWatch.name,
+          label: saved.name
+        };
+      } else if (saved?.msgWatch && parsedSys) {
+        payload = {
+          kind: "msgq",
+          system: parsedSys.id,
+          library: saved.msgWatch.library,
+          name: saved.msgWatch.name,
+          label: saved.name
+        };
+      } else {
+        payload = { session: ref };
+      }
+      await fetchJson("/api/watches", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      await this.connect();
+    } catch (e) {
+      state.error = e instanceof Error ? e.message : String(e);
+    }
   },
 
-  stop(id: string): void {
+  /** 稼働中の監視を停止する（`POST /api/watches/{id}/stop`） */
+  async stop(id: string): Promise<void> {
     state.error = "";
-    client?.send({ type: "watch-stop", watchId: id });
+    try {
+      await fetchJson(`/api/watches/${encodeURIComponent(id)}/stop`, { method: "POST" });
+      await refresh();
+    } catch (e) {
+      state.error = e instanceof Error ? e.message : String(e);
+    }
   },
 
-  /**
-   * 停止した監視を再開する（`20260801-service-start-stop`）。
-   *
-   * **`start` とは別の口。** あちらは「定義から**作って**始める」ので、
-   * 既にあるものに使うと二重に掛かる——監視は消費するので、2 本掛かると
-   * 1 本ぶんのエントリを取り合って両方が欠ける。
-   */
-  resume(id: string): void {
+  /** 停止中の監視を再開する（`POST /api/watches/{id}/resume`） */
+  async resume(id: string): Promise<void> {
     state.error = "";
-    client?.send({ type: "watch-resume", watchId: id });
+    try {
+      await fetchJson(`/api/watches/${encodeURIComponent(id)}/resume`, { method: "POST" });
+      await refresh();
+    } catch (e) {
+      state.error = e instanceof Error ? e.message : String(e);
+    }
   },
 
-  /**
-   * 未読を消す（**タブを開いたとき**）。プリンターの `markSpoolRead` と同じ挙動。
-   * 履歴そのものは消さない。
-   *
-   * **消す範囲を受け取る。** コンソールはシステムごとに分かれたので、全部消すと
-   * 開いていないシステムの新着まで既読になり、そのタブのバッジが二度と出ない。
-   */
+  /** 監視を削除する（`DELETE /api/watches/{id}`） */
+  async remove(id: string): Promise<void> {
+    state.error = "";
+    try {
+      await fetchJson(`/api/watches/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await refresh();
+    } catch (e) {
+      state.error = e instanceof Error ? e.message : String(e);
+    }
+  },
+
+  /** 未読を消す（履歴そのものは消さない） */
   markRead(ids?: readonly string[]): void {
     if (ids === undefined) state.unread.clear();
     else for (const id of ids) state.unread.delete(id);
@@ -194,12 +315,19 @@ export const watchesStore = reactive({
 
   /** テスト用の初期化 */
   reset(): void {
+    this.disconnect();
     state.watches = [];
     state.histories.clear();
     state.unread.clear();
+    lastReceived.clear();
     state.error = "";
-    state.connected = false;
-    client = undefined;
-    connecting = undefined;
   }
 });
+
+watch(
+  () => authStore.identity,
+  () => {
+    watchesStore.reset();
+  },
+  { flush: "sync" }
+);

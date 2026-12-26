@@ -7,7 +7,7 @@ use crate::{authority::Principal, printer, settings::Identifier};
 use axum::{
     Extension, Router,
     body::{Body, Bytes},
-    extract::{Path, Request, State, rejection::PathRejection},
+    extract::{Path, Query, Request, State, rejection::PathRejection},
     http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -72,6 +72,14 @@ async fn start(
     let entry = api
         .printers
         .start(api.authority.clone(), actor.clone(), prepared)?;
+    if let Ok(actor_id) = api.authority.actor(&actor) {
+        api.audit.record(
+            &actor_id,
+            "printer.open",
+            Some(entry.handle().to_owned()),
+            "ok",
+        );
+    }
     let reply = json(
         StatusCode::ACCEPTED,
         serde_json::json!({
@@ -135,34 +143,65 @@ async fn file(
     report(&api, access, job, false)
 }
 
+#[derive(Deserialize, Default)]
+struct PdfQuery {
+    page_size: Option<String>,
+    font_size: Option<f32>,
+}
+
+fn pdf_response(bytes: Bytes, permit: OwnedSemaphorePermit, job_id: u64) -> Response {
+    let mut reply = Response::new(Body::from(leased_bytes(bytes, permit)));
+    let headers = reply.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/pdf"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
+    let disposition = HeaderValue::from_str(&format!("attachment; filename=\"job-{job_id}.pdf\""))
+        .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
+    headers.insert(header::CONTENT_DISPOSITION, disposition);
+    reply
+}
+
 async fn pdf_file(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     job: Job,
+    Query(query): Query<PdfQuery>,
 ) -> Result<Response, ApiError> {
     let (actor, entry, job_id) = find_job(&api, access, job)?;
     let permit = api.printers.reserve_body()?;
-    Ok(entry.publish_pdf(job_id, |bytes| {
-        let mut reply = Response::new(Body::from(leased_bytes(bytes, permit)));
-        let headers = reply.headers_mut();
-        headers.insert(
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("application/pdf"),
-        );
-        headers.insert(
-            header::REFERRER_POLICY,
-            HeaderValue::from_static("no-referrer"),
-        );
-        headers.insert(
-            header::CACHE_CONTROL,
-            HeaderValue::from_static("no-store"),
-        );
-        let disposition =
-            HeaderValue::from_str(&format!("attachment; filename=\"job-{job_id}.pdf\""))
-                .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
-        headers.insert(header::CONTENT_DISPOSITION, disposition);
-        Ok(api.publish_for(&actor, &[entry.creator()], reply))
-    })?)
+    if query.page_size.is_none() && query.font_size.is_none() {
+        return Ok(entry.publish_pdf(job_id, |bytes| {
+            let reply = pdf_response(bytes, permit, job_id);
+            Ok(api.publish_for(&actor, &[entry.creator()], reply))
+        })?);
+    }
+    let pages = entry.pdf_pages(job_id)?;
+    let options = printer::pdf::PdfOptions {
+        page_size: query.page_size,
+        font_size: query.font_size,
+    };
+    let rendered = tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        tokio::task::spawn_blocking(move || {
+            printer::pdf::render_scs_pdf_with_options(&pages, &options)
+        }),
+    )
+    .await
+    .map_err(|_| ApiError::Unavailable)?
+    .map_err(|_| ApiError::Unavailable)?
+    .map_err(|_| ApiError::Unavailable)?;
+    let bytes = Bytes::from(rendered.into_boxed_slice());
+    let reply = pdf_response(bytes, permit, job_id);
+    Ok(entry.publish_receipt(|| api.publish_for(&actor, &[entry.creator()], reply))?)
 }
 
 fn report(api: &Api, access: Access, job: Job, preview: bool) -> Result<Response, ApiError> {
@@ -225,6 +264,19 @@ async fn decide(
     let Decision { decision } = decode_with_limit(request, MAX_BODY).await?;
     let pending = entry.enqueue(&api.authority, actor.clone(), job, decision)?;
     let receipt = pending.await.map_err(|_| ApiError::Unavailable)?;
+    if let Ok(actor_id) = api.authority.actor(&actor) {
+        let action = match decision {
+            printer::Choice::Written => "printer.job.confirm",
+            printer::Choice::Cancel => "printer.job.cancel",
+        };
+        let outcome = if receipt.accepted() { "ok" } else { "error" };
+        api.audit.record(
+            &actor_id,
+            action,
+            Some(format!("{}:{job}", entry.handle())),
+            outcome,
+        );
+    }
     Ok(entry.publish_receipt(|| {
         api.publish_for(&actor, &[entry.creator()], json(StatusCode::OK, receipt))
     })?)
@@ -249,6 +301,7 @@ async fn disconnect(
     handle: Handle,
 ) -> Result<Response, ApiError> {
     let (actor, entry) = find(&api, access, handle)?;
+    let handle_id = entry.handle().to_owned();
     let permit = entry.disconnect(&api.authority, &actor)?;
     let proof = entry.creator();
     let (done, closed) = oneshot::channel();
@@ -261,6 +314,15 @@ async fn disconnect(
         Ok(Ok(())) => json(StatusCode::OK, serde_json::json!({"state":"closed"})),
         _ => ApiError::Unavailable.into_response(),
     };
+    if let Ok(actor_id) = api.authority.actor(&actor) {
+        let outcome = if reply.status().is_success() {
+            "ok"
+        } else {
+            "error"
+        };
+        api.audit
+            .record(&actor_id, "printer.close", Some(handle_id), outcome);
+    }
     Ok(api.publish_for(&actor, &[proof], reply))
 }
 

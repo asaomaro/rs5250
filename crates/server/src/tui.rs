@@ -1,4 +1,4 @@
-//! Native CLI/TUI terminal client (`ts5250-server tui`).
+//! Native CLI/TUI terminal client (`rs5250-server tui`).
 //!
 //! Connects in-process through `application::Api` and `application::terminals` without binding
 //! an HTTP listener, renders only masked snapshots (`View` / `VersionedFrame`), and restores
@@ -237,6 +237,79 @@ mod win_console {
     }
 }
 
+#[cfg(unix)]
+mod unix_resize {
+    use std::{
+        ffi::{c_int, c_ulong, c_ushort},
+        sync::atomic::{AtomicBool, Ordering},
+    };
+
+    const SIGWINCH: c_int = 28;
+    const STDOUT_FILENO: c_int = 1;
+    #[cfg(target_os = "macos")]
+    const TIOCGWINSZ: c_ulong = 0x4008_7468;
+    #[cfg(not(target_os = "macos"))]
+    const TIOCGWINSZ: c_ulong = 0x5413;
+
+    #[repr(C)]
+    struct WinSize {
+        ws_row: c_ushort,
+        ws_col: c_ushort,
+        ws_xpixel: c_ushort,
+        ws_ypixel: c_ushort,
+    }
+
+    static RESIZED: AtomicBool = AtomicBool::new(false);
+
+    extern "C" fn on_sigwinch(_sig: c_int) {
+        RESIZED.store(true, Ordering::Release);
+    }
+
+    unsafe extern "C" {
+        fn signal(sig: c_int, handler: extern "C" fn(c_int)) -> usize;
+        fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
+    }
+
+    pub(super) fn install() {
+        RESIZED.store(false, Ordering::Release);
+        // SAFETY: Installs an async-signal-safe atomic flag setter for SIGWINCH.
+        unsafe {
+            let _ = signal(SIGWINCH, on_sigwinch);
+        }
+    }
+
+    pub(super) fn take_resized() -> bool {
+        RESIZED.swap(false, Ordering::AcqRel)
+    }
+
+    pub(super) fn terminal_size() -> Option<(u16, u16)> {
+        let mut ws = WinSize {
+            ws_row: 0,
+            ws_col: 0,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        };
+        // SAFETY: Standard TIOCGWINSZ ioctl on stdout writing into our WinSize struct.
+        let rc = unsafe { ioctl(STDOUT_FILENO, TIOCGWINSZ, &mut ws) };
+        if rc == 0 && ws.ws_row > 0 && ws.ws_col > 0 {
+            Some((ws.ws_row, ws.ws_col))
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(not(unix))]
+mod unix_resize {
+    pub(super) fn install() {}
+    pub(super) fn take_resized() -> bool {
+        false
+    }
+    pub(super) fn terminal_size() -> Option<(u16, u16)> {
+        None
+    }
+}
+
 struct RawTermGuard {
     #[cfg(unix)]
     saved: Option<String>,
@@ -443,10 +516,11 @@ pub fn run_tui(
         };
 
         raw_guard = Some(RawTermGuard::enter()?);
+        unix_resize::install();
 
         let (tx, rx) = mpsc::channel::<Vec<u8>>(STDIN_CHANNEL_CAPACITY);
         thread::Builder::new()
-            .name("ts5250-tui-stdin".to_owned())
+            .name("rs5250-tui-stdin".to_owned())
             .spawn(move || {
                 let mut stdin = io::stdin();
                 let mut buf = [0u8; 256];
@@ -675,6 +749,22 @@ async fn serve_loop<W: Write>(
                 }
             },
             _ = tokio::time::sleep(POLL_INTERVAL) => {
+                if unix_resize::take_resized() {
+                    if let Some((rows, cols)) = unix_resize::terminal_size()
+                        && let Some(body) = resize_to_input_body(&last_snapshot, rows, cols)
+                        && let Ok(req) = json_request(body)
+                    {
+                        let _ = terminals::call_input(
+                            api.clone(),
+                            principal.clone(),
+                            handle.to_owned(),
+                            req,
+                        )
+                        .await;
+                    }
+                    // Force a repaint after terminal resize even if host version hasn't changed.
+                    last_rendered_version = None;
+                }
                 if let Some(key) = parser.flush_expired_escape(Instant::now())
                     && let Some(body) = key_to_input_body(&last_snapshot, &key)
                     && let Ok(req) = json_request(body)
@@ -769,10 +859,12 @@ pub(crate) enum TuiKey {
     ArrowLeft,
     ArrowRight,
     Function(u8),
+    Pa(u8),
     FieldExit,
     FieldPlus,
     FieldMinus,
     EraseEof,
+    EraseInput,
     Reset,
     Attn,
     SysReq,
@@ -1020,8 +1112,27 @@ fn parse_escape(buf: &[u8]) -> EscParse {
         b'-' => EscParse::Key(TuiKey::FieldMinus, 2),
         b'h' | b'H' => EscParse::Key(TuiKey::Help, 2),
         b'p' | b'P' => EscParse::Key(TuiKey::Print, 2),
+        b'i' | b'I' => EscParse::Key(TuiKey::EraseInput, 2),
+        b'1' => EscParse::Key(TuiKey::Pa(1), 2),
+        b'2' => EscParse::Key(TuiKey::Pa(2), 2),
+        b'3' => EscParse::Key(TuiKey::Pa(3), 2),
         _ => EscParse::Unknown(2),
     }
+}
+
+/// Build a VT resize input request body from terminal `(rows, cols)`, reserving 1 row for the status bar.
+pub(crate) fn resize_to_input_body(snapshot: &Value, rows: u16, cols: u16) -> Option<Value> {
+    if snapshot.get("protocol").and_then(Value::as_str) != Some("vt") {
+        return None;
+    }
+    let view = snapshot.get("view").filter(|v| !v.is_null())?;
+    let version = view.get("version")?.as_str()?;
+    let vt_rows = rows.saturating_sub(1).max(1);
+    let vt_cols = cols.max(1);
+    Some(json!({
+        "version": version,
+        "action": { "type": "resize", "rows": vt_rows, "columns": vt_cols }
+    }))
 }
 
 /// Convert a parsed `TuiKey` into the exact protocol-specific JSON body for `call_input`.
@@ -1036,7 +1147,7 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
         None | Some("tn5250") => {
             let version = view.get("version")?.as_str()?;
             let action = match key {
-                TuiKey::Quit | TuiKey::Escape | TuiKey::Control(_) => return None,
+                TuiKey::Quit | TuiKey::Escape | TuiKey::Pa(_) | TuiKey::Control(_) => return None,
                 TuiKey::Text(text) => json!({ "type": "text", "text": text }),
                 TuiKey::Enter => json!({ "type": "aid", "key": "Enter" }),
                 TuiKey::Function(n) => json!({ "type": "aid", "key": format!("F{n}") }),
@@ -1062,6 +1173,7 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
                 TuiKey::FieldPlus => json!({ "type": "key", "key": "field_plus" }),
                 TuiKey::FieldMinus => json!({ "type": "key", "key": "field_minus" }),
                 TuiKey::EraseEof => json!({ "type": "key", "key": "erase_eof" }),
+                TuiKey::EraseInput => json!({ "type": "key", "key": "erase_input" }),
                 TuiKey::Reset => json!({ "type": "key", "key": "reset" }),
                 TuiKey::Dup => json!({ "type": "key", "key": "dup" }),
             };
@@ -1078,15 +1190,18 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
                 | TuiKey::FieldExit
                 | TuiKey::FieldPlus
                 | TuiKey::FieldMinus
-                | TuiKey::Reset
-                | TuiKey::Attn
-                | TuiKey::SysReq
                 | TuiKey::Help
                 | TuiKey::Print
                 | TuiKey::Control(_) => return None,
                 TuiKey::Text(text) => json!({ "type": "text", "text": text }),
                 TuiKey::Enter => json!({ "type": "aid", "key": "Enter" }),
                 TuiKey::Clear => json!({ "type": "aid", "key": "Clear" }),
+                TuiKey::Attn => json!({ "type": "aid", "key": "Attn" }),
+                TuiKey::SysReq => json!({ "type": "aid", "key": "SysReq" }),
+                TuiKey::Pa(n) if (1..=3).contains(n) => {
+                    json!({ "type": "aid", "key": format!("PA{n}") })
+                }
+                TuiKey::Pa(_) => return None,
                 TuiKey::Function(n) => json!({ "type": "aid", "key": format!("F{n}") }),
                 TuiKey::Tab => json!({ "type": "key", "key": "tab" }),
                 TuiKey::BackTab => json!({ "type": "key", "key": "back_tab" }),
@@ -1099,6 +1214,8 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
                 TuiKey::ArrowLeft => json!({ "type": "key", "key": "left" }),
                 TuiKey::ArrowRight => json!({ "type": "key", "key": "right" }),
                 TuiKey::EraseEof => json!({ "type": "key", "key": "erase_eof" }),
+                TuiKey::EraseInput => json!({ "type": "key", "key": "erase_input" }),
+                TuiKey::Reset => json!({ "type": "key", "key": "reset" }),
                 TuiKey::Dup => json!({ "type": "key", "key": "dup" }),
             };
             Some(json!({ "version": version, "action": action }))
@@ -1116,6 +1233,8 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
                 TuiKey::Quit
                 | TuiKey::FieldPlus
                 | TuiKey::FieldMinus
+                | TuiKey::EraseInput
+                | TuiKey::Pa(_)
                 | TuiKey::Help
                 | TuiKey::Print => return None,
                 TuiKey::Text(text) => json!({ "type": "text", "text": text }),
@@ -1278,7 +1397,7 @@ pub(crate) fn render_frame(session_label: &str, snapshot: &Value) -> String {
 
     let Some(view) = snapshot.get("view").filter(|v| !v.is_null()) else {
         out.push_str(&format!(
-            "\x1b[7m[ts5250-tui] {session_label} | connecting | Ctrl+Q: quit\x1b[0m\r\n"
+            "\x1b[7m[rs5250-tui] {session_label} | connecting | Ctrl+Q: quit\x1b[0m\r\n"
         ));
         return out;
     };
@@ -1353,7 +1472,7 @@ pub(crate) fn render_frame(session_label: &str, snapshot: &Value) -> String {
         _ => (1, 1),
     };
     out.push_str(&format!(
-        "\x1b[7m[ts5250-tui] {session_label} | {proto} | v{version} | ({cur_row},{cur_col}) | Ctrl+Q: quit\x1b[0m"
+        "\x1b[7m[rs5250-tui] {session_label} | {proto} | v{version} | ({cur_row},{cur_col}) | Ctrl+Q: quit\x1b[0m"
     ));
     if cursor.is_some() && cols > 0 {
         out.push_str(&format!("\x1b[{cur_row};{cur_col}H"));
@@ -1536,7 +1655,7 @@ mod tests {
         });
         let frame = render_frame("vt1", &snap);
         assert!(frame.contains("A B\r\nC D\r\n"));
-        assert!(frame.contains("[ts5250-tui] vt1 | vt | v2 | (2,2)"));
+        assert!(frame.contains("[rs5250-tui] vt1 | vt | v2 | (2,2)"));
         assert!(frame.ends_with("\x1b[2;2H"));
     }
 
@@ -1713,5 +1832,51 @@ mod tests {
         });
         let vt_frame = render_frame("vt1", &vt);
         assert!(vt_frame.contains("\x1b[0;1;31mB\x1b[0mX\r\n"));
+    }
+
+    #[test]
+    fn tn3270_extended_keys_and_vt_resize_map_correctly() {
+        let now = Instant::now();
+        let mut p = KeyParser::default();
+        assert_eq!(
+            p.push(b"\x1b1\x1b2\x1b3\x1bi", now),
+            vec![
+                TuiKey::Pa(1),
+                TuiKey::Pa(2),
+                TuiKey::Pa(3),
+                TuiKey::EraseInput,
+            ]
+        );
+
+        let tn3270 = json!({ "state": "open", "protocol": "tn3270", "view": { "version": "4" } });
+        assert_eq!(
+            key_to_input_body(&tn3270, &TuiKey::Reset),
+            Some(json!({ "version": "4", "action": { "type": "key", "key": "reset" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn3270, &TuiKey::Attn),
+            Some(json!({ "version": "4", "action": { "type": "aid", "key": "Attn" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn3270, &TuiKey::SysReq),
+            Some(json!({ "version": "4", "action": { "type": "aid", "key": "SysReq" } }))
+        );
+        for n in 1..=3 {
+            assert_eq!(
+                key_to_input_body(&tn3270, &TuiKey::Pa(n)),
+                Some(json!({ "version": "4", "action": { "type": "aid", "key": format!("PA{n}") } }))
+            );
+        }
+        assert_eq!(
+            key_to_input_body(&tn3270, &TuiKey::EraseInput),
+            Some(json!({ "version": "4", "action": { "type": "key", "key": "erase_input" } }))
+        );
+
+        let vt = json!({ "state": "open", "protocol": "vt", "view": { "version": "9", "input_version": "vt-3" } });
+        assert_eq!(
+            resize_to_input_body(&vt, 40, 120),
+            Some(json!({ "version": "9", "action": { "type": "resize", "rows": 39, "columns": 120 } }))
+        );
+        assert_eq!(resize_to_input_body(&tn3270, 40, 120), None);
     }
 }

@@ -38,7 +38,8 @@ export const TEXT_CCSIDS: readonly { ccsid: number; label: string; writable: boo
   { ccsid: 930, label: "930 (EBCDIC 日本語・カタカナ)", writable: true },
   { ccsid: 1252, label: "1252 (Windows-1252)", writable: true },
   { ccsid: 437, label: "437 (PC US)", writable: true },
-  { ccsid: 943, label: "943 (Shift_JIS)", writable: false }
+  { ccsid: 932, label: "932 (Shift_JIS / CP932)", writable: true },
+  { ccsid: 943, label: "943 (Shift_JIS)", writable: true }
 ];
 
 /** 表示用の名前。候補に無い CCSID はそのまま番号を返す */

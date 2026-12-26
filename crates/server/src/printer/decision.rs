@@ -42,6 +42,10 @@ impl Receipt {
             delivery: "not_sent",
         }
     }
+
+    pub(crate) fn accepted(&self) -> bool {
+        self.accepted
+    }
 }
 
 pub(super) struct Request {
@@ -214,6 +218,8 @@ impl State {
                 Choice::Cancel => {
                     self.bytes -= report.bytes();
                     report.artifact = None;
+                    report.pdf = None;
+                    report.pages = None;
                     report.summary.available = false;
                     "cancelled"
                 }

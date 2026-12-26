@@ -7,15 +7,21 @@ use std::{
     path::{Component, Path, PathBuf},
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
 };
-use ts5250_scs::model::LogicalPage;
+use ts5250_scs::model::{LogicalPage, RuleStyle, RuleWeight, VerticalOrigin};
 
 const MAX_PDF_PAGES: usize = 256;
-const MAX_LINE_CHARS: usize = 256;
+const MAX_LINE_CHARS: usize = 4096;
 pub(super) const MAX_PDF_BYTES: usize = 4 * 1024 * 1024;
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PdfOptions {
+    pub page_size: Option<String>,
+    pub font_size: Option<f32>,
+}
+
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum PdfError {
+pub enum PdfError {
     TooLarge,
     UntrustedDirectory,
     Cancelled,
@@ -84,11 +90,51 @@ fn encode_utf16be_hex(line: &str) -> String {
     out
 }
 
+fn resolve_page_dimensions(page_size: Option<&str>, cols: u32) -> (u32, u32, bool) {
+    let landscape = cols > 80;
+    let base = match page_size
+        .map(|s| s.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("a3") => (842, 1191),
+        Some("b4") => (729, 1032),
+        Some("b5") => (516, 729),
+        Some("letter") => (612, 792),
+        Some("legal") => (612, 1008),
+        Some("a4") | Some("auto") | None | _ => (595, 842),
+    };
+    if landscape {
+        (base.1, base.0, true)
+    } else {
+        (base.0, base.1, false)
+    }
+}
+
+fn write_rule_style(stream: &mut String, style: RuleStyle) {
+    let width = match style.weight {
+        RuleWeight::Thin | RuleWeight::Pair => "0.5",
+        RuleWeight::Bold => "1.2",
+    };
+    if style.dotted {
+        let _ = writeln!(stream, "{width} w [1 2] 0 d");
+    } else {
+        let _ = writeln!(stream, "{width} w [] 0 d");
+    }
+}
+
+/// Render decoded SCS `LogicalPage`s into a bounded, valid PDF 1.4 byte vector using default options.
+pub(crate) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError> {
+    render_scs_pdf_with_options(pages, &PdfOptions::default())
+}
+
 /// Render decoded SCS `LogicalPage`s into a bounded, valid PDF 1.4 byte vector.
 /// Pure-ASCII lines use Type1 `/Courier` (`/F1`); lines containing non-ASCII / Japanese DBCS
 /// characters use a Type0 CIDFontType0 (`/F2`, `HeiseiKakuGo-W5` / `UniJIS-UTF16-H`) with
 /// UTF-16BE hex strings so Japanese text is preserved without `?` replacement.
-pub(crate) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError> {
+pub fn render_scs_pdf_with_options(
+    pages: &[LogicalPage],
+    options: &PdfOptions,
+) -> Result<Vec<u8>, PdfError> {
     if pages.len() > MAX_PDF_PAGES {
         return Err(PdfError::TooLarge);
     }
@@ -154,22 +200,120 @@ pub(crate) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError>
     for (i, page) in active_pages.iter().enumerate() {
         let page_obj_id = base_page_obj + i * 2;
         let content_obj_id = page_obj_id + 1;
-        let landscape = page.cols > 80;
-        let (width, height): (u32, u32) = if landscape { (842, 595) } else { (595, 842) };
+        let (width, height, landscape) =
+            resolve_page_dimensions(options.page_size.as_deref(), page.cols);
         let margin: f32 = 24.0;
         let usable_height: f32 = (height as f32) - margin * 2.0;
-        let base_leading: f32 = if landscape { 8.4 } else { 10.5 };
-        let leading: f32 = if page.lines.len() > 1 {
-            base_leading.min(usable_height / (page.lines.len() as f32))
+        let (font_size, leading) = if let Some(override_size) = options
+            .font_size
+            .filter(|fs| fs.is_finite() && *fs > 0.0)
+        {
+            let fs = override_size.clamp(4.0, 36.0);
+            let ld = (fs * 1.15).max(fs + 1.0);
+            (fs, ld)
         } else {
-            base_leading
+            let base_leading: f32 = if landscape { 8.4 } else { 10.5 };
+            let leading: f32 = if page.lines.len() > 1 {
+                base_leading.min(usable_height / (page.lines.len() as f32))
+            } else {
+                base_leading
+            };
+            let base_font: f32 = if landscape { 8.0 } else { 9.5 };
+            let font_size: f32 = base_font.min(leading * 0.92).max(5.0);
+            (font_size, leading)
         };
-        let base_font: f32 = if landscape { 8.0 } else { 9.5 };
-        let font_size: f32 = base_font.min(leading * 0.92).max(5.0);
         let start_y: f32 = (height as f32) - margin - font_size;
+        let char_w: f32 = font_size * 0.6;
 
         let mut stream = String::with_capacity(256);
+
+        // Render SCS DGL grid rules behind text.
+        if let Some(decor_rows) = &page.decor {
+            let mut has_rules = false;
+            for (row_idx, row_decor) in decor_rows.iter().enumerate() {
+                let Some(decor) = row_decor else { continue };
+                let row_y = start_y - (row_idx as f32) * leading;
+                let y_bot = row_y - font_size * 0.2;
+                let y_top = y_bot + leading;
+                if let Some(h_rules) = &decor.h {
+                    for rule in h_rules {
+                        if !rule.x1.is_finite() || !rule.x2.is_finite() {
+                            continue;
+                        }
+                        if out.len().saturating_add(stream.len()) > MAX_PDF_BYTES {
+                            return Err(PdfError::TooLarge);
+                        }
+                        if !has_rules {
+                            stream.push_str("q\n");
+                            has_rules = true;
+                        }
+                        let x1 = margin + (rule.x1 as f32) * char_w;
+                        let x2 = margin + (rule.x2 as f32) * char_w;
+                        write_rule_style(&mut stream, rule.style);
+                        match rule.style.weight {
+                            RuleWeight::Pair => {
+                                let _ = writeln!(
+                                    &mut stream,
+                                    "{x1:.2} {y_bot:.2} m {x2:.2} {y_bot:.2} l S"
+                                );
+                                let y2 = y_bot - 1.2;
+                                let _ = writeln!(
+                                    &mut stream,
+                                    "{x1:.2} {y2:.2} m {x2:.2} {y2:.2} l S"
+                                );
+                            }
+                            RuleWeight::Thin | RuleWeight::Bold => {
+                                let _ = writeln!(
+                                    &mut stream,
+                                    "{x1:.2} {y_bot:.2} m {x2:.2} {y_bot:.2} l S"
+                                );
+                            }
+                        }
+                    }
+                }
+                if let Some(v_rules) = &decor.v {
+                    for rule in v_rules {
+                        if !rule.x.is_finite() {
+                            continue;
+                        }
+                        if out.len().saturating_add(stream.len()) > MAX_PDF_BYTES {
+                            return Err(PdfError::TooLarge);
+                        }
+                        if !has_rules {
+                            stream.push_str("q\n");
+                            has_rules = true;
+                        }
+                        let x = margin + (rule.x as f32) * char_w;
+                        write_rule_style(&mut stream, rule.style);
+                        match rule.style.weight {
+                            RuleWeight::Pair => {
+                                let _ = writeln!(
+                                    &mut stream,
+                                    "{x:.2} {y_top:.2} m {x:.2} {y_bot:.2} l S"
+                                );
+                                let x2 = x + 1.2;
+                                let _ = writeln!(
+                                    &mut stream,
+                                    "{x2:.2} {y_top:.2} m {x2:.2} {y_bot:.2} l S"
+                                );
+                            }
+                            RuleWeight::Thin | RuleWeight::Bold => {
+                                let _ = writeln!(
+                                    &mut stream,
+                                    "{x:.2} {y_top:.2} m {x:.2} {y_bot:.2} l S"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            if has_rules {
+                stream.push_str("Q\n");
+            }
+        }
+
         let mut active_font = 1u8;
+        let mut prev_used_paint = false;
         let _ = writeln!(
             &mut stream,
             "BT\n/F1 {font_size:.2} Tf\n{leading:.2} TL\n24 {start_y:.2} Td"
@@ -178,19 +322,74 @@ pub(crate) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError>
             if out.len().saturating_add(stream.len()) > MAX_PDF_BYTES {
                 return Err(PdfError::TooLarge);
             }
-            let use_unicode = !line.chars().all(|c| (c as u32) <= 0xFF);
-            let target_font = if use_unicode { 2u8 } else { 1u8 };
-            if target_font != active_font {
-                let _ = writeln!(&mut stream, "/F{target_font} {font_size:.2} Tf");
-                active_font = target_font;
-            }
-            let prefix = if line_idx == 0 { "" } else { "T* " };
-            if use_unicode {
-                let hex = encode_utf16be_hex(line);
-                let _ = writeln!(&mut stream, "{prefix}<{hex}> Tj");
+            let paint_row = page
+                .paint
+                .as_ref()
+                .and_then(|rows| rows.get(line_idx))
+                .and_then(Option::as_ref)
+                .filter(|row| !row.glyphs.is_empty());
+
+            if let Some(paint_row) = paint_row {
+                let row_y = start_y - (line_idx as f32) * leading;
+                for glyph in paint_row.glyphs.iter().take(MAX_LINE_CHARS) {
+                    if !glyph.x.is_finite() {
+                        continue;
+                    }
+                    if out.len().saturating_add(stream.len()) > MAX_PDF_BYTES {
+                        return Err(PdfError::TooLarge);
+                    }
+                    let ch = glyph.text;
+                    let use_unicode = (ch as u32) > 0xFF;
+                    let target_font = if use_unicode { 2u8 } else { 1u8 };
+                    if target_font != active_font {
+                        let _ = writeln!(&mut stream, "/F{target_font} {font_size:.2} Tf");
+                        active_font = target_font;
+                    }
+                    let sx = glyph.scale_x.as_f64() as f32;
+                    let sy = glyph.scale_y.as_f64() as f32;
+                    let gx = margin + (glyph.x as f32) * char_w;
+                    let gy = match glyph.origin {
+                        VerticalOrigin::Baseline => row_y,
+                        VerticalOrigin::FontTop => row_y - font_size * (sy - 1.0),
+                    };
+                    let mut buf = [0u8; 4];
+                    let s = ch.encode_utf8(&mut buf);
+                    if use_unicode {
+                        let hex = encode_utf16be_hex(s);
+                        let _ = writeln!(
+                            &mut stream,
+                            "{sx:.2} 0 0 {sy:.2} {gx:.2} {gy:.2} Tm <{hex}> Tj"
+                        );
+                    } else {
+                        let escaped = escape_pdf_literal(s);
+                        let _ = writeln!(
+                            &mut stream,
+                            "{sx:.2} 0 0 {sy:.2} {gx:.2} {gy:.2} Tm ({escaped}) Tj"
+                        );
+                    }
+                }
+                prev_used_paint = true;
             } else {
-                let escaped = escape_pdf_literal(line);
-                let _ = writeln!(&mut stream, "{prefix}({escaped}) Tj");
+                let use_unicode = !line.chars().all(|c| (c as u32) <= 0xFF);
+                let target_font = if use_unicode { 2u8 } else { 1u8 };
+                if target_font != active_font {
+                    let _ = writeln!(&mut stream, "/F{target_font} {font_size:.2} Tf");
+                    active_font = target_font;
+                }
+                if prev_used_paint {
+                    let row_y = start_y - (line_idx as f32) * leading;
+                    let _ = write!(&mut stream, "1 0 0 1 {margin:.2} {row_y:.2} Tm ");
+                    prev_used_paint = false;
+                } else if line_idx > 0 {
+                    stream.push_str("T* ");
+                }
+                if use_unicode {
+                    let hex = encode_utf16be_hex(line);
+                    let _ = writeln!(&mut stream, "<{hex}> Tj");
+                } else {
+                    let escaped = escape_pdf_literal(line);
+                    let _ = writeln!(&mut stream, "({escaped}) Tj");
+                }
             }
         }
         stream.push_str("ET\n");
@@ -359,6 +558,146 @@ mod tests {
         // Over page limit rejected
         let too_many = vec![LogicalPage::default(); MAX_PDF_PAGES + 1];
         assert_eq!(render_scs_pdf(&too_many), Err(PdfError::TooLarge));
+    }
+
+    #[test]
+    fn render_scs_pdf_with_options_supports_page_sizes_font_size_and_long_lines() {
+        let long_line = "A".repeat(400);
+        let page = LogicalPage {
+            rows: 66,
+            cols: 80,
+            lines: vec![long_line.clone()],
+            ..LogicalPage::default()
+        };
+
+        let letter_pdf = render_scs_pdf_with_options(
+            std::slice::from_ref(&page),
+            &PdfOptions {
+                page_size: Some("Letter".to_string()),
+                font_size: Some(12.0),
+            },
+        )
+        .unwrap();
+        let letter_text = String::from_utf8_lossy(&letter_pdf);
+        assert!(letter_text.starts_with("%PDF-1.4\n"));
+        assert!(letter_text.contains("/MediaBox [0 0 612 792]"));
+        assert!(letter_text.contains("/F1 12.00 Tf"));
+        assert!(letter_text.contains(&format!("({long_line}) Tj")));
+        assert!(letter_text.ends_with("%%EOF\n"));
+
+        let a3_pdf = render_scs_pdf_with_options(
+            std::slice::from_ref(&page),
+            &PdfOptions {
+                page_size: Some("A3".to_string()),
+                font_size: None,
+            },
+        )
+        .unwrap();
+        let a3_text = String::from_utf8_lossy(&a3_pdf);
+        assert!(a3_text.contains("/MediaBox [0 0 842 1191]"));
+
+        let wide_page = LogicalPage {
+            rows: 66,
+            cols: 132,
+            lines: vec!["WIDE".to_string()],
+            ..LogicalPage::default()
+        };
+        let auto_landscape = render_scs_pdf_with_options(
+            &[wide_page],
+            &PdfOptions {
+                page_size: Some("auto".to_string()),
+                font_size: None,
+            },
+        )
+        .unwrap();
+        let auto_text = String::from_utf8_lossy(&auto_landscape);
+        assert!(auto_text.contains("/MediaBox [0 0 842 595]"));
+    }
+
+    #[test]
+    fn render_scs_pdf_emits_decor_grid_rules() {
+        use ts5250_scs::model::{HRule, RowDecor, RuleStyle, RuleWeight, VRule};
+
+        let page = LogicalPage {
+            rows: 66,
+            cols: 80,
+            lines: vec!["HEADER".to_string(), "ROW1".to_string()],
+            decor: Some(vec![
+                Some(RowDecor {
+                    h: Some(vec![HRule {
+                        x1: 0.0,
+                        x2: 20.0,
+                        style: RuleStyle {
+                            dotted: false,
+                            weight: RuleWeight::Thin,
+                        },
+                    }]),
+                    v: Some(vec![VRule {
+                        x: 10.0,
+                        style: RuleStyle {
+                            dotted: true,
+                            weight: RuleWeight::Bold,
+                        },
+                    }]),
+                }),
+                None,
+            ]),
+            ..LogicalPage::default()
+        };
+
+        let pdf = render_scs_pdf(&[page]).unwrap();
+        let text = String::from_utf8_lossy(&pdf);
+        assert!(text.starts_with("%PDF-1.4\n"));
+        assert!(text.contains("0.5 w [] 0 d\n"));
+        assert!(text.contains("1.2 w [1 2] 0 d\n"));
+        assert!(text.contains(" m ") && text.contains(" l S\n"));
+        assert!(text.ends_with("%%EOF\n"));
+    }
+
+    #[test]
+    fn render_scs_pdf_emits_paint_overprints_and_scaling() {
+        use ts5250_scs::model::{FontScale, GlyphColumns, PaintGlyph, PaintRow, VerticalOrigin};
+
+        let page = LogicalPage {
+            rows: 66,
+            cols: 80,
+            lines: vec!["A".to_string(), "NEXT".to_string()],
+            paint: Some(vec![
+                Some(PaintRow {
+                    glyphs: vec![
+                        PaintGlyph {
+                            x: 0.0,
+                            text: 'A',
+                            raw: Some(0xC1),
+                            columns: GlyphColumns::Sbcs1,
+                            scale_x: FontScale::Double,
+                            scale_y: FontScale::Normal,
+                            origin: VerticalOrigin::Baseline,
+                        },
+                        PaintGlyph {
+                            x: 0.0,
+                            text: '_',
+                            raw: Some(0x6D),
+                            columns: GlyphColumns::Sbcs1,
+                            scale_x: FontScale::Double,
+                            scale_y: FontScale::Normal,
+                            origin: VerticalOrigin::Baseline,
+                        },
+                    ],
+                }),
+                None,
+            ]),
+            ..LogicalPage::default()
+        };
+
+        let pdf = render_scs_pdf(&[page]).unwrap();
+        let text = String::from_utf8_lossy(&pdf);
+        assert!(text.starts_with("%PDF-1.4\n"));
+        assert!(text.contains("2.00 0 0 1.00 24.00 "));
+        assert!(text.contains(" Tm (A) Tj\n"));
+        assert!(text.contains(" Tm (_) Tj\n"));
+        assert!(text.contains("1 0 0 1 24.00 ") && text.contains(" Tm (NEXT) Tj\n"));
+        assert!(text.ends_with("%%EOF\n"));
     }
 
     #[test]

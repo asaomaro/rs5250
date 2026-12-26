@@ -15,7 +15,6 @@
  *   （`own:<id>`）を、そのまま対象ペインの`system` propへ渡す（REST層がsystem参照を要求するため）
  */
 import { computed, ref, watch } from "vue";
-import type { WsOpen } from "@ts5250/server";
 import EmulatorPane from "./components/EmulatorPane.vue";
 import PrinterPane from "./components/PrinterPane.vue";
 import SpoolPane from "./components/SpoolPane.vue";
@@ -26,7 +25,8 @@ import ViewSettingsMenu from "./components/ViewSettingsMenu.vue";
 import DesignMenu from "./components/DesignMenu.vue";
 import SessionInfo from "./components/SessionInfo.vue";
 import { embedStore, postToHost } from "./stores/embed.js";
-import { openSession, openPrinterSession, closeSession } from "./session-controller.js";
+import { closeSession } from "./session-controller.js";
+import { openNativeSession, openNativePrinter } from "./native/vue-session.js";
 import { makePaneTabId } from "./paneLabels.js";
 import { sessionsStore, type SessionMeta } from "./stores/sessions.js";
 import { featureOf } from "./features.js";
@@ -102,23 +102,9 @@ watch(
     connectError.value = undefined;
     try {
       const printer = props.app === "printer";
-      // PC コマンド・印刷の信頼設定と詳細接続設定は、拡張ホストがサーバー設定へ同期済み。
-      // 直接接続の WS 入力には信頼設定を載せない。プリンターは保存済み参照でも kind が必要。
-      const open: WsOpen = payload.sessionRef
-        ? { type: "open", session: payload.sessionRef, ...(printer ? { kind: "printer" as const } : {}) }
-        : { type: "open", host: payload.host, ...(printer ? { kind: "printer" as const } : {}) };
-      if (payload.port !== undefined) open.port = payload.port;
-      if (payload.tls !== undefined) open.tls = payload.tls;
-      if (payload.ccsid !== undefined) open.ccsid = payload.ccsid;
-      if (payload.deviceName !== undefined) open.deviceName = payload.deviceName;
-      if (!printer) {
-        if (payload.katakanaVariant !== undefined) open.katakanaVariant = payload.katakanaVariant;
-        if (payload.terminal !== undefined) open.terminal = payload.terminal;
-        if (payload.screenSize !== undefined) open.screenSize = payload.screenSize;
-        if (payload.enhanced !== undefined) open.enhanced = payload.enhanced;
+      if (!payload.sessionRef) {
+        throw new Error("保存済みのセッション設定が指定されていないため接続できません");
       }
-      if (payload.user !== undefined) open.user = payload.user;
-      if (payload.password !== undefined) open.password = payload.password;
       // ⓘ（`SessionInfo`）に出す情報。本来のアプリはセッション設定から同じものを載せる（D19）
       const meta: SessionMeta = { host: payload.host, ...(printer ? { sessionType: "printer" as const } : {}) };
       if (payload.port !== undefined) meta.port = payload.port;
@@ -129,18 +115,12 @@ watch(
       if (payload.terminal !== undefined) meta.terminal = payload.terminal;
       if (payload.deviceName !== undefined) meta.deviceName = payload.deviceName;
       if (payload.user !== undefined) meta.signonUser = payload.user;
-      // **`configRef`を持たない直接接続向けの持ち回り先**（`EmulatorPane.vue`の
-      // `watermarkConfig`がここへフォールバックする。`decisions.md` D16）
+      if (payload.katakanaVariant !== undefined) meta.katakanaVariant = payload.katakanaVariant;
       if (payload.watermark !== undefined) meta.watermark = payload.watermark;
-      // **`systemRef`はemulatorでも付加的に乗る**（`decisions.md` D12。拡張ホスト側が
-      // `syncSystem`で登録済み）。無くても接続自体は成立する——`SessionState.systemRef`が
-      // 無いままなら、StatusBarのメッセージ表示ボタンはsystem参照を要求するREST機能を
-      // 使えないだけで、5250画面そのものには影響しない
-      // 名前は本来のアプリのタブ名（セッション設定の名前）に当たるもの＝ファイル名（D19）
       const label = payload.title ?? payload.host;
       sessionId.value = printer
-        ? await openPrinterSession(open, label, meta, payload.systemRef)
-        : await openSession(open, label, meta, payload.systemRef);
+        ? await openNativePrinter(payload.sessionRef, label, meta, payload.systemRef)
+        : await openNativeSession(payload.sessionRef, label, meta, payload.systemRef);
     } catch (e) {
       connectError.value = e instanceof Error ? e.message : String(e);
     } finally {

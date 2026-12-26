@@ -1,8 +1,8 @@
 import { reactive, watch } from "vue";
 import { systemColorIndex } from "../composables/systemColor.js";
 import { authStore } from "./auth.js";
-import { NativeApi, NativeRequestError, type NativeScope, type NativeSettings, type NativeSystem, type NativeSession } from "../native/api.js";
-import { settingsForVue, parseSettingsRef, settingsRef } from "../native/settings.js";
+import { NativeApi, NativeRequestError, type NativeScope, type NativeSettings } from "../native/api.js";
+import { settingsForVue, parseSettingsRef, settingsRef, systemToNative, sessionToNative } from "../native/settings.js";
 import type {
   PublicSystem,
   PublicSession,
@@ -39,61 +39,6 @@ function selectedRef(reference: string) {
   const result = parseSettingsRef(reference);
   if (!result) throw new NativeRequestError(0, 'INVALID_SETTINGS_REFERENCE');
   return result;
-}
-
-/** Only current native endpoint properties are sent; credentials remain a separate authority resource. */
-function systemValue(id: string, form: SystemForm): NativeSystem {
-  if (form.autoSignon || form.password || form.signonUser || form.ifsPath || form.sqlInitial || form.color !== undefined || form.ccsid !== undefined || form.spoolCcsid !== undefined || form.katakanaVariant !== undefined) {
-    throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
-  }
-  return {id, label: form.name, endpoint: {host: form.host, port: form.port ?? (form.tls ? 992 : 23), security: form.tls ? 'tls' : 'plaintext'}};
-}
-
-/** Basic saved display/3270/VT/printer properties use the current Rust shape; unsupported options are rejected. */
-function sessionValue(id: string, system: string, scope: NativeScope, form: SessionConfigForm, previous?: NativeSession): NativeSession {
-  const kind: NativeSession['kind'] | undefined = form.sessionType === 'printer' ? 'printer'
-    : form.sessionType === 'display'
-      ? (form.terminal === '3270' ? 'tn3270' : form.terminal === 'vt' ? 'vt' : 'display')
-      : undefined;
-  if (!kind ||
-      form.katakanaVariant === 'katakana-ex' || form.deviceNameRetry || form.keepAlive || form.keepAliveOptions ||
-      (form.connectionHold !== undefined && form.connectionHold !== 'never') ||
-      form.watermark || form.pcCommand || form.webhook ||
-      form.printer || form.transformTo || form.dtaqWatch || form.msgWatch ||
-      (form.vtEncoding !== undefined && form.vtEncoding !== 'utf-8') ||
-      (form.model3270 !== undefined && form.model3270 !== 2) ||
-      form.rescueAction !== undefined || form.autoStart === false ||
-      (form.idleTimeout !== undefined && form.idleTimeout !== 'never')) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
-  if (previous && previous.kind !== kind) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
-  let display_options = previous?.display_options;
-  if (kind === 'display') {
-    const device = form.associatedPrinter?.trim();
-    const sessionRef = form.associatedPrinterSession?.trim();
-    if (device && sessionRef) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
-    let associated_printer: Record<string, unknown> | undefined;
-    if (sessionRef) {
-      const parsed = selectedRef(sessionRef);
-      if (parsed.scope !== scope) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
-      associated_printer = {kind: 'session', session: parsed.id};
-    } else if (device) {
-      associated_printer = {kind: 'device', name: device};
-    }
-    if (associated_printer || form.enhanced) {
-      display_options = {
-        protocol: 'tn5250',
-        ...(associated_printer ? {associated_printer} : {}),
-        ...(form.enhanced ? {enhanced: true} : {}),
-      };
-    } else if (display_options?.protocol === 'tn5250') {
-      display_options = undefined;
-    }
-  } else if (form.associatedPrinter || form.associatedPrinterSession || form.enhanced) {
-    throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
-  }
-  const next: NativeSession = {...previous, id, label: form.name, system, kind, ccsid: form.ccsid ?? null, device: form.deviceName || null};
-  if (display_options !== undefined) next.display_options = display_options;
-  else delete next.display_options;
-  return next;
 }
 
 /**
@@ -142,8 +87,8 @@ export interface SessionConfigForm {
   sessionType: SessionType;
   /** 端末の種類（既定 5250）。`display` にだけ意味がある */
   terminal?: "5250" | "3270" | "vt";
-  /** 3270 のモデル（既定 2）。2 と 5 のみ */
-  model3270?: 2 | 5;
+  /** 3270 のモデル（既定 2）。2 / 3 / 4 / 5 */
+  model3270?: 2 | 3 | 4 | 5;
   /** VT の文字符号化（`terminal: "vt"` のみ。既定 utf-8） */
   vtEncoding?: "utf-8" | "shift_jis" | "euc-jp";
   deviceName?: string;
@@ -231,6 +176,7 @@ export interface SessionConfigForm {
     service?: boolean;
     autoPdfDir?: string;
     autoPrint?: string;
+    autoPrintPrinter?: string;
     pdfFontPath?: string;
     pdfFontName?: string;
     pageSize?: string;
@@ -334,7 +280,10 @@ export const systemsStore = reactive({
   async createSystem(form: SystemForm): Promise<PublicSystem> {
     const scope = form.source === 'server' ? 'shared' : 'personal';
     const id = crypto.randomUUID();
-    await changeSettings(scope, config => { config.systems.push(systemValue(id, form)); });
+    await changeSettings(scope, config => { config.systems.push(systemToNative(id, form)); });
+    if (form.password !== undefined && form.password.length > 0) {
+      await api.setCredential(id, form.password);
+    }
     const result = this.systems.find(row => row.ref === settingsRef(scope, id));
     if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
     return result;
@@ -345,8 +294,13 @@ export const systemsStore = reactive({
     await changeSettings(scope, config => {
       const index = config.systems.findIndex(row => row.id === id);
       if (index < 0) throw new NativeRequestError(0, 'STALE_SETTINGS');
-      config.systems[index] = systemValue(id, form);
+      config.systems[index] = systemToNative(id, form, config.systems[index]);
     });
+    if (form.password !== undefined && form.password.length > 0) {
+      await api.setCredential(id, form.password);
+    } else if (form.autoSignon === false) {
+      await api.removeCredential(id).catch(() => {});
+    }
     const result = this.systems.find(row => row.ref === ref);
     if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
     return result;
@@ -365,7 +319,7 @@ export const systemsStore = reactive({
     const {scope, id: parent} = selectedRef(form.system), id = crypto.randomUUID();
     await changeSettings(scope, config => {
       if (!config.systems.some(row => row.id === parent)) throw new NativeRequestError(0, 'STALE_SETTINGS');
-      config.sessions.push(sessionValue(id, parent, scope, form));
+      config.sessions.push(sessionToNative(id, parent, scope, form));
     });
     const result = this.sessions.find(row => row.ref === settingsRef(scope, id));
     if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
@@ -378,7 +332,7 @@ export const systemsStore = reactive({
     await changeSettings(scope, config => {
       const index = config.sessions.findIndex(row => row.id === id);
       if (index < 0 || !config.systems.some(row => row.id === parent.id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
-      config.sessions[index] = sessionValue(id, parent.id, scope, form, config.sessions[index]);
+      config.sessions[index] = sessionToNative(id, parent.id, scope, form, config.sessions[index]);
     });
     const result = this.sessions.find(row => row.ref === ref);
     if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');

@@ -17,6 +17,10 @@ pub const HRC_DATA_ERROR: c_int = 6;
 /// Transport, authentication (non-200 HTTP), or malformed response failure.
 pub const HRC_SYSTEM_ERROR: c_int = 9;
 
+/// EHLLAPI function 14 (`Query Field Attribute`): returns the attribute byte in `*len`
+/// (and optionally in `data[0]` when caller supplies a non-null buffer with `cap > 0`).
+const HF_QUERY_FIELD_ATTR: c_int = 14;
+
 const MAX_INPUT_BYTES: usize = 64 * 1024;
 
 /// Read up to `len` raw bytes from caller buffer without relying on NUL termination.
@@ -85,6 +89,28 @@ unsafe fn dispatch(
     };
 
     let mut result = server_rc as c_int;
+    if function == HF_QUERY_FIELD_ATTR {
+        // Per EHLLAPI spec, function 14 returns the attribute byte in `*len` (and optionally in
+        // `data[0]` if caller supplied a buffer), never overwriting `*len` with the written count.
+        let mut attr_byte: Option<u8> = None;
+        if let Some(encoded) = json::string_field(&response, "dataB64") {
+            let Some(out) = b64::decode(&encoded) else {
+                unsafe { *rc = HRC_SYSTEM_ERROR };
+                return;
+            };
+            attr_byte = out.first().copied();
+            if !data.is_null() && cap > 0 && !out.is_empty() {
+                let _ = unsafe { write_bytes(data, cap, &out) };
+            }
+        }
+        if let Some(resp_len) = json::number_field(&response, "length") {
+            unsafe { *len = resp_len as c_int };
+        } else if let Some(attr) = attr_byte {
+            unsafe { *len = attr as c_int };
+        }
+        unsafe { *rc = result };
+        return;
+    }
     if let Some(encoded) = json::string_field(&response, "dataB64") {
         let Some(out) = b64::decode(&encoded) else {
             unsafe { *rc = HRC_SYSTEM_ERROR };
@@ -294,5 +320,55 @@ mod tests {
         }
         let _ = server.join().unwrap();
         assert_eq!(rc, HRC_SYSTEM_ERROR);
+    }
+
+    #[test]
+    fn query_field_attr_preserves_length_attribute_byte_and_optional_data() {
+        let attr: u8 = 0x28; // protected + high-intensity
+        let payload = b64::encode(&[attr]);
+
+        // Caller with null data buffer and len=0 receives attribute byte in *len without truncation error
+        let (url, server) = spawn_once_http(
+            "200 OK",
+            &format!("{{\"rc\":0,\"dataB64\":\"{payload}\",\"length\":{attr}}}"),
+        );
+        let mut func: c_int = HF_QUERY_FIELD_ATTR;
+        let mut len: c_int = 0;
+        let mut rc: c_int = 12;
+        unsafe {
+            dispatch(
+                &mut func,
+                std::ptr::null_mut(),
+                &mut len,
+                &mut rc,
+                Some((&url, None)),
+            );
+        }
+        let _ = server.join().unwrap();
+        assert_eq!(rc, 0);
+        assert_eq!(len, c_int::from(attr));
+
+        // Caller with 1-byte buffer receives attribute byte in BOTH *len and data[0]
+        let (url, server) = spawn_once_http(
+            "200 OK",
+            &format!("{{\"rc\":0,\"dataB64\":\"{payload}\",\"length\":{attr}}}"),
+        );
+        let mut func: c_int = HF_QUERY_FIELD_ATTR;
+        let mut buf = [0u8; 1];
+        let mut len: c_int = 1;
+        let mut rc: c_int = 12;
+        unsafe {
+            dispatch(
+                &mut func,
+                buf.as_mut_ptr() as *mut c_char,
+                &mut len,
+                &mut rc,
+                Some((&url, None)),
+            );
+        }
+        let _ = server.join().unwrap();
+        assert_eq!(rc, 0);
+        assert_eq!(len, c_int::from(attr));
+        assert_eq!(buf[0], attr);
     }
 }

@@ -321,7 +321,7 @@ onMounted(() => {
             <option value="*ALL">すべて</option>
             <option value="*USER">ユーザー</option>
             <option value="*GROUP">グループ</option>
-            <option value="*MEMBER" disabled>メンバー（未対応）</option>
+            <option value="*MEMBER">メンバー</option>
           </select>
         </label>
       </template>

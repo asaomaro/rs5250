@@ -16,6 +16,7 @@ path = "src/bin/ts5250ctl.rs"
 [dependencies]
 argon2 = { version = "=0.5.3", default-features = false, features = ["zeroize"] }
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }
+futures-core = "0.3"
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "net", "time", "sync"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true

@@ -863,13 +863,17 @@ function onViewCycle(key: string): void {
 }
 
 // ---- システム要求行（SysReq） ----
-function onAid(key: AidKey): void {
+async function onAid(key: AidKey): Promise<void> {
   // ボタン経由（マウス）ではペインの keydown を通らずローカル通知が残る。残したままだと
   // 応答が無かったときのサーバー発の通知（effectiveNotice）を覆い隠すので、ここで消す。
   // **AID はエラー状態も抜ける**（ACS `PS5250.processAIDCode` → `clearErrorMode`）
-  exitErrorMode();
+  await exitErrorMode();
   clearNotice();
   if (key === "SysReq") {
+    if (!is5250.value) {
+      focusMandatoryViolation(sendKey(props.sessionId, "SysReq", cursor.value));
+      return;
+    }
     openSysReqLine();
     return;
   }
@@ -1098,14 +1102,14 @@ function clearNotice(): void {
   errorMode.value = false;
 }
 /** エラー状態を抜ける（挿入モードには触れない。解けるのはエラーに入ったとき＝`showNotice`） */
-function exitErrorMode(): void {
+async function exitErrorMode(): Promise<void> {
   if (errorMode.value) clearNotice();
   // **ホストのエラーだったら、メッセージ行を元に戻す**（ACS `clearErrorMode` → `restoreMsgLinePosition`。
   // 実機でも矢印・Tab で抜けると最下行のメッセージが消えた。`20260921-host-error-mode`）
   const st = state.value, seq = snapshot.value?.systemMessageSeq;
   if (hostErrorActive.value && st && seq !== undefined) {
     st.hostErrorDismissedSeq = seq;
-    if (st.client.kind === 'native') { sendNativeReset(st.sessionId); return; }
+    if (st.client.kind === 'native') { await sendNativeReset(st.sessionId); return; }
     // **セッションにも伝える**——ACS はエラーのメッセージの間ホストの WTD を止めて待ち、抜けてから流す（`checkContention`。
     // `20260927-host-error-hold`）。伝えないと止めた画面が流れない。AID で抜けるときも、キーより先にこれが届く（同じ WebSocket の順）
     if (st.client.kind === 'websocket') st.client.send({ type: "dismiss-host-error", seq });
@@ -1391,10 +1395,15 @@ function resetKey(): void {
   insertMode.value = false;
   discardTypeAhead(); // 溜めた先打ちを捨てる（`ECLPS.reset`。実機でも Reset の後は再生されなかった）
   const hadHostError = hostErrorActive.value;
-  exitErrorMode();
+  void exitErrorMode();
   const st = state.value;
-  if (!hadHostError && st && st.client.kind === "native" && (st.nativeView?.error_message || st.nativeView?.sysreq)) {
-    sendNativeReset(st.sessionId);
+  if (
+    !hadHostError &&
+    st &&
+    st.client.kind === "native" &&
+    (st.meta?.terminal === "3270" || st.nativeView?.error_message || st.nativeView?.sysreq)
+  ) {
+    void sendNativeReset(st.sessionId);
   }
 }
 
@@ -1793,6 +1802,7 @@ function onOpenAssociatedPrinter(): void {
         :edits="state!.edits"
         :focused="focused"
         :field-sign-keys="is5250"
+        :enhanced-pointer="is5250"
         :busy="busy"
         :message="sysReqOpen ? '' : messageLine"
         :message-area="sysReqOpen ? undefined : messageArea"

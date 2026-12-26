@@ -18,6 +18,8 @@ export const authStore = reactive({
   user: undefined as AuthUser | undefined,
   /** API トークンを発行済みか（値は保持しない。UI の状態表示用） */
   hasToken: false,
+  /** 直近のログイン失敗理由（サーバーの日本語エラー等を保持） */
+  lastError: "",
 
   /** 保存設定・タブは、この認証境界が替わる前の内容を次の利用者へ持ち越さない */
   get identity(): string {
@@ -34,6 +36,7 @@ export const authStore = reactive({
   async login(username: string, password: string): Promise<boolean> {
     if (signingIn || signingOut) return false;
     const current = ++generation;
+    this.lastError = "";
     const request = api.signIn(username, password);
     signingIn = request;
     try {
@@ -41,8 +44,11 @@ export const authStore = reactive({
       if (current !== generation) return false;
       await readAccess(current);
       return current === generation && this.user !== undefined;
-    } catch {
-      if (current === generation) this.user = undefined;
+    } catch (err) {
+      if (current === generation) {
+        this.user = undefined;
+        this.lastError = err instanceof Error && err.message ? err.message : "ログインに失敗しました";
+      }
       return false;
     } finally { if (signingIn === request) signingIn = undefined; }
   },
@@ -52,7 +58,7 @@ export const authStore = reactive({
     const current = ++generation;
     const previous = signingIn;
     // 入力・本文・popoverはHTTPの終了を待たずに退役する。
-    this.user = undefined; this.hasToken = false;
+    this.user = undefined; this.hasToken = false; this.lastError = "";
     const request = (async () => {
       // 進行中のsigninが発行したCookieも閉じる。新しいsigninはlogout中に開始しない。
       await previous?.catch(() => {});

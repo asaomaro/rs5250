@@ -161,10 +161,9 @@ export async function stopRecording(
 
   const steps = rt.steps;
   const incomplete = rt.incomplete === true;
-  // **先に状態を戻す**: 保存の途中で失敗しても「記録中」のまま取り残されないように
-  s.macro = { mode: "idle", steps: [], index: 0 };
 
   if (!save || steps.length === 0 || name === undefined || name === "") {
+    s.macro = { mode: "idle", steps: [], index: 0 };
     discard(steps);
     return undefined;
   }
@@ -187,12 +186,11 @@ export async function stopRecording(
     return step;
   });
 
-  try {
-    return await macrosStore.create({ name, ...(incomplete ? { incomplete } : {}), steps: payload });
-  } finally {
-    // 平文を確実に手放す（例外で抜けても残さない）
-    discard(steps);
-  }
+  const created = await macrosStore.create({ name, ...(incomplete ? { incomplete } : {}), steps: payload });
+  // 保存成功後にのみ状態を idle に戻し、平文を破棄する（失敗時は記録ステップを保持）
+  s.macro = { mode: "idle", steps: [], index: 0 };
+  discard(steps);
+  return created;
 }
 
 /** draft から平文を消す。参照が他所に渡っていても中身は空になる */

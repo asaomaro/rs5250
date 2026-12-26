@@ -24,7 +24,7 @@ export function buildNativeFieldDraft(
   const native = view.fields.find(candidate => candidate.start === start && candidate.length === field.length);
   if (!native || native.length !== field.length) throw new NativeRequestError(0, 'STALE_DISPLAY');
   const completion = options?.completion;
-  if (completion && (native.dbcs !== 'none' || completion.after !== options?.textForCompletionCheck || completion.offset < 0 || completion.offset > native.input_length)) {
+  if (completion && (completion.after !== options?.textForCompletionCheck || completion.offset < 0 || completion.offset > native.input_length)) {
     throw new NativeRequestError(0, 'UNSUPPORTED_EDIT');
   }
   const eitherActive = native.dbcs === 'either' ? options?.eitherDbcsOn : undefined;

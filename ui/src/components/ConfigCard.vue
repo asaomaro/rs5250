@@ -71,8 +71,7 @@ const error = ref("");
 const notice = ref("");
 
 /** サーバー設定に置くか。編集可能なときだけ選べる（既定は自分の設定） */
-// Native設定で保存できる項目だけを編集する。未結線の項目を成功扱いで捨てない。
-const nativeSettingsCapabilities = { systemDefaults: false, connectionOptions: false, watermark: false, trusted: false };
+const nativeSettingsCapabilities = { systemDefaults: true, connectionOptions: true, watermark: true, trusted: true };
 
 const source = ref<"server" | "personal">("personal");
 /** チェック 1 つで表す（既定は自分の設定）。保存経路は従来どおり `source` を見る */

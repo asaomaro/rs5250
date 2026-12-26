@@ -9,12 +9,19 @@ use serde::Serialize;
 use std::{
     path::PathBuf,
     sync::{Arc, atomic::AtomicBool},
+    time::{SystemTime, UNIX_EPOCH},
 };
 use tokio::{
     sync::Semaphore,
     time::{self, Duration},
 };
-use ts5250_scs::spool_html::{SpoolHtmlMeta, SpoolHtmlStyle, render_spool_html_with_limits};
+use ts5250_scs::{
+    model::LogicalPage,
+    report_line::SbcsReading,
+    spool_html::{
+        SpoolHtmlMeta, SpoolHtmlStyle, SpoolSbcsToggle, render_spool_html_with_limits,
+    },
+};
 use ts5250_tn5250::printer::{
     client::{PrinterJob, PrinterJobReply, PrinterOutputToken},
     core::PrinterJobEnd,
@@ -55,16 +62,61 @@ pub(super) struct ReportSummary {
     pub(super) auto_print: Option<AutoPrintOutcome>,
 }
 
+pub(super) struct ReportContext {
+    pub(super) label: String,
+    pub(super) host: Option<String>,
+    pub(super) session_id: String,
+    pub(super) ccsid: u32,
+}
+
+fn sbcs_toggle_for_ccsid(ccsid: u32) -> Option<SpoolSbcsToggle> {
+    let host = match ccsid {
+        930 | 5026 => SbcsReading::Kana,
+        939 | 1399 | 5035 => SbcsReading::Latin,
+        _ => return None,
+    };
+    Some(SpoolSbcsToggle {
+        host,
+        initial: None,
+    })
+}
+
+fn format_utc_now() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    let hour = rem / 3600;
+    let minute = (rem % 3600) / 60;
+    let second = rem % 60;
+    // Civil date from Unix epoch days (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if m <= 2 { y + 1 } else { y };
+    format!("{year:04}-{m:02}-{d:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
 pub(super) struct Report {
     pub(super) summary: ReportSummary,
     pub(super) artifact: Option<Bytes>,
     pub(super) pdf: Option<Bytes>,
+    pub(super) pages: Option<Arc<Vec<LogicalPage>>>,
     pub(super) token: Option<PrinterOutputToken>,
 }
 
 impl Report {
     pub(super) async fn prepare(
         job: PrinterJob,
+        context: ReportContext,
         rendering: Arc<Semaphore>,
         auto_pdf_target: Option<(PathBuf, String)>,
         auto_print_printer: Option<String>,
@@ -81,16 +133,34 @@ impl Report {
         };
         let job_id = job.id.get();
         let print_timeout = effective_print_timeout();
-        let (format, pages, truncated, artifact, pdf, auto_pdf, auto_print) = match job.decoded.content {
+        let (format, pages, truncated, artifact, pdf, retained_pages, auto_pdf, auto_print) = match job.decoded.content {
             PrinterContent::Scs {
                 pages,
                 truncated_tail,
                 ..
             } => {
                 let count = pages.len();
+                let shared_pages = Arc::new(pages);
                 let need_auto =
                     is_eoj && (auto_pdf_target.is_some() || auto_print_printer.is_some());
-                let pdf_pages = if need_auto { Some(pages.clone()) } else { None };
+                let pdf_pages = if need_auto {
+                    Some(shared_pages.clone())
+                } else {
+                    None
+                };
+                let render_pages = shared_pages.clone();
+                let html_meta = SpoolHtmlMeta {
+                    title: Some(format!("{} - Job {job_id}", context.label)),
+                    host: context.host,
+                    session_id: Some(context.session_id),
+                    spool_id: Some(format!("job-{job_id}")),
+                    captured_at: Some(format_utc_now()),
+                    note: None,
+                };
+                let html_style = SpoolHtmlStyle {
+                    sbcs: sbcs_toggle_for_ccsid(context.ccsid),
+                    ..SpoolHtmlStyle::default()
+                };
                 let html_fut = async {
                     match rendering.try_acquire_owned() {
                         Ok(permit) => {
@@ -98,14 +168,14 @@ impl Report {
                                 // A delayed renderer still owns its CPU slot after the report times out.
                                 let _permit = permit;
                                 let html = render_spool_html_with_limits(
-                                    &pages,
-                                    &SpoolHtmlMeta::default(),
-                                    &SpoolHtmlStyle::default(),
+                                    &render_pages,
+                                    &html_meta,
+                                    &html_style,
                                     SCS_LIMITS,
                                 )
                                 .ok()
                                 .map(|html| Bytes::from(html.into_bytes().into_boxed_slice()));
-                                let pdf = render_scs_pdf(&pages)
+                                let pdf = render_scs_pdf(&render_pages)
                                     .ok()
                                     .map(|bytes| Bytes::from(bytes.into_boxed_slice()));
                                 (html, pdf)
@@ -179,12 +249,14 @@ impl Report {
                     }
                 };
                 let ((artifact, pdf), (auto_pdf, auto_print)) = tokio::join!(html_fut, auto_fut);
+                let retained = artifact.is_some().then_some(shared_pages);
                 (
                     Format::Scs,
                     Some(count),
                     truncated_tail,
                     artifact,
                     pdf,
+                    retained,
                     auto_pdf,
                     auto_print,
                 )
@@ -215,6 +287,7 @@ impl Report {
                     Some(raw_artifact),
                     None,
                     None,
+                    None,
                     auto_print,
                 )
             }
@@ -233,6 +306,7 @@ impl Report {
             },
             artifact,
             pdf,
+            pages: retained_pages,
             token,
         }
     }

@@ -152,6 +152,22 @@ pub struct System {
     pub label: Label,
     #[serde(deserialize_with = "super::deserialize_object")]
     pub endpoint: Endpoint,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ccsid: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spool_ccsid: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub katakana_variant: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ifs_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sql_initial: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signon_user: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_signon: Option<bool>,
 }
 
 /// Display and printer sessions have different consumers.
@@ -194,6 +210,12 @@ pub enum SavedDisplayOptions {
         associated_printer: Option<SavedAssociation>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         enhanced: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        screen_size: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        katakana_variant: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        device_name_retry: Option<bool>,
     },
     Tn3270 {
         #[serde(default = "default_model")]
@@ -231,13 +253,14 @@ pub(crate) enum DisplaySpec {
         device_name: Option<Vec<u16>>,
         associated_printer: Option<SavedAssociation>,
         enhanced: bool,
+        screen_size: Option<String>,
     },
     Tn3270(TerminalOptions),
     Vt(Config),
 }
 
 /// Session inputs contain only settings that can be used in either scope.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Session {
     pub id: Identifier,
@@ -258,6 +281,22 @@ pub struct Session {
         deserialize_with = "super::accounts::deserialize_optional_object"
     )]
     pub printer_options: Option<SavedPrinterOptions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep_alive: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idle_timeout: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_hold: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watermark: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rescue_action: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_start: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub associated_printer_timeout: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close_associated_printer_with_last_session: Option<bool>,
 }
 
 impl Session {
@@ -269,12 +308,14 @@ impl Session {
         let spec = match (self.kind, self.display_options.clone()) {
             (SessionKind::Printer, None) => return Ok(None),
             (SessionKind::Display, configured) => {
-                let (associated_printer, enhanced) = match configured {
-                    None => (None, false),
+                let (associated_printer, enhanced, screen_size) = match configured {
+                    None => (None, false, None),
                     Some(SavedDisplayOptions::Tn5250 {
                         associated_printer,
                         enhanced,
-                    }) => (associated_printer, enhanced),
+                        screen_size,
+                        ..
+                    }) => (associated_printer, enhanced, screen_size),
                     _ => return Err(SettingsError::InvalidDisplayOptions),
                 };
                 DisplaySpec::Tn5250 {
@@ -282,6 +323,7 @@ impl Session {
                     device_name: name.map(|pattern| pattern.encode_utf16().collect()),
                     associated_printer,
                     enhanced,
+                    screen_size,
                 }
             }
             (SessionKind::Tn3270, configured) => {
@@ -346,8 +388,8 @@ impl Session {
                     size,
                     encoding,
                     telnet,
-                    // The saved-session projection retains only its current view.
-                    history_rows: 0,
+                    // Retain scrollback history for VT sessions.
+                    history_rows: 1000,
                     ..Config::default()
                 })
             }

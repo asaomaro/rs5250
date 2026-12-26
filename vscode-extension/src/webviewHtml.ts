@@ -1,6 +1,6 @@
 /**
  * Strict CSP Webview HTML hosting the existing built Vue UI (`ui/dist`)
- * served by the native Rust `ts5250-server` over loopback.
+ * served by the native Rust `rs5250-server` over loopback or remote forwarded URI.
  * Does NOT reinvent terminal rendering or input logic.
  */
 
@@ -19,16 +19,36 @@ export interface WebviewHtmlOptions {
   port: number;
   title: string;
   initialPath?: string;
+  /** Optional externally-resolved URI (e.g. from `vscode.env.asExternalUri`) for Remote VS Code. */
+  externalUrl?: string;
 }
 
-/** Generate a strict-CSP HTML shell embedding the loopback Vue UI. */
+/** Generate a strict-CSP HTML shell embedding the loopback or forwarded Vue UI. */
 export function buildWebviewHtml(options: WebviewHtmlOptions): string {
-  if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65535) {
-    throw new Error("Invalid loopback port");
+  let origin: string;
+  let iframeSrc: string;
+
+  if (options.externalUrl !== undefined) {
+    let parsed: URL;
+    try {
+      parsed = new URL(options.externalUrl);
+    } catch {
+      throw new Error("Invalid external URI");
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("Unsupported external URI protocol");
+    }
+    origin = parsed.origin;
+    iframeSrc = parsed.toString();
+  } else {
+    if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65535) {
+      throw new Error("Invalid loopback port");
+    }
+    origin = `http://127.0.0.1:${options.port}`;
+    const path = options.initialPath && options.initialPath.startsWith("/") ? options.initialPath : "/";
+    iframeSrc = `${origin}${path}`;
   }
-  const origin = `http://127.0.0.1:${options.port}`;
-  const path = options.initialPath && options.initialPath.startsWith("/") ? options.initialPath : "/";
-  const iframeSrc = `${origin}${path}`;
+
   const nonce = randomBytes(16).toString("base64");
   const safeTitle = escapeHtml(options.title);
   const safeSrc = escapeHtml(iframeSrc);

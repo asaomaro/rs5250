@@ -14,7 +14,7 @@ use crate::{
 use axum::body::Bytes;
 pub(crate) use decision::{Choice, Receipt};
 pub(crate) use report::Format;
-use report::{Report, ReportSummary};
+use report::{Report, ReportContext, ReportSummary};
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -104,6 +104,7 @@ pub(crate) struct Entry {
     owner: Actor,
     creator: Principal,
     target: Target,
+    ccsid: u32,
     auto_pdf_directory: Option<PathBuf>,
     auto_print_printer: Option<String>,
     managed: bool,
@@ -224,6 +225,7 @@ impl Registry {
             return Err(Error::Busy);
         }
         let startup = authority.admit(&creator, None)?;
+        let ccsid = plan.1.ccsid;
         let (decisions, incoming) = mpsc::channel(1);
         let entry = Arc::new(Entry {
             handle: handle.clone(),
@@ -231,6 +233,7 @@ impl Registry {
             owner,
             creator,
             target,
+            ccsid,
             auto_pdf_directory,
             auto_print_printer,
             managed,
@@ -502,8 +505,30 @@ impl Entry {
             .iter()
             .find(|report| report.summary.id == job)
             .ok_or(Error::Missing)?;
+        if !report.summary.available {
+            return Err(Error::Missing);
+        }
         let bytes = report.pdf.clone().ok_or(Error::Missing)?;
         publish(bytes)
+    }
+
+    pub(crate) fn pdf_pages(
+        &self,
+        job: u64,
+    ) -> Result<Arc<Vec<ts5250_scs::model::LogicalPage>>, Error> {
+        let current = self.state.lock().map_err(|_| Error::Unavailable)?;
+        if current.closing || current.hidden || !*self.claimed.borrow() {
+            return Err(Error::Missing);
+        }
+        let report = current
+            .reports
+            .iter()
+            .find(|report| report.summary.id == job)
+            .ok_or(Error::Missing)?;
+        if !report.summary.available {
+            return Err(Error::Missing);
+        }
+        report.pages.clone().ok_or(Error::Missing)
     }
 
     pub(crate) fn publish_receipt<T>(&self, publish: impl FnOnce() -> T) -> Result<T, Error> {
@@ -701,6 +726,16 @@ impl Entry {
                 }
             }
             let mut cancel_guard = CancelOnDrop(Some(auto_cancelled.clone()));
+            let host_label = match &*self.device.borrow() {
+                DeviceState::Ready { name, .. } => Some(name.as_str().to_owned()),
+                _ => Some(self.label.as_str().to_owned()),
+            };
+            let report_context = ReportContext {
+                label: self.label.as_str().to_owned(),
+                host: host_label,
+                session_id: self.target.session.as_str().to_owned(),
+                ccsid: self.ccsid,
+            };
             let report = tokio::select! {
                 biased;
                 _ = stopping.wait_for(|stop| *stop) => {
@@ -713,6 +748,7 @@ impl Entry {
                 }
                 report = Report::prepare(
                     job,
+                    report_context,
                     rendering.clone(),
                     auto_pdf_target,
                     auto_print_printer,
