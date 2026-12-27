@@ -161,7 +161,7 @@ export class ServiceManager {
       options.exclusiveLockStaleMs ??
       Math.max(DEFAULT_EXCLUSIVE_LOCK_STALE_MS, this.startupTimeoutMs + 5_000);
     this.exclusiveLockTimeoutMs =
-      options.exclusiveLockTimeoutMs ?? Math.max(12_000, this.startupTimeoutMs + 2_000);
+      options.exclusiveLockTimeoutMs ?? Math.max(12_000, this.exclusiveLockStaleMs + 2_000);
     this.exclusiveLockPath = `${options.lockFilePath}.lock`;
   }
 
