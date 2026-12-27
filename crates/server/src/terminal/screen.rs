@@ -548,7 +548,7 @@ impl View {
             message_waiting: indicators.message_waiting,
             alarm_count: indicators.alarm_count,
             has_mouse_definitions: screen.has_mouse_definitions(),
-            cleared: false,
+            cleared: screen.cleared(),
         })
     }
 }
@@ -708,5 +708,91 @@ mod vue_metadata_tests {
         assert_eq!(area.width, 3);
         assert!(!view.has_mouse_definitions);
         assert!(!view.cleared);
+    }
+
+    #[test]
+    fn view_projects_cleared_across_clear_unit_and_overlay_write() {
+        use ts5250_tn5250::{
+            datastream::{DisplayConfig, DisplayState, limits::DisplayLimits},
+            protocol::gds::{RecordOptions, build_record},
+            terminal_type::ScreenSize,
+        };
+
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: 37,
+                alternate: ScreenSize::Size27x132,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap();
+        let indicators = Indicators {
+            alarm_count: 0,
+            message_waiting: false,
+            error_message: false,
+        };
+
+        // Record 1: Clear Unit + WTD -> cleared = true
+        let clear_wtd = build_record(
+            2,
+            &[0x04, 0x40, 0x04, 0x11, 0x00, 0x00, 0xc1],
+            RecordOptions::default(),
+        )
+        .unwrap();
+        let applied = state.apply_record(&clear_wtd).unwrap();
+        assert!(applied.screen.cleared());
+        let update = DisplayUpdate {
+            version: None,
+            screen: applied.screen,
+            status: applied.status,
+            input_fields: state.input_fields().collect(),
+            ccsid: 37,
+            progress: applied.progress,
+            aid: applied.aid,
+        };
+        let view = View::project(&update, "1".to_owned(), indicators).unwrap();
+        assert!(view.cleared);
+
+        // Record 2: WTD without Clear Unit (overlay) -> cleared = false
+        let overlay = build_record(
+            2,
+            &[0x04, 0x11, 0x00, 0x00, 0xc2],
+            RecordOptions::default(),
+        )
+        .unwrap();
+        let applied = state.apply_record(&overlay).unwrap();
+        assert!(!applied.screen.cleared());
+        let update = DisplayUpdate {
+            version: None,
+            screen: applied.screen,
+            status: applied.status,
+            input_fields: state.input_fields().collect(),
+            ccsid: 37,
+            progress: applied.progress,
+            aid: applied.aid,
+        };
+        let view = View::project(&update, "2".to_owned(), indicators).unwrap();
+        assert!(!view.cleared);
+
+        // Record 3: Clear Unit Alternate + WTD -> cleared = true
+        let clear_alt = build_record(
+            2,
+            &[0x04, 0x20, 0x00, 0x04, 0x11, 0x00, 0x00, 0xc3],
+            RecordOptions::default(),
+        )
+        .unwrap();
+        let applied = state.apply_record(&clear_alt).unwrap();
+        assert!(applied.screen.cleared());
+        let update = DisplayUpdate {
+            version: None,
+            screen: applied.screen,
+            status: applied.status,
+            input_fields: state.input_fields().collect(),
+            ccsid: 37,
+            progress: applied.progress,
+            aid: applied.aid,
+        };
+        let view = View::project(&update, "3".to_owned(), indicators).unwrap();
+        assert!(view.cleared);
     }
 }

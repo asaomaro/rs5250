@@ -549,7 +549,9 @@ async fn run_poller(registry: Arc<Registry>, id: String, config: PollConfig) {
 
     match config.kind {
         WatchKind::Dtaq => {
-            let queue = match (ObjectName::new(&config.library), ObjectName::new(&config.name)) {
+            let lib = config.library.trim().to_ascii_uppercase();
+            let name = config.name.trim().to_ascii_uppercase();
+            let queue = match (ObjectName::new(&lib), ObjectName::new(&name)) {
                 (Ok(lib), Ok(name)) => DataQueueName::new(lib, name),
                 _ => {
                     registry.set_state(&id, "error");

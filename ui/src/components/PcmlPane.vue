@@ -17,6 +17,7 @@ import HostCredentialBar from "./HostCredentialBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
 import { hostCredentialsStore } from "../stores/hostCredentials.js";
 import {
+  decodeBase64Bytes,
   decodeBase64Utf8,
   encodeBytesBase64,
   isHostApiCancelled,
@@ -391,6 +392,25 @@ function encodeServiceFieldBase64(f: Field, raw: string): string {
   return encodeBytesBase64(buf);
 }
 
+function decodeServiceFieldOutput(
+  field: Field,
+  out: { text?: string; data_base64: string }
+): string {
+  if (field.type === "int") {
+    const bytes = decodeBase64Bytes(out.data_base64);
+    if (bytes && (bytes.length === 2 || bytes.length === 4 || bytes.length === 8)) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const unsigned = field.precision === bytes.length * 8;
+      if (bytes.length === 2) return String(unsigned ? view.getUint16(0, false) : view.getInt16(0, false));
+      if (bytes.length === 4) return String(unsigned ? view.getUint32(0, false) : view.getInt32(0, false));
+      return String(unsigned ? view.getBigUint64(0, false) : view.getBigInt64(0, false));
+    }
+    return out.data_base64;
+  }
+  if (field.type === "byte") return out.data_base64;
+  return out.text !== undefined ? out.text : decodeBase64Utf8(out.data_base64);
+}
+
 function buildServiceParameters(fields: readonly Field[]): Record<string, unknown>[] {
   return fields.map((f) => {
     const raw = f.path ? (values.value[f.path] ?? f.init ?? "") : "";
@@ -546,8 +566,7 @@ async function call(): Promise<void> {
         for (const out of res.outputs) {
           const field = program.value!.fields[out.index];
           if (field?.path) {
-            flatValues[field.path] =
-              out.text !== undefined ? out.text : decodeBase64Utf8(out.data_base64);
+            flatValues[field.path] = decodeServiceFieldOutput(field, out);
           }
         }
         result.value = {

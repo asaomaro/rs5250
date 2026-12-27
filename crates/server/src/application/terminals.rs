@@ -453,6 +453,7 @@ async fn disconnect(
     };
     let proof = entry.creator();
     let handle_id = entry.handle().to_owned();
+    api.hllapi.force_release_handle(&handle_id);
     let (closed, closing) = oneshot::channel();
     let registry = api.terminals.clone();
     tokio::spawn(async move {

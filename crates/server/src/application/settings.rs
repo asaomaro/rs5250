@@ -7,7 +7,7 @@ use crate::{
         Label, PlainSecret, PrinterPolicy, SavedAssociation, Scope, Security, Session, SessionKind,
         SettingsStore, System, Theme,
     },
-    terminal::ConnectPlan,
+    terminal::{ConnectPlan, TerminalPlan},
 };
 use axum::{
     Extension, Router,
@@ -160,7 +160,7 @@ impl SettingsApi {
         endpoint: &Endpoint,
         spec: Option<DisplaySpec>,
         selected: &SavedLookup<'_>,
-    ) -> Result<ConnectPlan, Readiness> {
+    ) -> Result<TerminalPlan, Readiness> {
         match spec {
             Some(DisplaySpec::Tn5250 {
                 ccsid,
@@ -170,8 +170,6 @@ impl SettingsApi {
                 screen_size,
                 katakana_variant,
             }) => {
-                // `katakana_variant` is resolved onto DisplaySpec::Tn5250 for terminal/ wiring.
-                let _ = katakana_variant;
                 let transport = self.prepare(endpoint)?;
                 let alternate = match screen_size.as_deref() {
                     Some("24x80") => ScreenSize::Size24x80,
@@ -196,16 +194,21 @@ impl SettingsApi {
                     }
                     None => None,
                 };
-                Ok(ConnectPlan::Tn5250(Box::new((
-                    transport, options, associated,
-                ))))
+                Ok(TerminalPlan {
+                    connect: ConnectPlan::Tn5250(Box::new((
+                        transport, options, associated,
+                    ))),
+                    katakana_variant,
+                })
             }
-            Some(DisplaySpec::Tn3270(options)) => {
-                Ok(ConnectPlan::Tn3270(self.prepare_tn3270(endpoint)?, options))
-            }
-            Some(DisplaySpec::Vt(options)) => {
-                Ok(ConnectPlan::Vt(self.prepare_vt(endpoint)?, options))
-            }
+            Some(DisplaySpec::Tn3270(options)) => Ok(TerminalPlan {
+                connect: ConnectPlan::Tn3270(self.prepare_tn3270(endpoint)?, options),
+                katakana_variant: None,
+            }),
+            Some(DisplaySpec::Vt(options)) => Ok(TerminalPlan {
+                connect: ConnectPlan::Vt(self.prepare_vt(endpoint)?, options),
+                katakana_variant: None,
+            }),
             None => Err(Readiness::WrongKind),
         }
     }
@@ -446,7 +449,7 @@ pub(super) async fn resolve_display(
     principal: &Principal,
     selection: Selection,
     id: Identifier,
-) -> Result<(Label, ConnectPlan), ApiError> {
+) -> Result<(Label, TerminalPlan), ApiError> {
     resolve_saved(
         api,
         principal,

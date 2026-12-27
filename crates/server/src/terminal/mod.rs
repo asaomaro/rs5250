@@ -13,6 +13,13 @@ pub(crate) use input::{
 pub(crate) use registry::{AssociationView, RegisteredTerminal, Registry, RegistryError};
 pub(crate) use saved_display::{ConnectPlan, DisplayProtocol};
 
+/// Carries a prepared connection plan together with display presentation metadata
+/// that belongs to the server registry rather than the wire protocol options.
+pub(crate) struct TerminalPlan {
+    pub(crate) connect: ConnectPlan,
+    pub(crate) katakana_variant: Option<String>,
+}
+
 use std::{
     num::NonZeroU16,
     sync::{Arc, Mutex},
@@ -224,6 +231,7 @@ pub(crate) struct OpenMeta {
     pub(super) indicators: Indicators,
     pub(super) reserved_by: Option<String>,
     pub(super) reserved_rev: u64,
+    pub(super) katakana_variant: Option<String>,
 }
 
 /// Native data is cloned under the slot lock; serialization happens after releasing it.
@@ -314,6 +322,7 @@ impl Publication {
                         View::project(&display, number.to_string(), meta.indicators).map(
                             |mut view| {
                                 view.reserved_by = meta.reserved_by.clone();
+                                view.katakana_variant = meta.katakana_variant.clone();
                                 SnapshotView::Tn5250(Box::new(view))
                             },
                         )
@@ -541,6 +550,7 @@ impl Terminal {
                             indicators,
                             reserved_by: None,
                             reserved_rev: 0,
+                            katakana_variant: None,
                         },
                     )
                 }
@@ -749,5 +759,56 @@ mod tests {
                 terminal.shutdown().await;
                 assert!(terminal.state.lock().unwrap().connection.is_none());
             });
+    }
+
+    #[test]
+    fn open_publication_populates_katakana_variant_in_snapshot() {
+        use ts5250_tn5250::{
+            datastream::{DisplayState, limits::DisplayLimits},
+            protocol::gds::{RecordOptions, build_record},
+        };
+
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: 930,
+                alternate: ScreenSize::Size24x80,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap();
+        let wire = build_record(
+            2,
+            &[0x04, 0x40, 0x04, 0x11, 0x00, 0x00, 0xc1],
+            RecordOptions::default(),
+        )
+        .unwrap();
+        let applied = state.apply_record(&wire).unwrap();
+        let update = Arc::new(DisplayUpdate {
+            version: None,
+            screen: applied.screen,
+            status: applied.status,
+            input_fields: state.input_fields().collect(),
+            ccsid: 930,
+            progress: applied.progress,
+            aid: applied.aid,
+        });
+        let publication = Publication::Open(
+            Presentation::Display,
+            Some((update, 1)),
+            OpenMeta {
+                indicators: Indicators {
+                    alarm_count: 0,
+                    message_waiting: false,
+                    error_message: false,
+                },
+                reserved_by: None,
+                reserved_rev: 0,
+                katakana_variant: Some("halfwidth".to_owned()),
+            },
+        );
+        let snapshot = publication.into_snapshot().unwrap();
+        let value = serde_json::to_value(snapshot).unwrap();
+        assert_eq!(value["view"]["katakana_variant"], "halfwidth");
+        assert_eq!(value["view"]["cleared"], true);
     }
 }

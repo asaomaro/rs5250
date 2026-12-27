@@ -60,14 +60,14 @@ fn resolve_hllapi_url(
     base_fallback: Option<String>,
 ) -> String {
     if let Some(url) = hllapi_primary
-        .or(hllapi_fallback)
         .filter(|s| !s.trim().is_empty())
+        .or_else(|| hllapi_fallback.filter(|s| !s.trim().is_empty()))
     {
-        return url;
+        return url.trim().to_owned();
     }
     if let Some(base) = base_primary
-        .or(base_fallback)
         .filter(|s| !s.trim().is_empty())
+        .or_else(|| base_fallback.filter(|s| !s.trim().is_empty()))
     {
         let trimmed = base.trim().trim_end_matches('/');
         if trimmed.ends_with("/api/hllapi") {
@@ -235,6 +235,37 @@ mod tests {
         assert_eq!(
             resolve_hllapi_url(None, None, None, Some("http://127.0.0.1:8082".to_owned())),
             "http://127.0.0.1:8082/api/hllapi"
+        );
+    }
+
+    #[test]
+    fn resolve_hllapi_url_falls_back_when_primary_is_empty_or_whitespace_and_trims() {
+        assert_eq!(
+            resolve_hllapi_url(
+                Some(String::new()),
+                Some("  http://127.0.0.1:9090/api/hllapi  ".to_owned()),
+                None,
+                None,
+            ),
+            "http://127.0.0.1:9090/api/hllapi"
+        );
+        assert_eq!(
+            resolve_hllapi_url(
+                Some("   ".to_owned()),
+                Some("  ".to_owned()),
+                Some(String::new()),
+                Some("  http://127.0.0.1:9091/  ".to_owned()),
+            ),
+            "http://127.0.0.1:9091/api/hllapi"
+        );
+        assert_eq!(
+            resolve_hllapi_url(
+                Some("  http://127.0.0.1:9092/api/hllapi\t".to_owned()),
+                Some("http://127.0.0.1:9093/api/hllapi".to_owned()),
+                None,
+                None,
+            ),
+            "http://127.0.0.1:9092/api/hllapi"
         );
     }
 

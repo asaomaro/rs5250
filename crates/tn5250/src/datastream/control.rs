@@ -383,6 +383,7 @@ pub(super) fn finish(
 }
 /// DS EOR unlock follows PS-equivalent attribute finalization and cannot occur at a suspended prefix.
 pub(super) fn end_of_record(frame: &mut Frame) {
+    frame.controls.cleared_in_record = false;
     if frame.controls.unlock_pending {
         frame.controls.keyboard_locked = false;
         frame.controls.unlock_pending = false;
@@ -490,6 +491,8 @@ pub(super) fn acknowledge(
     frame.controls.error_mode = false;
     frame.controls.error_help = false;
     frame.controls.error_cols = None;
+    frame.controls.cleared = false;
+    frame.controls.cleared_in_record = false;
     frame.controls.home = saved.home;
     if saved.pending_read == 0x42 {
         frame.controls.pending_read = 0x42;
@@ -556,6 +559,8 @@ fn clear_unit(
     frame.controls.vertical_hint = None;
     frame.controls.row1_col0 = false;
     frame.controls.message_row = rows;
+    frame.controls.cleared = true;
+    frame.controls.cleared_in_record = true;
     Ok(())
 }
 /// ROLL copies overlapping physical rows without clearing the vacated part or moving field metadata.
@@ -575,6 +580,9 @@ fn roll(
     }
     if count == 0 {
         return Ok(());
+    }
+    if !frame.controls.cleared_in_record {
+        frame.controls.cleared = false;
     }
     let start = (top - 1) * frame.geometry.cols();
     let end = bottom * frame.geometry.cols();
@@ -737,6 +745,8 @@ fn write_error(
     frame.controls.error_mode = true;
     frame.controls.error_help = false;
     frame.controls.error_cols = error_cols;
+    frame.controls.cleared = false;
+    frame.controls.cleared_in_record = false;
     write::init_keyboard(frame);
     frame.controls.write_address = start;
     frame.controls.row1_col0 = false;

@@ -223,6 +223,8 @@ const props = withDefaults(
     colSep?: ColumnSeparatorStyle;
     /** 拡張 5250 ポインター（ライトペン / プログラム済みマウス）を有効にするか */
     enhancedPointer?: boolean;
+    /** プログラム済みマウス定義（右クリック・中クリックのインターセプトを有効にするか） */
+    mouseDefinitions?: boolean;
   }>(),
   {
     linkify: true, buttons: "none", windowFrame: "none", windowBackdrop: "none",
@@ -275,7 +277,7 @@ const emit = defineEmits<{
 }>();
 
 const gui = computed(() => props.snapshot.gui);
-const pointerEnabled = computed(() => props.enhancedPointer ?? props.fieldSignKeys ?? !!gui.value);
+const pointerEnabled = computed(() => Boolean(props.enhancedPointer ?? props.fieldSignKeys ?? !!gui.value) || props.mouseDefinitions === true);
 
 /**
  * **入力を受け付けない状態**（`busy` ＋ ホストのキーボード施錠）。
@@ -5129,7 +5131,8 @@ function onGridClick(ev: MouseEvent): void {
 }
 
 function onGridAuxClick(ev: MouseEvent): void {
-  if (ev.button !== 1 || !pointerEnabled.value) return;
+  if (ev.button !== 1 || props.mouseDefinitions !== true) return;
+  if ((ev.target as HTMLElement)?.tagName === "INPUT") return;
   if ((ev.target as HTMLElement).closest(".gui-scrollbar, .gui-choice")) return;
   const pos = gridCellFromMouse(ev);
   if (!pos) return;
@@ -5138,7 +5141,8 @@ function onGridAuxClick(ev: MouseEvent): void {
 }
 
 function onGridContextMenu(ev: MouseEvent): void {
-  if (!pointerEnabled.value || rectSel.value) return;
+  if (props.mouseDefinitions !== true || rectSel.value) return;
+  if ((ev.target as HTMLElement)?.tagName === "INPUT") return;
   if ((ev.target as HTMLElement).closest(".gui-scrollbar, .gui-choice")) return;
   const pos = gridCellFromMouse(ev);
   if (!pos) return;

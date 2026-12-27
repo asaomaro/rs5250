@@ -216,7 +216,11 @@ function onKeydown(e: KeyboardEvent): void {
   if (e.ctrlKey && e.shiftKey && (e.key === "C" || e.key === "V" || e.key === "c" || e.key === "v")) return;
 
   const numpad = NUMPAD_CODES[e.code];
-  if (numpad !== undefined) {
+  if (
+    numpad !== undefined &&
+    (e.code === "NumpadEnter" || NAMED[e.key] === undefined) &&
+    !(e.code === "Numpad5" && e.key === "Clear")
+  ) {
     e.preventDefault();
     send({ key: numpad, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey });
     followTail();
