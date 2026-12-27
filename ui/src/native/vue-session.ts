@@ -102,7 +102,9 @@ export async function openNativeSession(reference: string, label: string, meta?:
           if (view.message_waiting) state.snapshot.messageWaiting = true;
           else delete state.snapshot.messageWaiting;
           if (view.error_message) {
-            state.snapshot.systemMessage = publicText(view, (view.rows - 1) * view.cols, view.cols);
+            state.snapshot.systemMessage = view.error_area
+              ? publicText(view, view.error_area.row * view.cols + view.error_area.start_col, view.error_area.width)
+              : publicText(view, (view.rows - 1) * view.cols, view.cols);
             if (view.error_area) {
               state.snapshot.systemMessageArea = {
                 row: view.error_area.row + 1,

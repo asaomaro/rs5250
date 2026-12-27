@@ -80,11 +80,15 @@ const result = ref<
  * `ELEM`（`KWD((A B) (C D))` のような入れ子）は欄を出さない——
  * 出すと「入れたのに効かない」になる。**名前は挙げる**（黙って落とさない）。
  */
-const unsupported = computed(() => (tpl.value?.parameters ?? []).filter((p) => p.type === "ELEM"));
-const shown = computed(() => (tpl.value?.parameters ?? []).filter((p) => p.type !== "ELEM"));
+const isUnsupportedType = (type: string): boolean => type === "ELEM" || type === "elements";
+const isIntegerParamType = (type: string): boolean =>
+  type === "integer2" || type === "integer4" || /^u?int[24]$/.test(type);
+
+const unsupported = computed(() => (tpl.value?.parameters ?? []).filter((p) => isUnsupportedType(p.type)));
+const shown = computed(() => (tpl.value?.parameters ?? []).filter((p) => !isUnsupportedType(p.type)));
 
 /** 選択肢にするか。**決まった値しか受けない**（`Rstd=YES`）ものだけ */
-const isChoice = (p: Param): boolean => p.restricted && p.specialValues.length > 0;
+const isChoice = (p: Param): boolean => Boolean(p.restricted) && p.specialValues.length > 0;
 
 /** 値を触ったら、確かめた文字列は**古くなる**ので捨てる（古い文字列を見せない） */
 function touched(): void {
@@ -223,8 +227,13 @@ async function run(): Promise<void> {
     const raw = (values.value[p.keyword] ?? "").trim();
     if (raw === "") continue;
     if (p.maxValues > 1) {
-      cmdArgs.push({ keyword: p.keyword, value: raw.split(/\s+/) });
-    } else if (/^u?int[24]$/.test(p.type) && /^-?\d+$/.test(raw)) {
+      cmdArgs.push({
+        keyword: p.keyword,
+        value: raw.split(/\s+/).map((item) =>
+          isIntegerParamType(p.type) && /^-?\d+$/.test(item) ? Number.parseInt(item, 10) : item
+        )
+      });
+    } else if (isIntegerParamType(p.type) && /^-?\d+$/.test(raw)) {
       cmdArgs.push({ keyword: p.keyword, value: Number.parseInt(raw, 10) });
     } else {
       cmdArgs.push({ keyword: p.keyword, value: raw });

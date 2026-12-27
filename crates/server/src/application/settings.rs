@@ -5,7 +5,7 @@ use crate::{
     settings::{
         Actor, Appearance, Configuration, CredentialInput, DisplaySpec, Endpoint, Identifier,
         Label, PlainSecret, PrinterPolicy, SavedAssociation, Scope, Security, Session, SessionKind,
-        SettingsStore, Theme,
+        SettingsStore, System, Theme,
     },
     terminal::ConnectPlan,
 };
@@ -168,7 +168,10 @@ impl SettingsApi {
                 associated_printer,
                 enhanced,
                 screen_size,
+                katakana_variant,
             }) => {
+                // `katakana_variant` is resolved onto DisplaySpec::Tn5250 for terminal/ wiring.
+                let _ = katakana_variant;
                 let transport = self.prepare(endpoint)?;
                 let alternate = match screen_size.as_deref() {
                     Some("24x80") => ScreenSize::Size24x80,
@@ -189,7 +192,7 @@ impl SettingsApi {
                             .store
                             .resolve_session(selected.actor, selected.scope, &session)
                             .map_err(|_| Readiness::Unusable)?;
-                        Some(self.prepare_saved_printer(printer, &system.endpoint, selected)?)
+                        Some(self.prepare_saved_printer(printer, system, selected)?)
                     }
                     None => None,
                 };
@@ -219,11 +222,13 @@ impl SettingsApi {
     fn prepare_saved_printer(
         &self,
         session: &Session,
-        endpoint: &Endpoint,
+        system: &System,
         selected: &SavedLookup<'_>,
     ) -> Result<printer::Prepared, Readiness> {
-        let spec = session.printer_spec().map_err(|_| Readiness::Unusable)?;
-        let plan = self.prepare_printer(endpoint, spec)?;
+        let spec = session
+            .printer_spec(system)
+            .map_err(|_| Readiness::Unusable)?;
+        let plan = self.prepare_printer(&system.endpoint, spec)?;
         let revision = selected
             .store
             .configuration_revision(selected.actor, selected.scope)
@@ -438,10 +443,10 @@ pub(super) async fn resolve_display(
         principal,
         selection,
         id,
-        |owner, session, endpoint, selected| {
-            let spec = session.display_spec().map_err(super::Error::from)?;
+        |owner, session, system, selected| {
+            let spec = session.display_spec(system).map_err(super::Error::from)?;
             owner
-                .prepare_display(endpoint, spec, selected)
+                .prepare_display(&system.endpoint, spec, selected)
                 .map_err(readiness_error)
         },
     )
@@ -459,9 +464,9 @@ pub(super) async fn resolve_printer(
         principal,
         selection,
         id,
-        |owner, session, endpoint, selected| {
+        |owner, session, system, selected| {
             owner
-                .prepare_saved_printer(session, endpoint, selected)
+                .prepare_saved_printer(session, system, selected)
                 .map_err(readiness_error)
         },
     )
@@ -487,7 +492,7 @@ async fn resolve_saved<T: Send + 'static>(
     principal: &Principal,
     selection: Selection,
     id: Identifier,
-    prepare: impl FnOnce(&SettingsApi, &Session, &Endpoint, &SavedLookup<'_>) -> Result<T, ApiError>
+    prepare: impl FnOnce(&SettingsApi, &Session, &System, &SavedLookup<'_>) -> Result<T, ApiError>
     + Send
     + 'static,
 ) -> Result<(Label, T), ApiError> {
@@ -507,7 +512,7 @@ async fn resolve_saved<T: Send + 'static>(
             actor: &actor,
             scope: &scope,
         };
-        let plan = prepare(&owner, session, &system.endpoint, &selected)?;
+        let plan = prepare(&owner, session, system, &selected)?;
         Ok((session.label.clone(), plan))
     })
     .await
@@ -630,10 +635,10 @@ async fn session(
             .resolve_session(actor, &scope, &id)
             .map_err(super::Error::from)?;
         let readiness = if session.kind == SessionKind::Printer {
-            let spec = session.printer_spec().map_err(super::Error::from)?;
+            let spec = session.printer_spec(system).map_err(super::Error::from)?;
             owner.prepare_printer(&system.endpoint, spec).map(|_| ())
         } else {
-            let spec = session.display_spec().map_err(super::Error::from)?;
+            let spec = session.display_spec(system).map_err(super::Error::from)?;
             let selected = SavedLookup {
                 store,
                 actor,

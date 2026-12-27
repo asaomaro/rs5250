@@ -1773,7 +1773,11 @@ pub(in crate::application) async fn dtaq_attributes(
     .await
 }
 
-fn encode_ebcdic_text(text: &str, ccsid: u32, max_bytes: usize) -> Result<Vec<u8>, ApiError> {
+pub(super) fn encode_ebcdic_text(
+    text: &str,
+    ccsid: u32,
+    max_bytes: usize,
+) -> Result<Vec<u8>, ApiError> {
     if text.len() > max_bytes {
         return Err(ApiError::BadRequest);
     }
@@ -1977,7 +1981,31 @@ struct DtaqReceiveRequest {
     #[serde(default)]
     key_base64: Option<String>,
     #[serde(default)]
+    pub key_text: Option<String>,
+    #[serde(default)]
     decode_ccsid: Option<u32>,
+}
+
+fn resolve_dtaq_receive_key(
+    req: &DtaqReceiveRequest,
+) -> Result<Option<DataQueueKey>, HostApiError> {
+    match (req.key_base64.as_deref(), req.key_text.as_deref()) {
+        (None, None) => Ok(None),
+        (Some(k), None) => {
+            let bytes = base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
+            Ok(Some(
+                DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?,
+            ))
+        }
+        (None, Some(text)) => {
+            let ccsid = req.decode_ccsid.or(req.ccsid).unwrap_or(DEFAULT_DTAQ_CCSID);
+            let bytes = encode_ebcdic_text(text, ccsid, MAX_DTAQ_KEY_BYTES)?;
+            Ok(Some(
+                DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?,
+            ))
+        }
+        (Some(_), Some(_)) => Err(ApiError::BadRequest.into()),
+    }
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -2036,13 +2064,9 @@ pub(in crate::application) async fn dtaq_receive(
             if req.wait_seconds.is_some_and(|s| s > MAX_DTAQ_WAIT_SECONDS) {
                 return Err(ApiError::BadRequest.into());
             }
-            match (req.key_order, req.key_base64.as_deref()) {
-                (None, None) => {}
-                (Some(_), Some(k)) => {
-                    let bytes =
-                        base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
-                    DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?;
-                }
+            let key = resolve_dtaq_receive_key(req)?;
+            match (req.key_order, key) {
+                (None, None) | (Some(_), Some(_)) => {}
                 _ => return Err(ApiError::BadRequest.into()),
             }
             let use_stored = req.credentials.validate()?;
@@ -2067,17 +2091,7 @@ pub(in crate::application) async fn dtaq_receive(
                 None | Some(0) => DataQueueWait::IMMEDIATE,
                 Some(sec) => DataQueueWait::seconds(sec).map_err(|_| ApiError::BadRequest)?,
             };
-            let key = match req.key_base64.as_deref() {
-                None => None,
-                Some(k) => {
-                    let bytes =
-                        base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
-                    Some(
-                        DataQueueKey::new(SecretBytes::new(bytes))
-                            .map_err(|_| ApiError::BadRequest)?,
-                    )
-                }
-            };
+            let key = resolve_dtaq_receive_key(&req)?;
             let selector = match (req.key_order, key.as_ref()) {
                 (Some(order), Some(key)) => DataQueueSelector::Keyed {
                     search: order.into(),
@@ -2215,5 +2229,33 @@ mod tests {
             Some(Some(SpoolStatus::Writing))
         );
         assert!(parse_spool_status_filter(Some("*INVALID")).is_err());
+    }
+
+    #[test]
+    fn dtaq_receive_key_text_encodes_ebcdic_using_decode_or_ccsid() {
+        let req: DtaqReceiveRequest = serde_json::from_value(serde_json::json!({
+            "system": "sys1",
+            "credentials": { "user": "USER1", "use_stored_credential": true },
+            "library": "QGPL",
+            "name": "MYDTAQ",
+            "key_order": "eq",
+            "key_text": "ABC"
+        }))
+        .unwrap();
+        let key = resolve_dtaq_receive_key(&req).ok().flatten().unwrap();
+        assert_eq!(key.expose(), &[0xC1, 0xC2, 0xC3]);
+
+        let utf8_req: DtaqReceiveRequest = serde_json::from_value(serde_json::json!({
+            "system": "sys1",
+            "credentials": { "user": "USER1", "use_stored_credential": true },
+            "library": "QGPL",
+            "name": "MYDTAQ",
+            "decode_ccsid": 1208,
+            "key_order": "eq",
+            "key_text": "ABC"
+        }))
+        .unwrap();
+        let utf8_key = resolve_dtaq_receive_key(&utf8_req).ok().flatten().unwrap();
+        assert_eq!(utf8_key.expose(), b"ABC");
     }
 }

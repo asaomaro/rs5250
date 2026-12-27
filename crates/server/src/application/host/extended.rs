@@ -5,7 +5,7 @@ use super::{
     Api, ApiError, HostApiError, MAX_HOST_BODY, base64, decode_with_limit, execute_host_op, json,
     no_store,
     ops::{HostCredentials, PortOverrides, build_client, resolve_timeout},
-    services::classify_sql_statement,
+    services::{classify_sql_statement, encode_ebcdic_text},
     settings,
 };
 use crate::{
@@ -25,9 +25,9 @@ use std::{collections::BTreeMap, num::NonZeroU32};
 use ts5250_hostserver::{
     client::{
         CommandClient, CommandOptions, DataQueueClient, DataQueueMutationOutcome, DataQueueOptions,
-        IfsClient, IfsMutationOutcome, IfsOptions, IfsReadEnd, IfsRenamePolicy, IfsWriteEnd,
-        IfsWriteOpen, PrintClient, PrintOptions, ReplyDisposition, SpoolMutationOutcome,
-        SpoolTransferEnd,
+        DefinitionPolicy, IfsClient, IfsMutationOutcome, IfsOptions, IfsReadEnd, IfsRenamePolicy,
+        IfsWriteEnd, IfsWriteOpen, PrintClient, PrintOptions, ReplyDisposition,
+        SpoolMutationOutcome, SpoolTransferEnd,
         database::{
             Database, DatabaseFailure, DatabaseFailureCause, DatabaseOptions, Deadline, FetchState,
             ImportLimits, ResultCell, execute_batch_insert, is_plan_cache_auth_failure,
@@ -55,7 +55,10 @@ use ts5250_hostserver::{
     program::{
         Parameter, PassMode,
         cl::{ClArgument, ClValue},
-        definition::{DefinitionNode, ElementKind as DefElementKind},
+        definition::{
+            CommandDefinition, DefinitionNode, ElementKind as DefElementKind,
+            ValueType as DefValueType,
+        },
         limits::{Budget, ProgramLimits},
         names::{
             CommandName, Library, ObjectName, ProcedureName, ProgramName, QualifiedObject,
@@ -308,6 +311,28 @@ struct DtaqClearRequest {
     ccsid: Option<u32>,
     #[serde(default)]
     key_base64: Option<String>,
+    #[serde(default)]
+    pub key_text: Option<String>,
+}
+
+fn resolve_dtaq_clear_key(req: &DtaqClearRequest) -> Result<Option<DataQueueKey>, HostApiError> {
+    match (req.key_base64.as_deref(), req.key_text.as_deref()) {
+        (None, None) => Ok(None),
+        (Some(k), None) => {
+            let bytes = base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
+            Ok(Some(
+                DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?,
+            ))
+        }
+        (None, Some(text)) => {
+            let ccsid = req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID);
+            let bytes = encode_ebcdic_text(text, ccsid, MAX_DTAQ_KEY_BYTES)?;
+            Ok(Some(
+                DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?,
+            ))
+        }
+        (Some(_), Some(_)) => Err(ApiError::BadRequest.into()),
+    }
 }
 
 pub(in crate::application) async fn dtaq_clear(
@@ -324,10 +349,7 @@ pub(in crate::application) async fn dtaq_clear(
             let _ = build_dtaq_name(&req.library, &req.name)?;
             let _ = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
                 .map_err(|_| ApiError::BadRequest)?;
-            if let Some(k) = req.key_base64.as_deref() {
-                let bytes = base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
-                DataQueueKey::new(SecretBytes::new(bytes)).map_err(|_| ApiError::BadRequest)?;
-            }
+            let _ = resolve_dtaq_clear_key(req)?;
             let use_stored = req.credentials.validate()?;
             Ok((req.system.clone(), req.selection.clone(), use_stored))
         },
@@ -337,17 +359,7 @@ pub(in crate::application) async fn dtaq_clear(
             let opts = DataQueueOptions::new(req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID))
                 .and_then(|o| o.with_timeout(timeout))
                 .map_err(|_| ApiError::BadRequest)?;
-            let key = match req.key_base64.as_deref() {
-                None => None,
-                Some(k) => {
-                    let bytes =
-                        base64::decode(k, MAX_DTAQ_KEY_BYTES).ok_or(ApiError::BadRequest)?;
-                    Some(
-                        DataQueueKey::new(SecretBytes::new(bytes))
-                            .map_err(|_| ApiError::BadRequest)?,
-                    )
-                }
-            };
+            let key = resolve_dtaq_clear_key(&req)?;
             let client = build_client(
                 &target,
                 req.ports.as_ref(),
@@ -2831,6 +2843,13 @@ fn summarize_dbmon_records(records: &[DbmonRecord]) -> (Vec<PlanSummaryView>, Ve
     let mut summaries = Vec::with_capacity(grouped.len());
     let mut details = Vec::with_capacity(grouped.len());
     for (stmt_id, group) in grouped {
+        if stmt_id == "0"
+            && group
+                .iter()
+                .all(|rec| matches!(rec.record_id, 1000 | 3018))
+        {
+            continue;
+        }
         let statement = group
             .iter()
             .find_map(|r| {
@@ -3265,9 +3284,9 @@ pub(in crate::application) async fn sql_explain(
             }
 
             // Read all monitor records from QTEMP.TS5250EX, drop the temp table, and select the target QQUCNT.
-            let records = fetch_dbmon_records(&mut db, select_sql, max_rows, deadline, cleanup_deadline)
-                .await
-                .unwrap_or_default();
+            let fetch_res =
+                fetch_dbmon_records(&mut db, select_sql, max_rows, deadline, cleanup_deadline)
+                    .await;
             if let Ok(drop_stmt) = db.prepare(drop_sql, StatementKind::Change, cleanup_deadline).await {
                 if let Ok(op) = db.start_execute(&drop_stmt, &[]) {
                     let _ = op.run(cleanup_deadline).await;
@@ -3275,6 +3294,7 @@ pub(in crate::application) async fn sql_explain(
                 let _ = db.close_statement(&drop_stmt, cleanup_deadline).await;
             }
             let _ = db.close(cleanup_deadline).await;
+            let records = fetch_res?;
 
             // Pick the non-zero QQUCNT with the highest number of plan records (skipping QQUCNT="0" and ENDDBMON).
             let record_count = records.len();
@@ -4469,6 +4489,7 @@ struct CommandParamView {
     max: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     default_value: Option<String>,
+    pub restricted: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     choices: Vec<String>,
 }
@@ -4593,6 +4614,7 @@ pub(in crate::application) async fn command_template(
                         min: p.minimum(),
                         max: p.maximum(),
                         default_value,
+                        restricted: p.restricted().unwrap_or(false),
                         choices,
                     })
                 })
@@ -4735,6 +4757,142 @@ fn build_cl_value(val: &CommandArgValue, budget: &mut Budget) -> Result<ClValue,
     }
 }
 
+fn build_qualified_component(part: &str, budget: &mut Budget) -> Result<ClValue, ApiError> {
+    let trimmed = part.trim();
+    if trimmed.is_empty() {
+        return Err(ApiError::BadRequest);
+    }
+    if trimmed.starts_with('*') {
+        ClValue::special(trimmed.to_ascii_uppercase(), budget).map_err(|_| ApiError::BadRequest)
+    } else {
+        ClValue::name(trimmed.to_ascii_uppercase(), budget).map_err(|_| ApiError::BadRequest)
+    }
+}
+
+fn build_cl_value_for_type(
+    val: &CommandArgValue,
+    value_type: Option<DefValueType>,
+    budget: &mut Budget,
+) -> Result<ClValue, ApiError> {
+    let CommandArgValue::Raw(raw) = val else {
+        return build_cl_value(val, budget);
+    };
+    match raw {
+        JsonValue::Array(arr) => {
+            let items = arr
+                .iter()
+                .map(|v| build_cl_value_for_type(&CommandArgValue::Raw(v.clone()), value_type, budget))
+                .collect::<Result<Vec<_>, _>>()?;
+            ClValue::list(items, budget).map_err(|_| ApiError::BadRequest)
+        }
+        JsonValue::String(s) => match value_type {
+            Some(DefValueType::Name) => {
+                let trimmed = s.trim();
+                if trimmed.starts_with('*') {
+                    ClValue::special(trimmed.to_ascii_uppercase(), budget)
+                        .map_err(|_| ApiError::BadRequest)
+                } else {
+                    ClValue::name(trimmed.to_ascii_uppercase(), budget)
+                        .map_err(|_| ApiError::BadRequest)
+                }
+            }
+            Some(DefValueType::Integer2 | DefValueType::Integer4) => {
+                let trimmed = s.trim();
+                if trimmed.starts_with('*') {
+                    ClValue::special(trimmed.to_ascii_uppercase(), budget)
+                        .map_err(|_| ApiError::BadRequest)
+                } else {
+                    let parsed = trimmed.parse::<i64>().map_err(|_| ApiError::BadRequest)?;
+                    ClValue::integer(parsed, budget).map_err(|_| ApiError::BadRequest)
+                }
+            }
+            Some(DefValueType::Decimal) => {
+                let trimmed = s.trim();
+                if trimmed.starts_with('*') {
+                    ClValue::special(trimmed.to_ascii_uppercase(), budget)
+                        .map_err(|_| ApiError::BadRequest)
+                } else {
+                    let dec =
+                        Decimal::parse(trimmed.to_owned()).map_err(|_| ApiError::BadRequest)?;
+                    ClValue::decimal(dec, budget).map_err(|_| ApiError::BadRequest)
+                }
+            }
+            Some(DefValueType::Qualified) => {
+                let trimmed = s.trim();
+                if let Some((lib, obj)) = trimmed.split_once('/') {
+                    if obj.contains('/') {
+                        return Err(ApiError::BadRequest);
+                    }
+                    let items = vec![
+                        build_qualified_component(lib, budget)?,
+                        build_qualified_component(obj, budget)?,
+                    ];
+                    ClValue::qualified(items, budget).map_err(|_| ApiError::BadRequest)
+                } else if trimmed.starts_with('*') {
+                    ClValue::special(trimmed.to_ascii_uppercase(), budget)
+                        .map_err(|_| ApiError::BadRequest)
+                } else {
+                    let item = build_qualified_component(trimmed, budget)?;
+                    ClValue::qualified(vec![item], budget).map_err(|_| ApiError::BadRequest)
+                }
+            }
+            Some(DefValueType::Character | DefValueType::Date | DefValueType::PathName) | _ => {
+                if s.starts_with('*') {
+                    ClValue::special(s.to_ascii_uppercase(), budget)
+                        .or_else(|_| ClValue::text(s.clone(), budget))
+                        .map_err(|_| ApiError::BadRequest)
+                } else {
+                    ClValue::text(s.clone(), budget).map_err(|_| ApiError::BadRequest)
+                }
+            }
+        },
+        JsonValue::Number(n) => match value_type {
+            Some(DefValueType::Decimal) => {
+                let dec = Decimal::parse(n.to_string()).map_err(|_| ApiError::BadRequest)?;
+                ClValue::decimal(dec, budget).map_err(|_| ApiError::BadRequest)
+            }
+            Some(DefValueType::Integer2 | DefValueType::Integer4) => {
+                let i = n.as_i64().ok_or(ApiError::BadRequest)?;
+                ClValue::integer(i, budget).map_err(|_| ApiError::BadRequest)
+            }
+            Some(DefValueType::Character | DefValueType::Date | DefValueType::PathName) => {
+                ClValue::text(n.to_string(), budget).map_err(|_| ApiError::BadRequest)
+            }
+            _ => {
+                if let Some(i) = n.as_i64() {
+                    ClValue::integer(i, budget).map_err(|_| ApiError::BadRequest)
+                } else {
+                    let dec = Decimal::parse(n.to_string()).map_err(|_| ApiError::BadRequest)?;
+                    ClValue::decimal(dec, budget).map_err(|_| ApiError::BadRequest)
+                }
+            }
+        },
+        _ => Err(ApiError::BadRequest),
+    }
+}
+
+fn build_cl_arguments_with_definition(
+    args: &[CommandRunArg],
+    def: &CommandDefinition,
+) -> Result<Vec<ClArgument>, HostApiError> {
+    let mut budget = Budget::new(ProgramLimits::default());
+    let mut out = Vec::with_capacity(args.len());
+    for arg in args {
+        let keyword = arg.keyword.to_ascii_uppercase();
+        let value_type = def
+            .parameters()
+            .find(|p| {
+                p.expose_keyword()
+                    .is_some_and(|k| k.eq_ignore_ascii_case(&keyword))
+            })
+            .and_then(|p| p.value_type());
+        let val = build_cl_value_for_type(&arg.value, value_type, &mut budget)?;
+        let cl_arg = ClArgument::new(keyword, val, &mut budget).map_err(|_| ApiError::BadRequest)?;
+        out.push(cl_arg);
+    }
+    Ok(out)
+}
+
 fn build_cl_arguments(args: &[CommandRunArg]) -> Result<Vec<ClArgument>, HostApiError> {
     let mut budget = Budget::new(ProgramLimits::default());
     let mut out = Vec::with_capacity(args.len());
@@ -4765,8 +4923,8 @@ pub(in crate::application) async fn command_run(
         },
         |req, target| async move {
             let timeout = resolve_timeout(req.timeout_ms)?;
-            let cmd_name = parse_command_name(req.library.as_deref(), &req.command)?;
-            let cl_args = build_cl_arguments(&req.arguments)?;
+            let def_cmd_name = parse_command_name(req.library.as_deref(), &req.command)?;
+            let run_cmd_name = parse_command_name(req.library.as_deref(), &req.command)?;
             let client =
                 build_client(&target, req.ports.as_ref(), Some(Service::Command), timeout)?;
             let credentials = req.credentials.into_credentials(target.stored_password)?;
@@ -4775,8 +4933,28 @@ pub(in crate::application) async fn command_run(
                 .with_timeout(timeout)
                 .map_err(|_| ApiError::BadRequest)?;
             let mut cmd = CommandClient::open(conn, options).await?;
+            let def_reply = cmd.retrieve_definition(def_cmd_name).await?;
+            let def = match def_reply.snapshot() {
+                Ok(Some(def)) => def.clone(),
+                _ => {
+                    let _ = cmd.close().await;
+                    return Err(ApiError::Unavailable.into());
+                }
+            };
+            let cl_args = match build_cl_arguments_with_definition(&req.arguments, &def) {
+                Ok(args) => args,
+                Err(err) => {
+                    let _ = cmd.close().await;
+                    return Err(err);
+                }
+            };
             let reply = cmd
-                .run_defined(cmd_name, cl_args, into_message_option(req.message_option))
+                .run_defined_with_policy(
+                    run_cmd_name,
+                    cl_args,
+                    into_message_option(req.message_option),
+                    DefinitionPolicy::ReuseSnapshot,
+                )
                 .await?;
             let disposition = match reply.disposition() {
                 ReplyDisposition::Ready => "ready",
@@ -4944,5 +5122,110 @@ mod tests {
         assert_eq!(dbmon_record_label(3025), "Distinct Processing");
         assert_eq!(dbmon_record_label(3026), "Set Operation");
         assert_eq!(dbmon_record_label(3028), "Grouping");
+    }
+
+    #[test]
+    fn summarize_dbmon_records_filters_statement_id_zero_header_only_groups() {
+        let make_rec = |record_id: i32, statement_id: &str, sql_text: &str| DbmonRecord {
+            record_id,
+            statement_id: statement_id.into(),
+            sql_text: sql_text.into(),
+            table_name: String::new(),
+            table_library: String::new(),
+            estimated_rows: None,
+            base_table_name: String::new(),
+            base_table_library: String::new(),
+            query_table_name: String::new(),
+            query_table_library: String::new(),
+            index_name: String::new(),
+            index_library: String::new(),
+            total_rows: None,
+            estimated_time_ms: None,
+            estimated_processing_time: None,
+            index_advised: String::new(),
+            index_advised_columns: String::new(),
+            reason_code: String::new(),
+            join_position: None,
+            operation: String::new(),
+            index_used: String::new(),
+            estimated_cost: None,
+        };
+        let records = vec![
+            make_rec(3018, "0", ""),
+            make_rec(1000, "0", ""),
+            make_rec(3000, "42", "SELECT 1 FROM SYSIBM.SYSDUMMY1"),
+        ];
+        let (summaries, details) = summarize_dbmon_records(&records);
+        assert_eq!(summaries.len(), 1);
+        assert_eq!(summaries[0].statement_id, "42");
+        assert_eq!(details.len(), 1);
+        assert_eq!(details[0].statement_id, "42");
+    }
+
+    #[test]
+    fn dtaq_clear_key_text_encodes_ebcdic_and_rejects_both_keys() {
+        let req: DtaqClearRequest = serde_json::from_value(serde_json::json!({
+            "system": "sys1",
+            "credentials": { "user": "USER1", "use_stored_credential": true },
+            "library": "QGPL",
+            "name": "MYDTAQ",
+            "ccsid": 37,
+            "key_text": "ABC"
+        }))
+        .unwrap();
+        let key = resolve_dtaq_clear_key(&req).ok().flatten().unwrap();
+        assert_eq!(key.expose(), &[0xC1, 0xC2, 0xC3]);
+
+        let both: DtaqClearRequest = serde_json::from_value(serde_json::json!({
+            "system": "sys1",
+            "credentials": { "user": "USER1", "use_stored_credential": true },
+            "library": "QGPL",
+            "name": "MYDTAQ",
+            "key_base64": "wULC",
+            "key_text": "ABC"
+        }))
+        .unwrap();
+        assert!(resolve_dtaq_clear_key(&both).is_err());
+    }
+
+    #[test]
+    fn build_cl_value_for_type_coerces_raw_arguments() {
+        let mut budget = Budget::new(ProgramLimits::default());
+        assert!(build_cl_value_for_type(
+            &CommandArgValue::Raw(JsonValue::String("qsys".into())),
+            Some(DefValueType::Name),
+            &mut budget,
+        )
+        .is_ok());
+        assert!(build_cl_value_for_type(
+            &CommandArgValue::Raw(JsonValue::String("42".into())),
+            Some(DefValueType::Integer4),
+            &mut budget,
+        )
+        .is_ok());
+        assert!(build_cl_value_for_type(
+            &CommandArgValue::Raw(JsonValue::String("12.34".into())),
+            Some(DefValueType::Decimal),
+            &mut budget,
+        )
+        .is_ok());
+        assert!(build_cl_value_for_type(
+            &CommandArgValue::Raw(JsonValue::String("*libl/myfile".into())),
+            Some(DefValueType::Qualified),
+            &mut budget,
+        )
+        .is_ok());
+        assert!(build_cl_value_for_type(
+            &CommandArgValue::Raw(JsonValue::String("myfile".into())),
+            Some(DefValueType::Qualified),
+            &mut budget,
+        )
+        .is_ok());
+        assert!(build_cl_value_for_type(
+            &CommandArgValue::Raw(JsonValue::String("not-an-int".into())),
+            Some(DefValueType::Integer2),
+            &mut budget,
+        )
+        .is_err());
     }
 }

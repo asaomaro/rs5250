@@ -66,6 +66,7 @@ pub fn parse_delimited_import(
     if limits.max_columns == 0 || limits.max_cell_bytes == 0 {
         return Err(ImportError::LimitExceeded);
     }
+    let input = input.strip_prefix('\u{FEFF}').unwrap_or(input);
     if input.is_empty() {
         return Err(ImportError::EmptyInput);
     }
@@ -407,6 +408,24 @@ mod tests {
         let single_eof = parse_delimited_import("a\n\"\"", ',', ImportLimits::default()).unwrap();
         assert_eq!(single_eof.rows, vec![vec![""]]);
         assert!(!format!("{table:?}").contains("Alice"));
+    }
+
+    #[test]
+    fn parse_delimited_import_strips_leading_utf8_bom() {
+        let csv = "\u{FEFF}id,name\r\n1,Alice\r\n";
+        let table = parse_delimited_import(csv, ',', ImportLimits::default()).unwrap();
+        assert_eq!(table.headers, vec!["id", "name"]);
+        assert_eq!(table.rows, vec![vec!["1", "Alice"]]);
+
+        let quoted = "\u{FEFF}\"id\",\"name\"\n2,\"Bob\"\n";
+        let table = parse_delimited_import(quoted, ',', ImportLimits::default()).unwrap();
+        assert_eq!(table.headers, vec!["id", "name"]);
+        assert_eq!(table.rows, vec![vec!["2", "Bob"]]);
+
+        assert_eq!(
+            parse_delimited_import("\u{FEFF}", ',', ImportLimits::default()),
+            Err(ImportError::EmptyInput)
+        );
     }
 
     #[test]

@@ -27,24 +27,34 @@ export function buildNativeFieldDraft(
   if (completion && (completion.after !== options?.textForCompletionCheck || completion.offset < 0 || completion.offset > native.input_length)) {
     throw new NativeRequestError(0, 'UNSUPPORTED_EDIT');
   }
+  const isDbcs = native.dbcs !== 'none';
+  const hasWireFraming = isDbcs && options?.textForCompletionCheck !== undefined && sourceText !== options.textForCompletionCheck;
   const eitherActive = native.dbcs === 'either' ? options?.eitherDbcsOn : undefined;
   const wideControl = native.dbcs === 'only' || native.dbcs === 'pure'
     || (native.dbcs === 'either' && (eitherActive ?? native.either_active));
   const wideCapable = native.dbcs !== 'none' || native.unicode_ccsid !== null;
-  const chars = [...(completion?.before ?? sourceText)];
+  const chars = [...(completion && !isDbcs ? completion.before : sourceText)];
   const edits: NativeFieldDraft['edits'] = [];
   let offset = 0;
+  let logicalCount = 0;
+  let completionOffset: number | undefined = completion && !isDbcs ? completion.offset : undefined;
   for (const ch of chars) {
+    if (completion && isDbcs && completionOffset === undefined && logicalCount === completion.offset && !(hasWireFraming && ch === SI_MARK)) {
+      completionOffset = offset;
+    }
     let value: NativeDraftValue;
     let width = 1;
+    let isShift = false;
     const keep = keepIndex(ch);
     if (keep) {
       width = keep.wide ? 2 : 1;
       value = {kind: 'retain', source: keep.idx, length: width};
     } else if (ch === SO_MARK) {
       value = {kind: 'shift_out'};
+      isShift = true;
     } else if (ch === SI_MARK) {
       value = {kind: 'shift_in'};
+      isShift = true;
     } else if (ch === DEAD_MARK || ch === '\0') {
       value = {kind: 'null'};
     } else if (isRawSentinel(ch)) {
@@ -75,6 +85,10 @@ export function buildNativeFieldDraft(
     if (offset + width > native.input_length) throw new NativeRequestError(0, 'INVALID_DRAFT');
     edits.push({offset, value});
     offset += width;
+    if (!(hasWireFraming && isShift)) logicalCount += 1;
+  }
+  if (completion && isDbcs && completionOffset === undefined) {
+    completionOffset = Math.min(offset, native.input_length);
   }
   while (offset < native.input_length) {
     edits.push({offset, value: {kind: 'null'}});
@@ -84,7 +98,7 @@ export function buildNativeFieldDraft(
     start,
     length: native.length,
     edits,
-    ...(completion === undefined ? {} : {completion: {offset: completion.offset, key: completion.key}}),
+    ...(completion === undefined ? {} : {completion: {offset: completionOffset ?? completion.offset, key: completion.key}}),
     ...(eitherActive === undefined ? {} : {either_active: eitherActive}),
   };
 }

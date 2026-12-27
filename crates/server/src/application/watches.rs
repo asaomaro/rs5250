@@ -472,6 +472,9 @@ fn resolve_ccsid(ccsid: Option<u32>, encoding: Option<&str>) -> u32 {
     }
     if let Some(enc) = encoding {
         let lower = enc.trim().to_ascii_lowercase();
+        if matches!(lower.as_str(), "utf8" | "utf-8") {
+            return 1208;
+        }
         if let Some(digits) = lower
             .strip_prefix("cp")
             .or_else(|| lower.strip_prefix("ibm"))
@@ -488,6 +491,21 @@ fn resolve_ccsid(ccsid: Option<u32>, encoding: Option<&str>) -> u32 {
         }
     }
     DEFAULT_DTAQ_CCSID
+}
+
+fn resolve_msgq_watch_target(library: &str, name: &str) -> Option<(String, String)> {
+    let lib_upper = library.trim().to_ascii_uppercase();
+    let lib = match lib_upper.as_str() {
+        "*LIBL" | "*CURLIB" => lib_upper,
+        other => ObjectName::new(other).ok()?.expose().to_owned(),
+    };
+    let q_upper = name.trim().to_ascii_uppercase();
+    let q = match q_upper.as_str() {
+        "*SYSOPR" => "QSYSOPR".to_owned(),
+        "*REQUESTER" => q_upper,
+        other => ObjectName::new(other).ok()?.expose().to_owned(),
+    };
+    Some((lib, q))
 }
 
 fn spawn_poller(registry: Arc<Registry>, id: String, config: PollConfig) -> AbortHandle {
@@ -568,12 +586,10 @@ async fn run_poller(registry: Arc<Registry>, id: String, config: PollConfig) {
             }
         }
         WatchKind::Msgq => {
-            if ObjectName::new(&config.library).is_err() || ObjectName::new(&config.name).is_err() {
+            let Some((lib, q)) = resolve_msgq_watch_target(&config.library, &config.name) else {
                 registry.set_state(&id, "error");
                 return;
-            }
-            let lib = config.library.trim().to_ascii_uppercase();
-            let q = config.name.trim().to_ascii_uppercase();
+            };
             let client = match build_watch_client(&config, Service::Database, timeout) {
                 Ok(c) => c,
                 Err(_) => {
@@ -770,11 +786,23 @@ async fn poll_msgq_once(
     };
     let mut new_entries = Vec::new();
     if let Some(result) = exec.current_result() {
-        if let Some(batch_size) = NonZeroU32::new(20)
-            && let Ok(pf) = db.start_fetch(result, batch_size)
-            && let Ok(batch) = pf.run(deadline).await
-        {
-            for r in 0..batch.row_count() {
+        const MAX_MSGQ_ROWS: usize = 20;
+        const MAX_MSGQ_BATCHES: usize = 10;
+        let mut fetched_rows = 0usize;
+        for _ in 0..MAX_MSGQ_BATCHES {
+            let remaining = MAX_MSGQ_ROWS.saturating_sub(fetched_rows);
+            let Some(batch_size) = NonZeroU32::new(remaining as u32) else {
+                break;
+            };
+            let Ok(pf) = db.start_fetch(result, batch_size) else {
+                break;
+            };
+            let Ok(batch) = pf.run(deadline).await else {
+                break;
+            };
+            let row_count = batch.row_count();
+            fetched_rows = fetched_rows.saturating_add(row_count);
+            for r in 0..row_count {
                 let msg_key = cell_to_string(batch.cell(r, 0));
                 let msg_id = cell_to_string(batch.cell(r, 1));
                 let msg_type = cell_to_string(batch.cell(r, 2));
@@ -809,7 +837,9 @@ async fn poll_msgq_once(
                     new_entries.push((summary, sender, message));
                 }
             }
-            let _ = batch.state() == FetchState::More;
+            if batch.state() != FetchState::More || row_count == 0 {
+                break;
+            }
         }
         let _ = db.close_result(result, cleanup_deadline).await;
     }
@@ -985,17 +1015,74 @@ fn is_privileged(actor: &Actor) -> bool {
     matches!(actor, Actor::Local | Actor::Administrator(_))
 }
 
+async fn lookup_system_signon_user(
+    api: &Api,
+    principal: &Principal,
+    scope: crate::settings::Scope,
+    system_id: Identifier,
+) -> Option<String> {
+    let owner = api.settings.clone()?;
+    let access = owner.admit(principal.clone()).ok()?;
+    let authority = api.authority.clone();
+    tokio::task::spawn_blocking(move || {
+        let _slot = access._slot;
+        let store = owner.store.lock().ok()?;
+        let actor = authority.actor(&access.principal).ok()?;
+        let config = store.configuration(&actor, &scope).ok()??;
+        config
+            .systems
+            .iter()
+            .find(|item| item.id == system_id)
+            .and_then(|sys| sys.signon_user.as_deref())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+fn scope_from_selection_json(
+    raw: &serde_json::Value,
+    actor: &Actor,
+) -> Option<crate::settings::Scope> {
+    let obj = raw.as_object()?;
+    let scope = obj.get("scope").and_then(serde_json::Value::as_str);
+    let owner = obj.get("owner").and_then(serde_json::Value::as_str);
+    match (scope.unwrap_or("personal"), owner) {
+        ("shared", None) => Some(crate::settings::Scope::Shared),
+        ("personal", Some(owner_str)) => {
+            let id: Identifier = serde_json::from_value(serde_json::Value::String(
+                owner_str.to_owned(),
+            ))
+            .ok()?;
+            Some(crate::settings::Scope::Owned(id))
+        }
+        ("personal", None) => Some(super::settings::personal_scope(actor)),
+        _ => None,
+    }
+}
+
+struct ResolvedWatchTarget {
+    target: super::settings::HostTarget,
+    signon_user: Option<String>,
+}
+
 async fn resolve_watch_target(
     api: &Api,
     principal: &Principal,
     selection: Option<serde_json::Value>,
     system_id: Identifier,
     want_stored_password: bool,
-) -> Result<Option<super::settings::HostTarget>, ApiError> {
+    want_signon_user: bool,
+) -> Result<Option<ResolvedWatchTarget>, ApiError> {
+    let actor = api.authority.actor(principal)?;
     if let Some(raw_selection) = selection {
+        let scope = scope_from_selection_json(&raw_selection, &actor);
         let parsed: super::settings::Selection =
             serde_json::from_value(raw_selection).map_err(|_| ApiError::BadRequest)?;
-        if want_stored_password {
+        let target = if want_stored_password {
             match super::settings::resolve_host_target(
                 api,
                 principal,
@@ -1005,16 +1092,38 @@ async fn resolve_watch_target(
             )
             .await
             {
-                Ok(target) => return Ok(Some(target)),
-                Err(ApiError::BadRequest | ApiError::Conflict) => {}
-                Err(_) => return Ok(None),
+                Ok(target) => Some(target),
+                Err(ApiError::BadRequest | ApiError::Conflict) => {
+                    super::settings::resolve_host_target(
+                        api,
+                        principal,
+                        parsed,
+                        system_id.clone(),
+                        false,
+                    )
+                    .await
+                    .ok()
+                }
+                Err(_) => None,
             }
-        }
-        return Ok(
-            super::settings::resolve_host_target(api, principal, parsed, system_id, false)
+        } else {
+            super::settings::resolve_host_target(api, principal, parsed, system_id.clone(), false)
                 .await
-                .ok(),
-        );
+                .ok()
+        };
+        if let Some(target) = target {
+            let signon_user = match (want_signon_user, scope) {
+                (true, Some(scope)) => {
+                    lookup_system_signon_user(api, principal, scope, system_id).await
+                }
+                _ => None,
+            };
+            return Ok(Some(ResolvedWatchTarget {
+                target,
+                signon_user,
+            }));
+        }
+        return Ok(None);
     }
 
     if let Ok(target) = super::settings::resolve_host_target(
@@ -1026,13 +1135,27 @@ async fn resolve_watch_target(
     )
     .await
     {
-        return Ok(Some(target));
+        let signon_user = if want_signon_user {
+            lookup_system_signon_user(
+                api,
+                principal,
+                super::settings::personal_scope(&actor),
+                system_id,
+            )
+            .await
+        } else {
+            None
+        };
+        return Ok(Some(ResolvedWatchTarget {
+            target,
+            signon_user,
+        }));
     }
 
     if let Ok(shared_sel) = serde_json::from_value::<super::settings::Selection>(
         serde_json::json!({ "scope": "shared" }),
     ) {
-        if want_stored_password {
+        let target = if want_stored_password {
             match super::settings::resolve_host_target(
                 api,
                 principal,
@@ -1042,16 +1165,47 @@ async fn resolve_watch_target(
             )
             .await
             {
-                Ok(target) => return Ok(Some(target)),
-                Err(ApiError::BadRequest | ApiError::Conflict) => {}
-                Err(_) => return Ok(None),
+                Ok(target) => Some(target),
+                Err(ApiError::BadRequest | ApiError::Conflict) => {
+                    super::settings::resolve_host_target(
+                        api,
+                        principal,
+                        shared_sel,
+                        system_id.clone(),
+                        false,
+                    )
+                    .await
+                    .ok()
+                }
+                Err(_) => None,
             }
-        }
-        if let Ok(target) =
-            super::settings::resolve_host_target(api, principal, shared_sel, system_id, false)
+        } else {
+            super::settings::resolve_host_target(
+                api,
+                principal,
+                shared_sel,
+                system_id.clone(),
+                false,
+            )
+            .await
+            .ok()
+        };
+        if let Some(target) = target {
+            let signon_user = if want_signon_user {
+                lookup_system_signon_user(
+                    api,
+                    principal,
+                    crate::settings::Scope::Shared,
+                    system_id,
+                )
                 .await
-        {
-            return Ok(Some(target));
+            } else {
+                None
+            };
+            return Ok(Some(ResolvedWatchTarget {
+                target,
+                signon_user,
+            }));
         }
     }
 
@@ -1093,6 +1247,11 @@ async fn create(
         .as_deref()
         .map(str::trim)
         .is_some_and(|s| !s.is_empty());
+    let has_explicit_user = body
+        .user
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|s| !s.is_empty());
     let has_explicit_password = body.password.as_deref().is_some_and(|s| !s.is_empty());
     let mut resolved_host: Option<Host> = None;
     let mut tls_trust = None;
@@ -1100,15 +1259,17 @@ async fn create(
 
     if let Some(system_id) = body.system.clone()
         && (!has_explicit_host || body.tls.unwrap_or(false))
-        && let Some(target) = resolve_watch_target(
+        && let Some(resolved) = resolve_watch_target(
             &api,
             &principal,
             body.selection.take(),
             system_id,
             !has_explicit_host && !has_explicit_password,
+            !has_explicit_host && !has_explicit_user,
         )
         .await?
     {
+        let target = resolved.target;
         if !has_explicit_host {
             resolved_host = Some(target.host);
             if body.tls.is_none() {
@@ -1116,6 +1277,11 @@ async fn create(
                     target.security,
                     super::settings::HostSecurity::Tls(_)
                 ));
+            }
+            if !has_explicit_user
+                && let Some(user) = resolved.signon_user
+            {
+                body.user = Some(user);
             }
             if !has_explicit_password
                 && let Some(secret) = target.stored_password
@@ -1393,5 +1559,31 @@ mod tests {
         assert_eq!(decode_dtaq_text(&[0xC1, 0xC2, 0xC3], 37).as_deref(), Some("ABC"));
         // UTF-8 CCSID 1208.
         assert_eq!(decode_dtaq_text(b"hello", 1208).as_deref(), Some("hello"));
+    }
+
+    #[test]
+    fn resolve_ccsid_recognizes_utf8_aliases() {
+        assert_eq!(resolve_ccsid(None, Some("utf8")), 1208);
+        assert_eq!(resolve_ccsid(None, Some("UTF-8")), 1208);
+        assert_eq!(resolve_ccsid(None, Some("cp37")), 37);
+        assert_eq!(resolve_ccsid(Some(5035), Some("utf-8")), 5035);
+    }
+
+    #[test]
+    fn resolve_msgq_watch_target_allows_special_values_and_maps_sysopr() {
+        assert_eq!(
+            resolve_msgq_watch_target("*libl", "*sysopr"),
+            Some(("*LIBL".into(), "QSYSOPR".into()))
+        );
+        assert_eq!(
+            resolve_msgq_watch_target("*CURLIB", "MYMSGQ"),
+            Some(("*CURLIB".into(), "MYMSGQ".into()))
+        );
+        assert_eq!(
+            resolve_msgq_watch_target("QSYS", "QSYSOPR"),
+            Some(("QSYS".into(), "QSYSOPR".into()))
+        );
+        assert_eq!(resolve_msgq_watch_target("*INVALID", "QSYSOPR"), None);
+        assert_eq!(resolve_msgq_watch_target("QSYS", "*INVALID"), None);
     }
 }

@@ -310,6 +310,18 @@ export const systemsStore = reactive({
 
   async removeSystem(ref: string): Promise<void> {
     const {scope, id} = selectedRef(ref);
+    const base = snapshots.get(scope);
+    if (!base || !authStore.loaded || authStore.needsLogin) throw new NativeRequestError(0, 'INVALID_STATE');
+    if (scope === 'shared' && authStore.enabled && !authStore.isAdmin) throw new NativeRequestError(403, 'FORBIDDEN');
+    if (writing) throw new NativeRequestError(0, 'BUSY');
+    if (base.configuration.sessions.some(row => row.system === id)) throw new NativeRequestError(0, 'SYSTEM_IN_USE');
+    if (!base.configuration.systems.some(row => row.id === id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
+    if (scope === 'shared') {
+      await api.removeCredential(id).catch((err) => {
+        if (err instanceof NativeRequestError && err.status === 404) return;
+        throw err;
+      });
+    }
     await changeSettings(scope, config => {
       if (config.sessions.some(row => row.system === id)) throw new NativeRequestError(0, 'SYSTEM_IN_USE');
       if (!config.systems.some(row => row.id === id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
@@ -347,9 +359,9 @@ export const systemsStore = reactive({
       if (index < 0 || !config.systems.some(row => row.id === parent.id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
       config.sessions[index] = sessionToNative(id, parent.id, scope, form, config.sessions[index]);
     });
-    if (scope === 'shared' && form.sessionType === 'printer') {
-      const autoPdfDir = form.printer?.autoPdfDir?.trim() || undefined;
-      const autoPrintPrinter = (form.printer?.autoPrintPrinter ?? form.printer?.autoPrint)?.trim() || undefined;
+    if (scope === 'shared' && form.sessionType === 'printer' && form.printer !== undefined) {
+      const autoPdfDir = form.printer.autoPdfDir?.trim() || undefined;
+      const autoPrintPrinter = (form.printer.autoPrintPrinter ?? form.printer.autoPrint)?.trim() || undefined;
       if (autoPdfDir || autoPrintPrinter) {
         await api.setPrinterPolicy(id, {
           auto_pdf_directory: autoPdfDir ?? null,
@@ -357,7 +369,10 @@ export const systemsStore = reactive({
           ...(autoPrintPrinter ? {auto_print_printer: autoPrintPrinter} : {}),
         });
       } else {
-        await api.removePrinterPolicy(id).catch(() => {});
+        await api.removePrinterPolicy(id).catch((err) => {
+          if (err instanceof NativeRequestError && err.status === 404) return;
+          throw err;
+        });
       }
     }
     const result = this.sessions.find(row => row.ref === ref);
@@ -367,6 +382,18 @@ export const systemsStore = reactive({
 
   async removeSession(ref: string): Promise<void> {
     const {scope, id} = selectedRef(ref);
+    const base = snapshots.get(scope);
+    if (!base || !authStore.loaded || authStore.needsLogin) throw new NativeRequestError(0, 'INVALID_STATE');
+    if (scope === 'shared' && authStore.enabled && !authStore.isAdmin) throw new NativeRequestError(403, 'FORBIDDEN');
+    if (writing) throw new NativeRequestError(0, 'BUSY');
+    const existing = base.configuration.sessions.find(row => row.id === id);
+    if (!existing) throw new NativeRequestError(0, 'STALE_SETTINGS');
+    if (scope === 'shared' && existing.kind === 'printer') {
+      await api.removePrinterPolicy(id).catch((err) => {
+        if (err instanceof NativeRequestError && err.status === 404) return;
+        throw err;
+      });
+    }
     await changeSettings(scope, config => {
       if (!config.sessions.some(row => row.id === id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
       config.sessions = config.sessions.filter(row => row.id !== id);

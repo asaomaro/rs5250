@@ -271,8 +271,8 @@ function cellFromEvent(e: MouseEvent): { row: number; column: number } | undefin
   if (cellW <= 0 || lineH <= 0) return undefined;
   const bRect = b.getBoundingClientRect();
   const above = v.alternate ? 0 : Math.min(v.scrollback.length, VISIBLE_SCROLLBACK);
-  const column = Math.max(1, Math.min(v.cols, Math.floor((e.clientX - bRect.left) / cellW) + 1));
-  const row = Math.max(1, Math.min(v.rows, Math.floor((e.clientY - bRect.top) / lineH) - above + 1));
+  const column = Math.max(0, Math.min(v.cols - 1, Math.floor((e.clientX - bRect.left) / cellW)));
+  const row = Math.max(0, Math.min(v.rows - 1, Math.floor((e.clientY - bRect.top) / lineH) - above));
   return { row, column };
 }
 

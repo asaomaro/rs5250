@@ -50,9 +50,27 @@ struct StreamableSession {
 }
 
 static STREAMABLE_SESSIONS: OnceLock<Mutex<VecDeque<StreamableSession>>> = OnceLock::new();
+static STREAMABLE_SHUTDOWN: OnceLock<Mutex<watch::Sender<bool>>> = OnceLock::new();
 
 fn session_store() -> &'static Mutex<VecDeque<StreamableSession>> {
     STREAMABLE_SESSIONS.get_or_init(|| Mutex::new(VecDeque::with_capacity(MAX_MCP_SESSIONS)))
+}
+
+fn shutdown_signal() -> &'static Mutex<watch::Sender<bool>> {
+    STREAMABLE_SHUTDOWN.get_or_init(|| {
+        let (tx, _) = watch::channel(false);
+        Mutex::new(tx)
+    })
+}
+
+fn subscribe_shutdown() -> watch::Receiver<bool> {
+    match shutdown_signal().lock() {
+        Ok(guard) => guard.subscribe(),
+        Err(_) => {
+            let (_, rx) = watch::channel(true);
+            rx
+        }
+    }
 }
 
 /// Signal closure on all active Streamable HTTP MCP sessions and clear the store.
@@ -61,6 +79,11 @@ pub fn shutdown_streamable_sessions() {
         for session in guard.drain(..) {
             let _ = session.closed_tx.send(true);
         }
+    }
+    if let Ok(mut guard) = shutdown_signal().lock() {
+        let _ = guard.send(true);
+        let (next_tx, _) = watch::channel(false);
+        *guard = next_tx;
     }
 }
 
@@ -122,14 +145,16 @@ fn unknown_session_response() -> Response {
 struct McpSseStream {
     initial_sent: bool,
     closed: Option<watch::Receiver<bool>>,
+    shutdown: watch::Receiver<bool>,
     waiter: Option<Pin<Box<dyn Future<Output = ()> + Send>>>,
 }
 
 impl McpSseStream {
-    fn new(closed: Option<watch::Receiver<bool>>) -> Self {
+    fn new(closed: Option<watch::Receiver<bool>>, shutdown: watch::Receiver<bool>) -> Self {
         Self {
             initial_sent: false,
             closed,
+            shutdown,
             waiter: None,
         }
     }
@@ -143,19 +168,34 @@ impl Stream for McpSseStream {
             self.initial_sent = true;
             return Poll::Ready(Some(Ok(Event::default().comment("connected"))));
         }
-        if let Some(rx) = self.closed.as_ref()
-            && *rx.borrow()
-        {
+        if *self.shutdown.borrow() || self.closed.as_ref().is_some_and(|rx| *rx.borrow()) {
             return Poll::Ready(None);
         }
-        if self.waiter.is_none()
-            && let Some(mut rx) = self.closed.clone()
-        {
+        if self.waiter.is_none() {
+            let mut shutdown_rx = self.shutdown.clone();
+            let closed_rx = self.closed.clone();
             self.waiter = Some(Box::pin(async move {
-                while !*rx.borrow() {
-                    if rx.changed().await.is_err() {
-                        break;
+                let wait_shutdown = async move {
+                    while !*shutdown_rx.borrow() {
+                        if shutdown_rx.changed().await.is_err() {
+                            break;
+                        }
                     }
+                };
+                if let Some(mut rx) = closed_rx {
+                    let wait_closed = async move {
+                        while !*rx.borrow() {
+                            if rx.changed().await.is_err() {
+                                break;
+                            }
+                        }
+                    };
+                    tokio::select! {
+                        _ = wait_shutdown => {}
+                        _ = wait_closed => {}
+                    }
+                } else {
+                    wait_shutdown.await;
                 }
             }));
         }
@@ -373,7 +413,7 @@ async fn handle_streamable_sse(
         Ok(None) => None,
         Err(_) => return api.publish(&principal, ApiError::BadRequest.into_response()),
     };
-    let sse = Sse::new(McpSseStream::new(closed_rx)).keep_alive(
+    let sse = Sse::new(McpSseStream::new(closed_rx, subscribe_shutdown())).keep_alive(
         KeepAlive::new()
             .interval(Duration::from_secs(SSE_KEEP_ALIVE_SECS))
             .text("keep-alive"),
@@ -1293,7 +1333,7 @@ mod tests {
         let id = "test-sse-session-close";
         register_session_id(id, Actor::Local);
         let rx = subscribe_session(id, &Actor::Local).expect("session rx");
-        let mut stream = Box::pin(McpSseStream::new(Some(rx)));
+        let mut stream = Box::pin(McpSseStream::new(Some(rx), subscribe_shutdown()));
 
         // First poll yields initial connected comment
         let first = std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)).await;
@@ -1317,12 +1357,14 @@ mod tests {
         .expect("stream should close promptly on session delete");
         assert!(ended.is_none());
 
-        // Shutdown closes all active SSE streams immediately
+        // Shutdown closes both sessioned and sessionless SSE streams immediately
         let id2 = "test-sse-session-shutdown";
         register_session_id(id2, Actor::Local);
         let rx2 = subscribe_session(id2, &Actor::Local).expect("session rx2");
-        let mut stream2 = Box::pin(McpSseStream::new(Some(rx2)));
+        let mut stream2 = Box::pin(McpSseStream::new(Some(rx2), subscribe_shutdown()));
+        let mut sessionless = Box::pin(McpSseStream::new(None, subscribe_shutdown()));
         let _ = std::future::poll_fn(|cx| stream2.as_mut().poll_next(cx)).await;
+        let _ = std::future::poll_fn(|cx| sessionless.as_mut().poll_next(cx)).await;
         shutdown_streamable_sessions();
         assert!(!session_exists(id2, &Actor::Local));
         let ended2 = tokio::time::timeout(
@@ -1332,5 +1374,12 @@ mod tests {
         .await
         .expect("stream should close promptly on shutdown");
         assert!(ended2.is_none());
+        let ended_sessionless = tokio::time::timeout(
+            Duration::from_millis(200),
+            std::future::poll_fn(|cx| sessionless.as_mut().poll_next(cx)),
+        )
+        .await
+        .expect("sessionless stream should close promptly on shutdown");
+        assert!(ended_sessionless.is_none());
     }
 }

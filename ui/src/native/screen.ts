@@ -468,7 +468,11 @@ export function screenForVue(sessionId: string, view: NativeView): ScreenSnapsho
     })(),
   }; });
   const gui = projectGui(view, point);
-  const systemMessage = view.error_message ? publicText(view, (view.rows - 1) * view.cols, view.cols) : undefined;
+  const systemMessage = view.error_message
+    ? view.error_area
+      ? publicText(view, view.error_area.row * view.cols + view.error_area.start_col, view.error_area.width)
+      : publicText(view, (view.rows - 1) * view.cols, view.cols)
+    : undefined;
   const systemMessageArea = view.error_area
     ? {row: view.error_area.row + 1, col: view.error_area.start_col + 1, width: view.error_area.width}
     : undefined;

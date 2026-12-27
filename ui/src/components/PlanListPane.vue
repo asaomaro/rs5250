@@ -103,7 +103,10 @@ async function reload(): Promise<void> {
   try {
     const res = await withAbort(
       controller,
-      fetchPlanList({ source: props.system, topN: topN.value })
+      (fetchPlanList as (args: { source: string; topN?: number; signal?: AbortSignal }, signal?: AbortSignal) => ReturnType<typeof fetchPlanList>)(
+        { source: props.system, topN: topN.value, signal: controller.signal },
+        controller.signal
+      )
     );
     if (seq !== reqSeq) return;
     available.value = res.available;
@@ -126,7 +129,10 @@ async function openFromCache(id: string): Promise<void> {
   try {
     const fetched = await withAbort(
       controller,
-      fetchPlan({ source: props.system, id, topN: topN.value })
+      (fetchPlan as (args: { source: string; id: string; topN?: number; signal?: AbortSignal }, signal?: AbortSignal) => ReturnType<typeof fetchPlan>)(
+        { source: props.system, id, topN: topN.value, signal: controller.signal },
+        controller.signal
+      )
     );
     if (seq !== reqSeq) return;
     plan.value = fetched;

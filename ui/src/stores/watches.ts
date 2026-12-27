@@ -248,19 +248,25 @@ export const watchesStore = reactive({
         payload = {
           kind: "dtaq",
           system: parsedSys.id,
+          selection: { scope: parsedSys.scope },
           library: saved.dtaqWatch.library,
           name: saved.dtaqWatch.name,
           label: saved.name,
-          ref
+          ref,
+          ...(saved.dtaqWatch.encoding !== undefined ? { encoding: saved.dtaqWatch.encoding } : {}),
+          ...(saved.webhook?.url ? { webhook_url: saved.webhook.url } : {})
         };
       } else if (saved?.msgWatch && parsedSys) {
         payload = {
           kind: "msgq",
           system: parsedSys.id,
+          selection: { scope: parsedSys.scope },
           library: saved.msgWatch.library,
           name: saved.msgWatch.name,
           label: saved.name,
-          ref
+          ref,
+          ...(saved.msgWatch.onlyInquiry !== undefined ? { only_inquiry: saved.msgWatch.onlyInquiry } : {}),
+          ...(saved.webhook?.url ? { webhook_url: saved.webhook.url } : {})
         };
       } else {
         state.error = "監視の定義情報が見つかりません";

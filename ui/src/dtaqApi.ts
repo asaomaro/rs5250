@@ -16,6 +16,7 @@ import {
   decodeBase64Bytes,
   decodeBase64Utf8,
   encodeUtf8Base64,
+  isHostApiCancelled,
   nativeHostApi
 } from "./native/host-api.js";
 
@@ -111,6 +112,7 @@ function requireSystem(source: DtaqSource): string {
 
 function rethrowHost(e: unknown): never {
   if (e instanceof DtaqRequestError) throw e;
+  if (isHostApiCancelled(e)) throw e;
   if (e instanceof HostApiError) {
     throw new DtaqRequestError(e.status, { code: e.code, error: e.message });
   }
@@ -138,13 +140,15 @@ export interface SendOptions {
   encoding?: DtaqEncoding;
   key?: string;
   keyEncoding?: DtaqEncoding;
+  signal?: AbortSignal;
 }
 
 export async function send(
   source: DtaqSource,
   library: string,
   name: string,
-  opts: SendOptions
+  opts: SendOptions,
+  signal?: AbortSignal
 ): Promise<void> {
   const system = requireSystem(source);
   try {
@@ -160,12 +164,17 @@ export async function send(
         : keyEnc === "ebcdic"
           ? { key_text: opts.key }
           : { key_base64: encodePayload(opts.key, keyEnc) };
-    await nativeHostApi.dtaqSend(system, credentials, {
-      library: library.trim().toUpperCase(),
-      name: name.trim().toUpperCase(),
-      ...payload,
-      ...keyPayload
-    });
+    await nativeHostApi.dtaqSend(
+      system,
+      credentials,
+      {
+        library: library.trim().toUpperCase(),
+        name: name.trim().toUpperCase(),
+        ...payload,
+        ...keyPayload
+      },
+      signal ?? opts.signal
+    );
   } catch (e) {
     rethrowHost(e);
   }
@@ -178,6 +187,7 @@ export interface ReceiveOptions {
   keyEncoding?: DtaqEncoding;
   search?: DtaqSearchOrder;
   encoding?: DtaqEncoding;
+  signal?: AbortSignal;
 }
 
 /** 受信結果。空なら `entry` は null（エラーではない） */
@@ -189,24 +199,33 @@ export async function receive(
   source: DtaqSource,
   library: string,
   name: string,
-  opts: ReceiveOptions = {}
+  opts: ReceiveOptions = {},
+  signal?: AbortSignal
 ): Promise<ReceiveResult> {
   const system = requireSystem(source);
   try {
     const credentials = hostCredentialsStore.requireFor(system);
     const encoding = opts.encoding ?? "utf8";
-    const keyBase64 =
-      opts.key !== undefined ? encodePayload(opts.key, opts.keyEncoding ?? encoding) : undefined;
-    const res = await nativeHostApi.dtaqReceive(system, credentials, {
-      library: library.trim().toUpperCase(),
-      name: name.trim().toUpperCase(),
-      ...(opts.peek !== undefined ? { peek: opts.peek } : {}),
-      ...(opts.wait !== undefined && opts.wait >= 0 ? { wait_seconds: opts.wait } : {}),
-      ...(keyBase64 !== undefined
-        ? { key_base64: keyBase64, key_order: mapSearchOrder(opts.search) ?? "eq" }
-        : {}),
-      ...(encoding === "ebcdic" ? { decode_ccsid: 37 } : {})
-    });
+    const keyEnc = opts.keyEncoding ?? encoding;
+    const keyPayload =
+      opts.key === undefined
+        ? {}
+        : keyEnc === "ebcdic"
+          ? { key_text: opts.key, key_order: mapSearchOrder(opts.search) ?? "eq" }
+          : { key_base64: encodePayload(opts.key, keyEnc), key_order: mapSearchOrder(opts.search) ?? "eq" };
+    const res = await nativeHostApi.dtaqReceive(
+      system,
+      credentials,
+      {
+        library: library.trim().toUpperCase(),
+        name: name.trim().toUpperCase(),
+        ...(opts.peek !== undefined ? { peek: opts.peek } : {}),
+        ...(opts.wait !== undefined && opts.wait >= 0 ? { wait_seconds: opts.wait } : {}),
+        ...keyPayload,
+        ...(encoding === "ebcdic" ? { decode_ccsid: 37 } : {})
+      },
+      signal ?? opts.signal
+    );
     if (res.status !== "entry" || (res.data_base64 === undefined && res.text === undefined)) {
       return { entry: null };
     }
@@ -237,26 +256,33 @@ export interface CreateOptions {
   keyLength?: number;
   saveSender?: boolean;
   description?: string;
+  signal?: AbortSignal;
 }
 
 export async function create(
   source: DtaqSource,
   library: string,
   name: string,
-  opts: CreateOptions
+  opts: CreateOptions,
+  signal?: AbortSignal
 ): Promise<void> {
   const system = requireSystem(source);
   try {
     const credentials = hostCredentialsStore.requireFor(system);
-    await nativeHostApi.dtaqCreate(system, credentials, {
-      library: library.trim().toUpperCase(),
-      name: name.trim().toUpperCase(),
-      max_entry_length: opts.maxEntryLength,
-      sequence: opts.type.toLowerCase() as "fifo" | "lifo" | "keyed",
-      ...(opts.keyLength !== undefined ? { key_length: opts.keyLength } : {}),
-      ...(opts.saveSender !== undefined ? { sender_id: opts.saveSender } : {}),
-      ...(opts.description !== undefined ? { description: opts.description } : {})
-    });
+    await nativeHostApi.dtaqCreate(
+      system,
+      credentials,
+      {
+        library: library.trim().toUpperCase(),
+        name: name.trim().toUpperCase(),
+        max_entry_length: opts.maxEntryLength,
+        sequence: opts.type.toLowerCase() as "fifo" | "lifo" | "keyed",
+        ...(opts.keyLength !== undefined ? { key_length: opts.keyLength } : {}),
+        ...(opts.saveSender !== undefined ? { sender_id: opts.saveSender } : {}),
+        ...(opts.description !== undefined ? { description: opts.description } : {})
+      },
+      signal ?? opts.signal
+    );
   } catch (e) {
     rethrowHost(e);
   }
@@ -267,29 +293,51 @@ export async function clear(
   library: string,
   name: string,
   key?: string,
-  keyEncoding?: DtaqEncoding
+  keyEncoding?: DtaqEncoding,
+  signal?: AbortSignal
 ): Promise<void> {
   const system = requireSystem(source);
   try {
     const credentials = hostCredentialsStore.requireFor(system);
-    await nativeHostApi.dtaqClear(system, credentials, {
-      library: library.trim().toUpperCase(),
-      name: name.trim().toUpperCase(),
-      ...(key !== undefined ? { key_base64: encodePayload(key, keyEncoding) } : {})
-    });
+    const keyPayload =
+      key === undefined
+        ? {}
+        : keyEncoding === "ebcdic"
+          ? { key_text: key }
+          : { key_base64: encodePayload(key, keyEncoding) };
+    await nativeHostApi.dtaqClear(
+      system,
+      credentials,
+      {
+        library: library.trim().toUpperCase(),
+        name: name.trim().toUpperCase(),
+        ...keyPayload
+      },
+      signal
+    );
   } catch (e) {
     rethrowHost(e);
   }
 }
 
-export async function deleteQueue(source: DtaqSource, library: string, name: string): Promise<void> {
+export async function deleteQueue(
+  source: DtaqSource,
+  library: string,
+  name: string,
+  signal?: AbortSignal
+): Promise<void> {
   const system = requireSystem(source);
   try {
     const credentials = hostCredentialsStore.requireFor(system);
-    await nativeHostApi.dtaqDelete(system, credentials, {
-      library: library.trim().toUpperCase(),
-      name: name.trim().toUpperCase()
-    });
+    await nativeHostApi.dtaqDelete(
+      system,
+      credentials,
+      {
+        library: library.trim().toUpperCase(),
+        name: name.trim().toUpperCase()
+      },
+      signal
+    );
   } catch (e) {
     rethrowHost(e);
   }
@@ -298,15 +346,21 @@ export async function deleteQueue(source: DtaqSource, library: string, name: str
 export async function attributes(
   source: DtaqSource,
   library: string,
-  name: string
+  name: string,
+  signal?: AbortSignal
 ): Promise<DtaqAttributes> {
   const system = requireSystem(source);
   try {
     const credentials = hostCredentialsStore.requireFor(system);
-    const res = await nativeHostApi.dtaqAttributes(system, credentials, {
-      library: library.trim().toUpperCase(),
-      name: name.trim().toUpperCase()
-    });
+    const res = await nativeHostApi.dtaqAttributes(
+      system,
+      credentials,
+      {
+        library: library.trim().toUpperCase(),
+        name: name.trim().toUpperCase()
+      },
+      signal
+    );
     const seq = res.sequence.toUpperCase();
     const type: DtaqAttributes["type"] =
       seq === "KEYED" || res.keyed ? "KEYED" : seq === "LIFO" ? "LIFO" : "FIFO";
@@ -346,7 +400,8 @@ const LIST_LIMIT = 200;
 export async function listEntries(
   source: DtaqSource,
   library: string,
-  name: string
+  name: string,
+  signal?: AbortSignal
 ): Promise<DtaqListedEntry[]> {
   // **SQL に埋める前に必ず検証**（インジェクション対策）
   assertObjectName("ライブラリー", library);
@@ -364,7 +419,7 @@ export async function listEntries(
     `ORDER BY ORDINAL_POSITION FETCH FIRST ${LIST_LIMIT} ROWS ONLY`;
   try {
     const credentials = hostCredentialsStore.requireFor(system);
-    const data = await nativeHostApi.querySql(system, credentials, { sql, max_rows: LIST_LIMIT });
+    const data = await nativeHostApi.querySql(system, credentials, { sql, max_rows: LIST_LIMIT }, signal);
     const colIndex = new Map<string, number>();
     data.columns.forEach((c, idx) => colIndex.set(c.name.toUpperCase(), idx));
     const cell = (row: unknown[], colName: string, fallbackIdx: number): unknown => {

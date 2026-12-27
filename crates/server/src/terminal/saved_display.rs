@@ -209,10 +209,12 @@ impl Frame {
         view: View3270,
         is_ibm_i: bool,
         assigned_device: Option<String>,
+        alarm_count: u64,
     ) -> Self {
         let screen = view.screen;
         let dimensions = screen.dimensions;
-        let cols = dimensions.columns();
+        let cols = usize::from(dimensions.columns());
+        let total = usize::from(dimensions.cells());
         let cursor = usize::from(screen.cursor);
         let input_masked = screen
             .cells
@@ -222,17 +224,22 @@ impl Frame {
         let fields = screen
             .fields
             .into_iter()
-            .map(|field| FrameField {
-                row: field.position / cols,
-                column: field.position % cols,
-                length: field.length,
-                protected: field.attributes.is_protected(),
-                numeric: field.attributes.is_numeric(),
-                hidden: field.attributes.display() == Display::Hidden,
-                intensified: field.attributes.display() == Display::Intensified,
-                mdt: field.attributes.is_modified(),
-                auto_skip: field.attributes.is_auto_skip(),
-                dbcs: field.attributes.extended.charset == 0xf8,
+            .map(|field| {
+                // `Field.position` is the attribute byte slot; field data starts
+                // at the following cell, wrapping around the end of the buffer.
+                let data_pos = (usize::from(field.position) + 1) % total;
+                FrameField {
+                    row: (data_pos / cols) as u16,
+                    column: (data_pos % cols) as u16,
+                    length: field.length,
+                    protected: field.attributes.is_protected(),
+                    numeric: field.attributes.is_numeric(),
+                    hidden: field.attributes.display() == Display::Hidden,
+                    intensified: field.attributes.display() == Display::Intensified,
+                    mdt: field.attributes.is_modified(),
+                    auto_skip: field.attributes.is_auto_skip(),
+                    dbcs: field.attributes.extended.charset == 0xf8,
+                }
             })
             .collect();
         let cells = screen
@@ -300,7 +307,7 @@ impl Frame {
             unformatted: Some(unformatted),
             fields: Some(fields),
             title: None,
-            alarm_count: None,
+            alarm_count: Some(alarm_count),
             host_echoes: None,
             mouse_mode: None,
             reserved_by: None,

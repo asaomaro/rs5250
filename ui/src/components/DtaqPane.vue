@@ -41,7 +41,8 @@ import {
  */
 const props = defineProps<{ tabId: string; active?: boolean; system?: string }>();
 
-const source = () => ({ system: props.system });
+const source = (signal?: AbortSignal) =>
+  ({ system: props.system, ...(signal ? { signal } : {}) }) as Parameters<typeof send>[0];
 const { visible: slowLoading, busy, run } = useDelayedLoading();
 
 let activeController: AbortController | undefined;
@@ -153,11 +154,18 @@ async function onSend(): Promise<void> {
   await act("送信しました", async (controller) => {
     await withAbort(
       controller,
-      send(source(), library.value, name.value, {
-        data: sendData.value,
-        encoding: sendEncoding.value,
-        ...(sendKey.value !== "" ? { key: sendKey.value } : {})
-      })
+      (send as (...args: unknown[]) => Promise<void>)(
+        source(controller.signal),
+        library.value,
+        name.value,
+        {
+          data: sendData.value,
+          encoding: sendEncoding.value,
+          ...(sendKey.value !== "" ? { key: sendKey.value } : {}),
+          signal: controller.signal
+        },
+        controller.signal
+      )
     );
     sendData.value = "";
   });
@@ -173,12 +181,19 @@ async function onReceive(peek: boolean): Promise<void> {
     const res = await run(() =>
       withAbort(
         controller,
-        receive(source(), library.value, name.value, {
-          wait: Math.max(0, recvWait.value),
-          peek,
-          encoding: recvEncoding.value,
-          ...(recvKey.value !== "" ? { key: recvKey.value, search: "EQ" } : {})
-        })
+        (receive as (...args: unknown[]) => Promise<ReceiveResult>)(
+          source(controller.signal),
+          library.value,
+          name.value,
+          {
+            wait: Math.max(0, recvWait.value),
+            peek,
+            encoding: recvEncoding.value,
+            ...(recvKey.value !== "" ? { key: recvKey.value, search: "EQ" } : {}),
+            signal: controller.signal
+          },
+          controller.signal
+        )
       )
     );
     if (seq !== opSeq) return;
@@ -195,13 +210,20 @@ async function onReceive(peek: boolean): Promise<void> {
 }
 
 async function onCreate(): Promise<void> {
-  await act("作成しました", () =>
-    create(source(), library.value, name.value, {
-      maxEntryLength: createMaxLen.value,
-      type: createType.value,
-      ...(keyed.value ? { keyLength: createKeyLen.value } : {}),
-      saveSender: createSaveSender.value
-    })
+  await act("作成しました", (controller) =>
+    (create as (...args: unknown[]) => Promise<void>)(
+      source(controller.signal),
+      library.value,
+      name.value,
+      {
+        maxEntryLength: createMaxLen.value,
+        type: createType.value,
+        ...(keyed.value ? { keyLength: createKeyLen.value } : {}),
+        saveSender: createSaveSender.value,
+        signal: controller.signal
+      },
+      controller.signal
+    )
   );
 }
 
@@ -213,13 +235,31 @@ async function onClear(): Promise<void> {
     // クリアと（表示中なら）一覧の取り直しを 1 つの run に入れ、**最後に**メッセージを出す。
     // 先に message を立てて onList を呼ぶと、onList 冒頭の message リセットで消える
     await run(async () => {
-      await withAbort(controller, clear(source(), library.value, name.value));
+      await withAbort(
+        controller,
+        (clear as (...args: unknown[]) => Promise<void>)(
+          source(controller.signal),
+          library.value,
+          name.value,
+          undefined,
+          undefined,
+          controller.signal
+        )
+      );
       if (seq !== opSeq) return;
       // クリアが通った時点でメッセージを立てる（`listEntries` は message を触らないので消えない）。
       // 直後の取り直しが失敗しても「クリアはできた」ことは残す
       message.value = "クリアしました";
       if (listed.value) {
-        const nextEntries = await withAbort(controller, listEntries(source(), library.value, name.value));
+        const nextEntries = await withAbort(
+          controller,
+          (listEntries as (...args: unknown[]) => Promise<DtaqListedEntry[]>)(
+            source(controller.signal),
+            library.value,
+            name.value,
+            controller.signal
+          )
+        );
         if (seq === opSeq) entries.value = nextEntries;
       }
     });
@@ -236,7 +276,17 @@ async function onDelete(): Promise<void> {
   message.value = "";
   const { controller, seq } = beginOp();
   try {
-    await run(() => withAbort(controller, deleteQueue(source(), library.value, name.value)));
+    await run(() =>
+      withAbort(
+        controller,
+        (deleteQueue as (...args: unknown[]) => Promise<void>)(
+          source(controller.signal),
+          library.value,
+          name.value,
+          controller.signal
+        )
+      )
+    );
     if (seq !== opSeq) return;
     // **成功したときだけ**表示を畳む。失敗（使用中など）でパネルを消すと、
     // まだ存在するのに「消えた」ように見える
@@ -257,7 +307,17 @@ async function onAttributes(): Promise<void> {
   message.value = "";
   const { controller, seq } = beginOp();
   try {
-    const res = await run(() => withAbort(controller, attributes(source(), library.value, name.value)));
+    const res = await run(() =>
+      withAbort(
+        controller,
+        (attributes as (...args: unknown[]) => Promise<DtaqAttributes>)(
+          source(controller.signal),
+          library.value,
+          name.value,
+          controller.signal
+        )
+      )
+    );
     if (seq !== opSeq) return;
     attrs.value = res;
   } catch (e) {
@@ -274,7 +334,17 @@ async function onList(): Promise<void> {
   message.value = "";
   const { controller, seq } = beginOp();
   try {
-    const res = await run(() => withAbort(controller, listEntries(source(), library.value, name.value)));
+    const res = await run(() =>
+      withAbort(
+        controller,
+        (listEntries as (...args: unknown[]) => Promise<DtaqListedEntry[]>)(
+          source(controller.signal),
+          library.value,
+          name.value,
+          controller.signal
+        )
+      )
+    );
     if (seq !== opSeq) return;
     entries.value = res;
     listed.value = true;

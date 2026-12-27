@@ -225,24 +225,38 @@ async function act(action: string, target: Record<string, string>, confirmText?:
     actionResult.value = { ok: false, text: e instanceof Error ? e.message : String(e) };
     return;
   }
+  cancelLoad();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
   actionResult.value = undefined;
   await run(async () => {
     try {
       const res =
         hostAction === "delete_object"
-          ? await nativeHostApi.hostAction(props.system!, credentials, {
-              action: "delete_object",
-              object_library: target["objectLibrary"] ?? "",
-              object_name: target["objectName"] ?? "",
-              object_type: target["objectType"] ?? ""
-            })
-          : await nativeHostApi.hostAction(props.system!, credentials, {
-              action: hostAction,
-              job_name: target["jobName"] ?? "",
-              job_user: target["jobUser"] ?? "",
-              job_number: target["jobNumber"] ?? "",
-              ...(hostAction === "end_job" ? { end_option: "cntrld" } : {})
-            });
+          ? await nativeHostApi.hostAction(
+              props.system!,
+              credentials,
+              {
+                action: "delete_object",
+                object_library: target["objectLibrary"] ?? "",
+                object_name: target["objectName"] ?? "",
+                object_type: target["objectType"] ?? ""
+              },
+              controller.signal
+            )
+          : await nativeHostApi.hostAction(
+              props.system!,
+              credentials,
+              {
+                action: hostAction,
+                job_name: target["jobName"] ?? "",
+                job_user: target["jobUser"] ?? "",
+                job_number: target["jobNumber"] ?? "",
+                ...(hostAction === "end_job" ? { end_option: "cntrld" } : {})
+              },
+              controller.signal
+            );
       actionResult.value = {
         ok: res.return_code === 0,
         text:
@@ -252,10 +266,14 @@ async function act(action: string, target: Record<string, string>, confirmText?:
       };
       if (res.return_code === 0) void load();
     } catch (e) {
+      if (isHostApiCancelled(e)) return;
       actionResult.value = {
         ok: false,
         text: e instanceof Error ? e.message : `操作に失敗しました: ${String(e)}`
       };
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
     }
   });
 }
@@ -273,19 +291,32 @@ async function loadMembers(library: string, file: string): Promise<void> {
     error.value = e instanceof Error ? e.message : String(e);
     return;
   }
+  cancelLoad();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
   error.value = "";
   membersTarget.value = { library, file };
   memberRows.value = [];
   await run(async () => {
     try {
-      const res = await nativeHostApi.listMembers(props.system!, credentials, {
-        library,
-        file,
-        max_entries: 500
-      });
+      const res = await nativeHostApi.listMembers(
+        props.system!,
+        credentials,
+        {
+          library,
+          file,
+          max_entries: 500
+        },
+        controller.signal
+      );
       memberRows.value = res.items;
     } catch (e) {
+      if (isHostApiCancelled(e)) return;
       error.value = e instanceof Error ? e.message : `メンバー取得に失敗しました: ${String(e)}`;
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
     }
   });
 }

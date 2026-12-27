@@ -90,9 +90,13 @@ export function initTheme(): void {
       () => authStore.identity,
       (identity, prev) => {
         ++themeSyncGen;
-        if (prev !== undefined && prev !== identity) {
+        if (prev !== undefined && prev !== "unverified" && prev !== identity) {
           mode.value = "system";
           fontPoints.value = undefined;
+          if (typeof localStorage !== "undefined") {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(FONT_STORAGE_KEY);
+          }
           apply("system");
           applyFontPoints(undefined);
         }

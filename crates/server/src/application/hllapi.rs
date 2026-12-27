@@ -151,13 +151,13 @@ impl State {
         }
     }
 
-    pub fn retire_grants(&self, ids: &[GrantId]) {
+    pub fn retire_grants(&self, ids: &[GrantId]) -> Vec<String> {
         if ids.is_empty() {
-            return;
+            return Vec::new();
         }
         let retired_owners: Vec<String> = {
             let Ok(mut guard) = self.users.lock() else {
-                return;
+                return Vec::new();
             };
             let mut removed = Vec::new();
             guard.retain(|owner, user| {
@@ -171,9 +171,11 @@ impl State {
             });
             removed
         };
+        let mut released = Vec::new();
         for owner in retired_owners {
-            let _ = self.release_all_for(&owner);
+            released.extend(self.release_all_for(&owner));
         }
+        released
     }
 
     fn is_reserved_by_other(&self, handle: &str, owner_key: &str) -> bool {
@@ -447,7 +449,7 @@ fn extract_tn3270_screen(frame_val: &serde_json::Value) -> Option<ScreenView> {
 
     let total = rows.saturating_mul(cols);
     let mut chars = Vec::with_capacity(total);
-    let mut field_starts: Vec<(usize, bool, bool, bool)> = Vec::new();
+    let mut field_starts: Vec<usize> = Vec::new();
     for (idx, cell) in cells.iter().enumerate() {
         let Some(arr) = cell.as_array() else {
             chars.push(Some(' '));
@@ -456,12 +458,7 @@ fn extract_tn3270_screen(frame_val: &serde_json::Value) -> Option<ScreenView> {
         let width = arr.get(1).and_then(serde_json::Value::as_u64).unwrap_or(1);
         let flags = arr.get(4).and_then(serde_json::Value::as_u64).unwrap_or(0);
         if flags & FIELD_FLAG != 0 {
-            field_starts.push((
-                idx,
-                flags & PROTECTED_FLAG != 0,
-                flags & HIDDEN_FLAG != 0,
-                flags & BOLD_FLAG != 0,
-            ));
+            field_starts.push(idx);
         }
         if width == 0 {
             chars.push(None);
@@ -480,8 +477,8 @@ fn extract_tn3270_screen(frame_val: &serde_json::Value) -> Option<ScreenView> {
     let mut tn3270_fields = Vec::with_capacity(field_starts.len());
     if total > 0 && !field_starts.is_empty() {
         for i in 0..field_starts.len() {
-            let (attr_pos, protected, hidden, intensified) = field_starts[i];
-            let next_attr_pos = field_starts[(i + 1) % field_starts.len()].0;
+            let attr_pos = field_starts[i];
+            let next_attr_pos = field_starts[(i + 1) % field_starts.len()];
             let start = (attr_pos + 1) % total;
             let span = (next_attr_pos + total - start) % total;
             let len = if field_starts.len() == 1 {
@@ -490,12 +487,18 @@ fn extract_tn3270_screen(frame_val: &serde_json::Value) -> Option<ScreenView> {
                 span
             };
             if len > 0 {
+                let start_flags = cells
+                    .get(start)
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|arr| arr.get(4))
+                    .and_then(serde_json::Value::as_u64)
+                    .unwrap_or(0);
                 tn3270_fields.push(Tn3270Field {
                     start,
                     len,
-                    protected,
-                    hidden,
-                    intensified,
+                    protected: start_flags & PROTECTED_FLAG != 0,
+                    hidden: start_flags & HIDDEN_FLAG != 0,
+                    intensified: start_flags & BOLD_FLAG != 0,
                 });
             }
         }
@@ -2482,7 +2485,7 @@ mod tests {
                 [null, 1, null, null, (1 << 9) | (1 << 7)],
                 ["H", 1, null, null, 1 << 7],
                 ["I", 1, null, null, 1 << 7],
-                [null, 1, null, null, (1 << 9) | (1 << 8)],
+                [null, 1, null, null, (1 << 9) | (1 << 7)],
                 [null, 1, null, null, 1 << 8],
                 [null, 1, null, null, 1 << 8],
                 [null, 1, null, null, 1 << 8],

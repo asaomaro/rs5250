@@ -838,8 +838,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         };
                         save_window_state(&state_path, &snapshot);
                     }
-                    WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => {
-                        if win_handle.is_minimized().unwrap_or(false) {
+                    WindowEvent::CloseRequested { .. } => {
+                        if !matches!(win_handle.is_minimized(), Ok(false)) {
                             return;
                         }
                         let scale = win_handle
@@ -847,33 +847,34 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             .ok()
                             .filter(|s| s.is_finite() && *s > 0.0)
                             .unwrap_or(1.0);
-                        let maximized = win_handle.is_maximized().unwrap_or(false);
-                        let snapshot = {
-                            let mut st = tracked_state.lock().unwrap();
-                            st.maximized = maximized;
-                            if !maximized {
-                                if let Ok(size) = win_handle.inner_size()
-                                    && size.width > 0
-                                    && size.height > 0
-                                {
-                                    st.width = (size.width as f64 / scale)
-                                        .clamp(MIN_WINDOW_WIDTH, MAX_WINDOW_WIDTH);
-                                    st.height = (size.height as f64 / scale)
-                                        .clamp(MIN_WINDOW_HEIGHT, MAX_WINDOW_HEIGHT);
+                        if let Ok(maximized) = win_handle.is_maximized() {
+                            let snapshot = {
+                                let mut st = tracked_state.lock().unwrap();
+                                st.maximized = maximized;
+                                if !maximized {
+                                    if let Ok(size) = win_handle.inner_size()
+                                        && size.width > 0
+                                        && size.height > 0
+                                    {
+                                        st.width = (size.width as f64 / scale)
+                                            .clamp(MIN_WINDOW_WIDTH, MAX_WINDOW_WIDTH);
+                                        st.height = (size.height as f64 / scale)
+                                            .clamp(MIN_WINDOW_HEIGHT, MAX_WINDOW_HEIGHT);
+                                    }
+                                    if let Ok(pos) = win_handle.outer_position()
+                                        && let Some((sx, sy)) = sanitize_window_position(
+                                            pos.x as f64 / scale,
+                                            pos.y as f64 / scale,
+                                        )
+                                    {
+                                        st.x = Some(sx);
+                                        st.y = Some(sy);
+                                    }
                                 }
-                                if let Ok(pos) = win_handle.outer_position()
-                                    && let Some((sx, sy)) = sanitize_window_position(
-                                        pos.x as f64 / scale,
-                                        pos.y as f64 / scale,
-                                    )
-                                {
-                                    st.x = Some(sx);
-                                    st.y = Some(sy);
-                                }
-                            }
-                            st.clone()
-                        };
-                        save_window_state(&state_path, &snapshot);
+                                st.clone()
+                            };
+                            save_window_state(&state_path, &snapshot);
+                        }
                     }
                     _ => {}
                 });

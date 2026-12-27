@@ -64,6 +64,17 @@ impl Aid {
             Self::Pf(key) => key.code(),
         }
     }
+
+    /// Submit this AID without checking `keyboard_locked`, used for host
+    /// interrupt keys (e.g. IBM i Attention / System Request).
+    pub(crate) fn submit_bypass_lock(self, screen: &mut Screen) -> WireBytes {
+        screen.aid = self.code();
+        screen.keyboard_locked = true;
+        if self == Self::Clear {
+            screen.erase_contents();
+        }
+        WireBytes::from_owned(read(screen, ReadKind::Modified))
+    }
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -125,12 +136,7 @@ pub fn submit_aid(screen: &mut Screen, aid: Aid) -> Option<WireBytes> {
     if screen.keyboard_locked() {
         return None;
     }
-    screen.aid = aid.code();
-    screen.keyboard_locked = true;
-    if aid == Aid::Clear {
-        screen.erase_contents();
-    }
-    Some(WireBytes::from_owned(read(screen, ReadKind::Modified)))
+    Some(aid.submit_bypass_lock(screen))
 }
 
 fn short_read(screen: &Screen, kind: ReadKind) -> bool {

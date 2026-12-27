@@ -223,7 +223,7 @@ async function createUser(): Promise<void> {
     error.value = e instanceof Error ? e.message : String(e);
   }
 }
-async function changeRole(username: string, role: "admin" | "user"): Promise<void> {
+async function changeRole(username: string, role: "admin" | "user", event?: Event): Promise<void> {
   error.value = "";
   notice.value = "";
   try {
@@ -236,6 +236,10 @@ async function changeRole(username: string, role: "admin" | "user"): Promise<voi
     if (authStore.user?.username === username) await authStore.refresh();
     notice.value = `ユーザー「${username}」のロールを ${role} に変更しました`;
   } catch (e) {
+    const current = users.value.find((u) => u.username === username);
+    if (current && event?.target instanceof HTMLSelectElement) {
+      event.target.value = current.role;
+    }
     error.value = e instanceof Error ? e.message : String(e);
   }
 }
@@ -276,6 +280,10 @@ async function deleteUser(username: string): Promise<void> {
   if (typeof confirm === "function" && !confirm(`ユーザー「${username}」を削除しますか？`)) return;
   try {
     await api(`/api/accounts/${encodeURIComponent(username)}`, { method: "DELETE" });
+    if (authStore.user?.username === username) {
+      await authStore.refresh();
+      return;
+    }
     await refresh();
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -377,7 +385,7 @@ watch(view, refresh, { immediate: true });
                   class="role-select"
                   :aria-label="`${u.username} のロール`"
                   :value="u.role"
-                  @change="changeRole(u.username, ($event.target as HTMLSelectElement).value as 'admin' | 'user')"
+                  @change="changeRole(u.username, ($event.target as HTMLSelectElement).value as 'admin' | 'user', $event)"
                 >
                   <option value="user">user</option>
                   <option value="admin">admin</option>

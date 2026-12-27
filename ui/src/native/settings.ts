@@ -127,6 +127,9 @@ export function sessionToNative(
     if (form.transformTo !== undefined && form.transformTo !== '') {
       opts.transform_to = form.transformTo;
     }
+    if (form.deviceNameRetry !== undefined) {
+      opts.device_name_retry = form.deviceNameRetry;
+    }
     const p = form.printer;
     if (p) {
       if (p.service !== undefined) opts.service = p.service;
@@ -157,6 +160,7 @@ export function sessionToNative(
   if (display_options !== undefined) next.display_options = display_options;
   if (printer_options !== undefined) next.printer_options = printer_options;
   if (form.keepAlive !== undefined) next.keep_alive = form.keepAlive;
+  if (form.keepAliveOptions !== undefined) next.keep_alive_options = form.keepAliveOptions as Record<string, unknown>;
   if (form.idleTimeout !== undefined) next.idle_timeout = String(form.idleTimeout);
   if (form.connectionHold !== undefined) next.connection_hold = String(form.connectionHold);
   if (form.watermark !== undefined) next.watermark = form.watermark as unknown as Record<string, unknown>;
@@ -236,6 +240,7 @@ export function settingsForVue(settings: NativeSettings, scope: NativeScope): {s
         ? session.printer_options as {
             transform_to?: string;
             rescue_action?: 'hold' | 'delete';
+            device_name_retry?: boolean;
             service?: boolean;
             auto_pdf_dir?: string;
             auto_print?: boolean | string;
@@ -289,7 +294,9 @@ export function settingsForVue(settings: NativeSettings, scope: NativeScope): {s
         ? session.device_name_retry
         : typeof tn5250Opts?.device_name_retry === 'boolean'
           ? tn5250Opts.device_name_retry
-          : undefined;
+          : typeof prtOpts?.device_name_retry === 'boolean'
+            ? prtOpts.device_name_retry
+            : undefined;
       const idleTimeout = parseTimeoutValue(session.idle_timeout);
       const connectionHold = parseTimeoutValue(session.connection_hold);
       let pcCommand: PublicSession['pcCommand'] | undefined;
