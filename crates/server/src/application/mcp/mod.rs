@@ -105,10 +105,8 @@ impl StreamableStore {
                 let _ = session.closed_tx.send(true);
             }
         }
-        if let Ok(mut guard) = self.shutdown_tx.lock() {
+        if let Ok(guard) = self.shutdown_tx.lock() {
             let _ = guard.send(true);
-            let (next_tx, _) = watch::channel(false);
-            *guard = next_tx;
         }
     }
 
@@ -1417,5 +1415,16 @@ mod tests {
         .await
         .expect("sessionless stream should close promptly on shutdown");
         assert!(ended_sessionless.is_none());
+
+        // Sessionless stream subscribed after shutdown terminates immediately (latched shutdown)
+        let mut post_shutdown = Box::pin(McpSseStream::new(None, store.subscribe_shutdown()));
+        let _ = std::future::poll_fn(|cx| post_shutdown.as_mut().poll_next(cx)).await;
+        let ended_post = tokio::time::timeout(
+            Duration::from_millis(200),
+            std::future::poll_fn(|cx| post_shutdown.as_mut().poll_next(cx)),
+        )
+        .await
+        .expect("post-shutdown stream should close immediately");
+        assert!(ended_post.is_none());
     }
 }

@@ -3918,7 +3918,7 @@ fn printer_jobs_expose_sandboxed_scs_and_gate_each_confirmation_to_one_eoj() {
         assert_eq!(preview.headers["content-disposition"], "inline");
         assert_eq!(
             preview.headers["content-security-policy"],
-            "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-same-origin allow-modals"
+            "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self' vscode-webview: http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; sandbox allow-same-origin allow-modals"
         );
         let html = std::str::from_utf8(&preview.body).unwrap();
         assert!(html.contains("一"));

@@ -183,6 +183,7 @@ pub struct PublicScreen {
     message_row: u8,
     error_cols: Option<(u16, u16)>,
     has_mouse_definitions: bool,
+    cleared: bool,
 }
 impl PublicScreen {
     /// Geometry continues to describe physical cells rather than scalar or UTF8 length.
@@ -278,6 +279,11 @@ impl PublicScreen {
     pub const fn has_mouse_definitions(&self) -> bool {
         self.has_mouse_definitions
     }
+
+    /// Whether the last display write included Clear Unit or Clear Unit Alternate.
+    pub const fn cleared(&self) -> bool {
+        self.cleared
+    }
 }
 impl fmt::Debug for PublicScreen {
     /// Counts are useful diagnostics; the entire visible body is intentionally omitted.
@@ -303,6 +309,7 @@ pub struct Screen {
     message_row: u8,
     error_cols: Option<(u16, u16)>,
     has_mouse_definitions: bool,
+    cleared: bool,
 }
 impl fmt::Debug for Screen {
     /// Hidden host data must not escape merely because an owner logs its screen object.
@@ -454,6 +461,7 @@ impl Screen {
             message_row: 24,
             error_cols: None,
             has_mouse_definitions: false,
+            cleared: false,
         })
     }
 
@@ -490,10 +498,12 @@ impl Screen {
         message_row: u8,
         error_cols: Option<(u16, u16)>,
         has_mouse_definitions: bool,
+        cleared: bool,
     ) -> Self {
         self.message_row = message_row;
         self.error_cols = error_cols;
         self.has_mouse_definitions = has_mouse_definitions;
+        self.cleared = cleared;
         self
     }
     /// Expose checked physical dimensions without allowing mutation.
@@ -552,6 +562,11 @@ impl Screen {
     /// Whether the host currently has any programmable mouse event definitions registered.
     pub const fn has_mouse_definitions(&self) -> bool {
         self.has_mouse_definitions
+    }
+
+    /// Whether the last display write included Clear Unit or Clear Unit Alternate.
+    pub const fn cleared(&self) -> bool {
+        self.cleared
     }
     /// Report the same cell mask used by snapshot and semantic text extraction.
     pub fn is_hidden_at(&self, index: usize) -> Option<bool> {
@@ -623,6 +638,7 @@ impl Screen {
             message_row: self.message_row,
             error_cols: self.error_cols,
             has_mouse_definitions: self.has_mouse_definitions,
+            cleared: self.cleared,
         })
     }
     /// Row consumers start directly at a checked physical range, without a free skipped-prefix scan.

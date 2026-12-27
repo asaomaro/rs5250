@@ -120,6 +120,8 @@ pub(super) struct Controls {
     pub(super) error_cols: Option<(u16, u16)>,
     pub(super) opcode: u8,
     pub(super) preprocessed: bool,
+    pub(super) cleared: bool,
+    pub(super) cleared_in_record: bool,
 }
 impl Controls {
     /// Host snapshots retain AID byte codes but never a live input request identity.
@@ -730,6 +732,8 @@ impl Frame {
                 error_cols: None,
                 opcode: 0,
                 preprocessed: false,
+                cleared: false,
+                cleared_in_record: false,
             },
         })
     }

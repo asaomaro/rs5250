@@ -772,7 +772,7 @@ async function save(): Promise<void> {
         if (printerForm.autoPrint.trim()) p.autoPrint = printerForm.autoPrint.trim();
         if (printerForm.pageSize.trim()) p.pageSize = printerForm.pageSize.trim();
         if (printerForm.fontSize !== undefined) p.fontSize = printerForm.fontSize;
-        if (Object.keys(p).length > 0) form.printer = p;
+        form.printer = p;
       }
       if (props.creating) {
         form.source = isServer.value ? "server" : "personal";

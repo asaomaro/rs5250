@@ -5,7 +5,7 @@ mod runner;
 
 use super::{
     ConnectPlan, DisplayProtocol, DisplayVersion, Error, INPUT_WAIT, OpenMeta, Publication,
-    SavedAction, SessionState, mark_version, random_handle,
+    SavedAction, SessionState, TerminalPlan, mark_version, random_handle,
     saved_display::{FailedConnection, Frame, VersionedFrame, input_token},
 };
 use crate::{
@@ -54,6 +54,7 @@ pub(crate) struct RegisteredTerminal {
     handle: String,
     label: Label,
     protocol: DisplayProtocol,
+    katakana_variant: Option<String>,
     owner: Actor,
     creator: Principal,
     connected_at: u64,
@@ -200,8 +201,12 @@ impl Registry {
         authority: Authority,
         creator: Principal,
         label: Label,
-        plan: ConnectPlan,
+        plan: TerminalPlan,
     ) -> Result<Arc<RegisteredTerminal>, RegistryError> {
+        let TerminalPlan {
+            connect: plan,
+            katakana_variant,
+        } = plan;
         let owner = authority.actor(&creator)?;
         let handle = random_handle()?;
         let mut book = self.book.lock().expect("terminal registry");
@@ -245,6 +250,7 @@ impl Registry {
             handle: handle.clone(),
             label,
             protocol: plan.protocol(),
+            katakana_variant,
             owner,
             creator,
             connected_at,
@@ -763,6 +769,7 @@ impl RegisteredTerminal {
                 indicators,
                 reserved_by: state.reserved_by.clone(),
                 reserved_rev: state.reserved_rev,
+                katakana_variant: self.katakana_variant.clone(),
             },
         )))
     }
@@ -802,14 +809,17 @@ mod tests {
                 authority.clone(),
                 actor.clone(),
                 Label::new("synthetic terminal").ok().unwrap(),
-                ConnectPlan::Tn5250(Box::new((
-                    transport,
-                    DisplayOptions::new(DisplayConfig {
-                        ccsid: 37,
-                        alternate: ScreenSize::Size27x132,
-                    }),
-                    None,
-                ))),
+                TerminalPlan {
+                    connect: ConnectPlan::Tn5250(Box::new((
+                        transport,
+                        DisplayOptions::new(DisplayConfig {
+                            ccsid: 37,
+                            alternate: ScreenSize::Size27x132,
+                        }),
+                        None,
+                    ))),
+                    katakana_variant: None,
+                },
             )
             .ok()
             .unwrap();

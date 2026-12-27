@@ -1828,6 +1828,7 @@ function onOpenAssociatedPrinter(): void {
         :focused="focused"
         :field-sign-keys="is5250"
         :enhanced-pointer="Boolean(snapshot?.gui || (snapshot as any)?.hasMouseDefinitions)"
+        :mouse-definitions="Boolean((snapshot as any)?.hasMouseDefinitions)"
         :busy="busy"
         :message="sysReqOpen ? '' : messageLine"
         :message-area="sysReqOpen ? undefined : messageArea"
