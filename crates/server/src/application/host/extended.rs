@@ -2243,6 +2243,28 @@ fn usage_name(u: Usage) -> &'static str {
     }
 }
 
+fn pcml_full_path(schema: &CompiledSchema, target_idx: usize) -> Option<String> {
+    let mut parts = Vec::new();
+    let mut current = schema.node(target_idx)?;
+    loop {
+        if let Some(name) = current.source().expose_name() {
+            parts.push(name.to_owned());
+        }
+        if matches!(current.source().kind(), ElementKind::Program) {
+            break;
+        }
+        match current.parent() {
+            Some(parent) => current = parent,
+            None => break,
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    parts.reverse();
+    Some(parts.join("."))
+}
+
 fn resolve_binding(
     schema: &CompiledSchema,
     node: &CompiledNode<'_>,
@@ -2252,9 +2274,7 @@ fn resolve_binding(
     match node.dimension(kind) {
         Some(Binding::Literal(n)) => (Some(n), None),
         Some(Binding::Node(target_idx)) => {
-            let name = schema
-                .node(target_idx)
-                .and_then(|n| n.source().expose_name().map(str::to_owned))
+            let name = pcml_full_path(schema, target_idx)
                 .or_else(|| node.source().expose_attribute(attr_name).map(str::to_owned));
             (None, name)
         }
@@ -2280,9 +2300,7 @@ fn build_pcml_field_view(schema: &CompiledSchema, node: CompiledNode<'_>) -> Pcm
     let (offsetfrom, offsetfrom_ref) = match node.offset_from() {
         Some(OriginBinding::Literal(v)) => (Some(i64::from(v)), None),
         Some(OriginBinding::Ancestor(target_idx)) => {
-            let name = schema
-                .node(target_idx)
-                .and_then(|n| n.source().expose_name().map(str::to_owned))
+            let name = pcml_full_path(schema, target_idx)
                 .or_else(|| source.expose_attribute("offsetfrom").map(str::to_owned));
             (None, name)
         }
