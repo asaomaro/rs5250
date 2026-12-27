@@ -402,6 +402,7 @@ function loadSession(): void {
   sesForm.idleTimeout = s.idleTimeout ?? "never";
   // 監視の設定はオブジェクトごと置き換わるので、**編集しなくても読み込んで送り返す**
   sesForm.dtaqWatch = s.dtaqWatch ? { ...s.dtaqWatch } : undefined;
+  sesForm.msgWatch = s.msgWatch ? { ...s.msgWatch } : undefined;
 }
 
 /**
@@ -1029,7 +1030,7 @@ const infoRows = computed(() => {
         <label class="row">
           <span class="cap">既定 CCSID</span>
           <select v-model="sysCodePageId">
-            <option v-for="o in HOST_CODE_PAGE_OPTIONS" :key="o.id" :value="o.id" :disabled="o.katakanaVariant === 'katakana-ex'">{{ o.label }}</option>
+            <option v-for="o in HOST_CODE_PAGE_OPTIONS" :key="o.id" :value="o.id">{{ o.label }}</option>
           </select>
           <span class="hint">利用者の ACS の「ホスト・コード・ページ」の選択に合わせてください</span>
         </label>
@@ -1120,8 +1121,8 @@ const infoRows = computed(() => {
           <select v-model="sesForm.sessionType" :disabled="!creating">
             <option value="display">表示（画面）</option>
             <option value="printer">プリンター</option>
-            <option value="dtaqwatch" disabled>待ち行列監視（準備中）</option>
-            <option value="msgwatch" disabled>メッセージ待ち受け（準備中）</option>
+            <option value="dtaqwatch">待ち行列監視</option>
+            <option value="msgwatch">メッセージ待ち受け</option>
           </select>
         </label>
         <label v-if="sesForm.sessionType === 'display'" class="row">
@@ -1306,7 +1307,7 @@ const infoRows = computed(() => {
           <span class="cap">CCSID</span>
           <select v-model="sesCodePageId">
             <option value="inherit">システムの既定（{{ parentSystemCcsid ?? DEFAULT_CCSID }}）</option>
-            <option v-for="o in HOST_CODE_PAGE_OPTIONS" :key="o.id" :value="o.id" :disabled="o.katakanaVariant === 'katakana-ex'">{{ o.label }}</option>
+            <option v-for="o in HOST_CODE_PAGE_OPTIONS" :key="o.id" :value="o.id">{{ o.label }}</option>
           </select>
         </label>
         <template v-if="nativeSettingsCapabilities.connectionOptions">

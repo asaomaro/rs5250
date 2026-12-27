@@ -28,15 +28,19 @@ export interface NativePrinterPolicy {
   auto_print: boolean;
   auto_print_printer?: string | null;
 }
+export type NativeSessionKind = 'display' | 'tn3270' | 'vt' | 'printer' | 'dtaq_watch' | 'msg_watch';
 export interface NativeSession {
   id: string;
   label: string;
   system: string;
-  kind: 'display' | 'tn3270' | 'vt' | 'printer';
+  kind: NativeSessionKind;
   ccsid: number | null;
   device: string | null;
   display_options?: Record<string, unknown>;
   printer_options?: Record<string, unknown>;
+  dtaq_watch?: Record<string, unknown>;
+  msg_watch?: Record<string, unknown>;
+  webhook?: Record<string, unknown>;
   device_name_retry?: boolean;
   keep_alive?: boolean;
   keep_alive_options?: Record<string, unknown>;
@@ -171,13 +175,29 @@ function system(value: unknown): NativeSystem {
 }
 function session(value: unknown): NativeSession {
   const row = object(value);
-  if (row.kind !== 'display' && row.kind !== 'tn3270' && row.kind !== 'vt' && row.kind !== 'printer') throw new NativeRequestError(0, 'INVALID_REPLY');
+  if (
+    row.kind !== 'display' &&
+    row.kind !== 'tn3270' &&
+    row.kind !== 'vt' &&
+    row.kind !== 'printer' &&
+    row.kind !== 'dtaq_watch' &&
+    row.kind !== 'msg_watch'
+  ) throw new NativeRequestError(0, 'INVALID_REPLY');
   const out: NativeSession = {id: identifier(row.id), label: string(row.label), system: identifier(row.system), kind: row.kind,
     ccsid: row.ccsid === null ? null : integer(row.ccsid, 1, 65535),
     device: row.device === null ? null : string(row.device),
     ...(row.display_options === undefined || row.display_options === null ? {} : {display_options: object(row.display_options)}),
     ...(row.printer_options === undefined || row.printer_options === null ? {} : {printer_options: object(row.printer_options)}),
   };
+  if (row.dtaq_watch && typeof row.dtaq_watch === 'object' && !Array.isArray(row.dtaq_watch)) {
+    out.dtaq_watch = row.dtaq_watch as Record<string, unknown>;
+  }
+  if (row.msg_watch && typeof row.msg_watch === 'object' && !Array.isArray(row.msg_watch)) {
+    out.msg_watch = row.msg_watch as Record<string, unknown>;
+  }
+  if (row.webhook && typeof row.webhook === 'object' && !Array.isArray(row.webhook)) {
+    out.webhook = row.webhook as Record<string, unknown>;
+  }
   if (typeof row.device_name_retry === 'boolean') out.device_name_retry = row.device_name_retry;
   if (typeof row.keep_alive === 'boolean') out.keep_alive = row.keep_alive;
   if (row.keep_alive_options && typeof row.keep_alive_options === 'object' && !Array.isArray(row.keep_alive_options)) {

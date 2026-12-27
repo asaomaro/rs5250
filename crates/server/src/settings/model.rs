@@ -186,7 +186,7 @@ pub struct System {
     pub auto_signon: Option<bool>,
 }
 
-/// Display and printer sessions have different consumers.
+/// Display, printer, and watch sessions have different consumers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionKind {
@@ -194,6 +194,10 @@ pub enum SessionKind {
     Tn3270,
     Vt,
     Printer,
+    #[serde(alias = "dtaqwatch")]
+    DtaqWatch,
+    #[serde(alias = "msgwatch")]
+    MsgWatch,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -324,6 +328,12 @@ pub struct Session {
     pub associated_printer_timeout: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub close_associated_printer_with_last_session: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dtaq_watch: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub msg_watch: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webhook: Option<serde_json::Value>,
 }
 
 impl Session {
@@ -337,7 +347,9 @@ impl Session {
             .unwrap_or(37);
         let name = self.device.as_ref().map(DevicePattern::as_str);
         let spec = match (self.kind, self.display_options.clone()) {
-            (SessionKind::Printer, None) => return Ok(None),
+            (SessionKind::Printer | SessionKind::DtaqWatch | SessionKind::MsgWatch, None) => {
+                return Ok(None);
+            }
             (SessionKind::Display, configured) => {
                 let (associated_printer, enhanced, screen_size, katakana_variant) = match configured
                 {
@@ -548,5 +560,93 @@ mod tests {
         assert_eq!(endpoint.host(), "::1");
         assert_eq!(endpoint.port.get(), 65_535);
         assert_eq!(endpoint.security, Security::Tls);
+    }
+
+    #[test]
+    fn watch_sessions_validate_with_optional_payloads_and_reject_terminal_options() {
+        let config: Configuration = serde_json::from_value(serde_json::json!({
+            "systems": [{
+                "id": "ibmi",
+                "label": "IBM i",
+                "endpoint": { "host": "127.0.0.1", "port": 23, "security": "plaintext" }
+            }],
+            "sessions": [
+                {
+                    "id": "dq1",
+                    "label": "DTAQ Watch",
+                    "system": "ibmi",
+                    "kind": "dtaqwatch",
+                    "ccsid": null,
+                    "device": null,
+                    "dtaq_watch": { "library": "QGPL", "name": "MYDQ" },
+                    "webhook": { "url": "https://example.test/hook" }
+                },
+                {
+                    "id": "mw1",
+                    "label": "MSG Watch",
+                    "system": "ibmi",
+                    "kind": "msgwatch",
+                    "ccsid": null,
+                    "device": null,
+                    "msg_watch": { "queue": "QSYSOPR" }
+                }
+            ]
+        }))
+        .unwrap();
+        assert_eq!(config.sessions[0].kind, SessionKind::DtaqWatch);
+        assert_eq!(config.sessions[1].kind, SessionKind::MsgWatch);
+        assert_eq!(
+            serde_json::to_value(SessionKind::DtaqWatch).unwrap(),
+            serde_json::json!("dtaq_watch")
+        );
+        assert_eq!(
+            serde_json::to_value(SessionKind::MsgWatch).unwrap(),
+            serde_json::json!("msg_watch")
+        );
+        assert!(config.validate().is_ok());
+
+        let with_display_opts: Configuration = serde_json::from_value(serde_json::json!({
+            "systems": [{
+                "id": "ibmi",
+                "label": "IBM i",
+                "endpoint": { "host": "127.0.0.1", "port": 23, "security": "plaintext" }
+            }],
+            "sessions": [{
+                "id": "dq_bad",
+                "label": "Bad Watch",
+                "system": "ibmi",
+                "kind": "dtaq_watch",
+                "ccsid": null,
+                "device": null,
+                "display_options": { "protocol": "tn5250" }
+            }]
+        }))
+        .unwrap();
+        assert!(matches!(
+            with_display_opts.validate(),
+            Err(SettingsError::InvalidDisplayOptions)
+        ));
+
+        let with_printer_opts: Configuration = serde_json::from_value(serde_json::json!({
+            "systems": [{
+                "id": "ibmi",
+                "label": "IBM i",
+                "endpoint": { "host": "127.0.0.1", "port": 23, "security": "plaintext" }
+            }],
+            "sessions": [{
+                "id": "mw_bad",
+                "label": "Bad Watch",
+                "system": "ibmi",
+                "kind": "msg_watch",
+                "ccsid": null,
+                "device": null,
+                "printer_options": { "output_mode": "capture" }
+            }]
+        }))
+        .unwrap();
+        assert!(matches!(
+            with_printer_opts.validate(),
+            Err(SettingsError::InvalidPrinterOptions)
+        ));
     }
 }

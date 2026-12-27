@@ -40,6 +40,27 @@ use ts5250_vt::client as vt;
 const MAX_CONFIG_BODY: usize = 4 * 1024 * 1024;
 const SETTINGS_OPERATIONS: usize = 4;
 
+/// Resolve TN5250 NEW-ENVIRON device attributes (`KBDTYPE`, `CODEPAGE`, `CHARSET`) for a CCSID.
+/// Mirrors `ts5250_base::device_env::device_env_for` so `ts5250-server` does not need a direct
+/// `ts5250-base` dependency in `Cargo.toml`.
+fn tn5250_device_env(ccsid: u32, katakana_variant: Option<&str>) -> Option<(&'static str, u32, u32)> {
+    let (kbd_type, code_page, char_set) = match ccsid {
+        37 => ("USB", 37, 697),
+        273 => ("AGB", 273, 697),
+        930 | 5026 => ("JKB", 290, 1172),
+        939 => ("JPB", 1027, 1172),
+        5035 | 931 => ("JEB", 1027, 1172),
+        1399 => ("JPE", 1027, 32000),
+        _ => return None,
+    };
+    let char_set = if ccsid == 930 && matches!(katakana_variant, Some("katakana")) {
+        332
+    } else {
+        char_set
+    };
+    Some((kbd_type, code_page, char_set))
+}
+
 #[derive(Clone)]
 pub(crate) struct HostTrust {
     tn5250: TlsTrust,
@@ -178,6 +199,13 @@ impl SettingsApi {
                 let mut options = DisplayOptions::new(DisplayConfig { ccsid, alternate });
                 if enhanced {
                     options.profile = ts5250_tn5250::datastream::query_reply::DisplayProfile::Enhanced;
+                }
+                if let Some((kbd_type, code_page, char_set)) =
+                    tn5250_device_env(ccsid, katakana_variant.as_deref())
+                {
+                    options.keyboard = Some(kbd_type.encode_utf16().collect());
+                    options.code_page = Some(code_page);
+                    options.character_set = Some(char_set);
                 }
                 options.device_name = device_name;
                 let associated = match associated_printer {
@@ -624,7 +652,7 @@ async fn replace(
     .await
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Readiness {
     Ready,
@@ -646,19 +674,25 @@ async fn session(
         let (session, system) = store
             .resolve_session(actor, &scope, &id)
             .map_err(super::Error::from)?;
-        let readiness = if session.kind == SessionKind::Printer {
-            let spec = session.printer_spec(system).map_err(super::Error::from)?;
-            owner.prepare_printer(&system.endpoint, spec).map(|_| ())
-        } else {
-            let spec = session.display_spec(system).map_err(super::Error::from)?;
-            let selected = SavedLookup {
-                store,
-                actor,
-                scope: &scope,
-            };
-            owner
-                .prepare_display(&system.endpoint, spec, &selected)
-                .map(|_| ())
+        let readiness = match session.kind {
+            SessionKind::Printer => {
+                let spec = session.printer_spec(system).map_err(super::Error::from)?;
+                owner.prepare_printer(&system.endpoint, spec).map(|_| ())
+            }
+            SessionKind::DtaqWatch | SessionKind::MsgWatch => {
+                owner.trust_for(&system.endpoint).map(|_| ())
+            }
+            SessionKind::Display | SessionKind::Tn3270 | SessionKind::Vt => {
+                let spec = session.display_spec(system).map_err(super::Error::from)?;
+                let selected = SavedLookup {
+                    store,
+                    actor,
+                    scope: &scope,
+                };
+                owner
+                    .prepare_display(&system.endpoint, spec, &selected)
+                    .map(|_| ())
+            }
         }
         .err()
         .unwrap_or(Readiness::Ready);
@@ -1098,5 +1132,72 @@ mod tests {
                 assert!(!path.join("server-settings.json").exists());
                 logout.commit().unwrap();
             });
+    }
+
+    #[test]
+    fn prepare_display_populates_tn5250_device_env_and_rejects_watch_sessions() {
+        let (_root, state) = path();
+        let store = SettingsStore::open(&state, Authentication::Local, None).unwrap();
+        let owner = SettingsApi::new(Arc::new(Mutex::new(store)), None).unwrap();
+        let store = owner.store.lock().unwrap();
+        let selected = SavedLookup {
+            store: &store,
+            actor: &Actor::Local,
+            scope: &Scope::LocalPersonal,
+        };
+        let endpoint = Endpoint::new("127.0.0.1", 23, Security::Plaintext).unwrap();
+
+        let cases = [
+            (37, None, Some(("USB", 37, 697))),
+            (930, None, Some(("JKB", 290, 1172))),
+            (930, Some("katakana"), Some(("JKB", 290, 332))),
+            (930, Some("katakana-ex"), Some(("JKB", 290, 1172))),
+            (5026, Some("katakana"), Some(("JKB", 290, 1172))),
+            (1399, None, Some(("JPE", 1027, 32000))),
+            (65535, None, None),
+        ];
+        for (ccsid, variant, expected) in cases {
+            let spec = DisplaySpec::Tn5250 {
+                ccsid,
+                device_name: None,
+                associated_printer: None,
+                enhanced: false,
+                screen_size: None,
+                katakana_variant: variant.map(str::to_owned),
+            };
+            let plan = owner
+                .prepare_display(&endpoint, Some(spec), &selected)
+                .unwrap();
+            let ConnectPlan::Tn5250(boxed) = plan.connect else {
+                panic!("expected TN5250 connect plan");
+            };
+            let (_, options, _) = *boxed;
+            match expected {
+                Some((kbd, cp, cs)) => {
+                    assert_eq!(
+                        options.keyboard,
+                        Some(kbd.encode_utf16().collect::<Vec<_>>()),
+                        "ccsid={ccsid} variant={variant:?}"
+                    );
+                    assert_eq!(options.code_page, Some(cp));
+                    assert_eq!(options.character_set, Some(cs));
+                }
+                None => {
+                    assert_eq!(options.keyboard, None);
+                    assert_eq!(options.code_page, None);
+                    assert_eq!(options.character_set, None);
+                }
+            }
+        }
+
+        // Watch sessions produce None from display_spec / printer_spec and are rejected with WrongKind.
+        assert!(matches!(
+            owner.prepare_display(&endpoint, None, &selected),
+            Err(Readiness::WrongKind)
+        ));
+        assert!(matches!(
+            owner.prepare_printer(&endpoint, None),
+            Err(Readiness::WrongKind)
+        ));
     }
 }

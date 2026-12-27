@@ -69,6 +69,9 @@ fn make_session(id: &str, system_id: &str, kind: SessionKind) -> Session {
         device_name_retry: None,
         keep_alive_options: None,
         pc_command: None,
+        dtaq_watch: None,
+        msg_watch: None,
+        webhook: None,
     }
 }
 

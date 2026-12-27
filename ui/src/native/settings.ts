@@ -56,16 +56,21 @@ export function sessionToNative(
   previous?: NativeSession,
 ): NativeSession {
   const kind: NativeSession['kind'] | undefined = form.sessionType === 'printer' ? 'printer'
+    : form.sessionType === 'dtaqwatch' ? 'dtaq_watch'
+    : form.sessionType === 'msgwatch' ? 'msg_watch'
     : form.sessionType === 'display'
       ? (form.terminal === '3270' ? 'tn3270' : form.terminal === 'vt' ? 'vt' : 'display')
       : undefined;
-  if (!kind || form.webhook || form.dtaqWatch || form.msgWatch) {
+  if (!kind) {
     throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
   }
   if (previous && previous.kind !== kind) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
 
   let display_options: Record<string, unknown> | undefined = previous?.display_options ? {...previous.display_options} : undefined;
   let printer_options: Record<string, unknown> | undefined = previous?.printer_options ? {...previous.printer_options} : undefined;
+  let dtaq_watch: Record<string, unknown> | undefined;
+  let msg_watch: Record<string, unknown> | undefined;
+  let webhook: Record<string, unknown> | undefined;
 
   if (kind === 'display') {
     const device = form.associatedPrinter?.trim();
@@ -162,6 +167,49 @@ export function sessionToNative(
       }
     }
     printer_options = Object.keys(opts).length > 0 ? opts : undefined;
+  } else if (kind === 'dtaq_watch') {
+    display_options = undefined;
+    printer_options = undefined;
+    if (form.dtaqWatch) {
+      const dw: Record<string, unknown> = {
+        library: form.dtaqWatch.library,
+        name: form.dtaqWatch.name,
+      };
+      if (form.dtaqWatch.encoding !== undefined) dw.encoding = form.dtaqWatch.encoding;
+      if (form.dtaqWatch.key !== undefined) dw.key = form.dtaqWatch.key;
+      if (form.dtaqWatch.search !== undefined) dw.search = form.dtaqWatch.search;
+      dtaq_watch = dw;
+    }
+    if (form.webhook) {
+      const w: Record<string, unknown> = {url: form.webhook.url};
+      if (form.webhook.secret !== undefined && form.webhook.secret !== '') w.secret = form.webhook.secret;
+      if (form.webhook.secretEnv !== undefined && form.webhook.secretEnv !== '') w.secret_env = form.webhook.secretEnv;
+      if (form.webhook.secretHeader !== undefined && form.webhook.secretHeader !== '') w.secret_header = form.webhook.secretHeader;
+      if (form.webhook.timeoutMs !== undefined) w.timeout_ms = form.webhook.timeoutMs;
+      if (form.webhook.maxAttempts !== undefined) w.max_attempts = form.webhook.maxAttempts;
+      webhook = w;
+    }
+  } else if (kind === 'msg_watch') {
+    display_options = undefined;
+    printer_options = undefined;
+    if (form.msgWatch) {
+      const mw: Record<string, unknown> = {
+        library: form.msgWatch.library,
+        name: form.msgWatch.name,
+      };
+      if (form.msgWatch.onlyInquiry !== undefined) mw.only_inquiry = form.msgWatch.onlyInquiry;
+      if (form.msgWatch.includeExisting !== undefined) mw.include_existing = form.msgWatch.includeExisting;
+      msg_watch = mw;
+    }
+    if (form.webhook) {
+      const w: Record<string, unknown> = {url: form.webhook.url};
+      if (form.webhook.secret !== undefined && form.webhook.secret !== '') w.secret = form.webhook.secret;
+      if (form.webhook.secretEnv !== undefined && form.webhook.secretEnv !== '') w.secret_env = form.webhook.secretEnv;
+      if (form.webhook.secretHeader !== undefined && form.webhook.secretHeader !== '') w.secret_header = form.webhook.secretHeader;
+      if (form.webhook.timeoutMs !== undefined) w.timeout_ms = form.webhook.timeoutMs;
+      if (form.webhook.maxAttempts !== undefined) w.max_attempts = form.webhook.maxAttempts;
+      webhook = w;
+    }
   }
 
   const next: NativeSession = {
@@ -174,6 +222,9 @@ export function sessionToNative(
   };
   if (display_options !== undefined) next.display_options = display_options;
   if (printer_options !== undefined) next.printer_options = printer_options;
+  if (dtaq_watch !== undefined) next.dtaq_watch = dtaq_watch;
+  if (msg_watch !== undefined) next.msg_watch = msg_watch;
+  if (webhook !== undefined) next.webhook = webhook;
   if (form.keepAlive !== undefined) next.keep_alive = form.keepAlive;
   if (form.keepAliveOptions !== undefined) next.keep_alive_options = form.keepAliveOptions as Record<string, unknown>;
   if (form.idleTimeout !== undefined) next.idle_timeout = String(form.idleTimeout);
@@ -330,12 +381,91 @@ export function settingsForVue(settings: NativeSettings, scope: NativeScope): {s
         if (Object.keys(pc).length > 0) pcCommand = pc;
       }
 
+      let dtaqWatch: PublicSession['dtaqWatch'] | undefined;
+      if (session.kind === 'dtaq_watch' && session.dtaq_watch) {
+        const raw = session.dtaq_watch;
+        if (typeof raw.library === 'string' && typeof raw.name === 'string') {
+          dtaqWatch = {
+            library: raw.library,
+            name: raw.name,
+            ...(raw.encoding === 'utf8' || raw.encoding === 'base64' || raw.encoding === 'ebcdic' ? {encoding: raw.encoding} : {}),
+            ...(typeof raw.key === 'string' ? {key: raw.key} : {}),
+            ...(raw.search === 'EQ' || raw.search === 'NE' || raw.search === 'LT' || raw.search === 'LE' || raw.search === 'GT' || raw.search === 'GE' ? {search: raw.search} : {}),
+          };
+        }
+      }
+      let msgWatch: PublicSession['msgWatch'] | undefined;
+      if (session.kind === 'msg_watch' && session.msg_watch) {
+        const raw = session.msg_watch;
+        if (typeof raw.library === 'string' && typeof raw.name === 'string') {
+          const onlyInquiry = typeof raw.only_inquiry === 'boolean'
+            ? raw.only_inquiry
+            : typeof raw.onlyInquiry === 'boolean'
+              ? raw.onlyInquiry
+              : undefined;
+          const includeExisting = typeof raw.include_existing === 'boolean'
+            ? raw.include_existing
+            : typeof raw.includeExisting === 'boolean'
+              ? raw.includeExisting
+              : undefined;
+          msgWatch = {
+            library: raw.library,
+            name: raw.name,
+            ...(onlyInquiry !== undefined ? {onlyInquiry} : {}),
+            ...(includeExisting !== undefined ? {includeExisting} : {}),
+          };
+        }
+      }
+      let webhook: PublicSession['webhook'] | undefined;
+      if ((session.kind === 'dtaq_watch' || session.kind === 'msg_watch') && session.webhook) {
+        const raw = session.webhook;
+        if (typeof raw.url === 'string' && raw.url !== '') {
+          const secretEnv = typeof raw.secret_env === 'string' && raw.secret_env !== ''
+            ? raw.secret_env
+            : typeof raw.secretEnv === 'string' && raw.secretEnv !== ''
+              ? raw.secretEnv
+              : undefined;
+          const secretHeader = typeof raw.secret_header === 'string' && raw.secret_header !== ''
+            ? raw.secret_header
+            : typeof raw.secretHeader === 'string' && raw.secretHeader !== ''
+              ? raw.secretHeader
+              : undefined;
+          const timeoutMs = typeof raw.timeout_ms === 'number'
+            ? raw.timeout_ms
+            : typeof raw.timeoutMs === 'number'
+              ? raw.timeoutMs
+              : undefined;
+          const maxAttempts = typeof raw.max_attempts === 'number'
+            ? raw.max_attempts
+            : typeof raw.maxAttempts === 'number'
+              ? raw.maxAttempts
+              : undefined;
+          const hasSecret = raw.has_secret === true || raw.hasSecret === true || (typeof raw.secret === 'string' && raw.secret !== '');
+          webhook = {
+            url: raw.url,
+            hasSecret,
+            ...(secretEnv !== undefined ? {secretEnv} : {}),
+            ...(secretHeader !== undefined ? {secretHeader} : {}),
+            ...(timeoutMs !== undefined ? {timeoutMs} : {}),
+            ...(maxAttempts !== undefined ? {maxAttempts} : {}),
+          };
+        }
+      }
+
+      const sessionType: PublicSession['sessionType'] = session.kind === 'printer'
+        ? 'printer'
+        : session.kind === 'dtaq_watch'
+          ? 'dtaqwatch'
+          : session.kind === 'msg_watch'
+            ? 'msgwatch'
+            : 'display';
+
       return {
         ref: ref(session.id),
         name: session.label,
         system: ref(session.system),
-        sessionType: session.kind === 'printer' ? 'printer' as const : 'display' as const,
-        ...(session.kind === 'printer' ? {} : {terminal: session.kind === 'display' ? '5250' as const : session.kind === 'tn3270' ? '3270' as const : 'vt' as const}),
+        sessionType,
+        ...(sessionType !== 'display' ? {} : {terminal: session.kind === 'display' ? '5250' as const : session.kind === 'tn3270' ? '3270' as const : 'vt' as const}),
         ...(session.ccsid === null ? {} : {ccsid: session.ccsid}),
         ...(session.device === null ? {} : {deviceName: session.device}),
         ...(tn5250Opts?.enhanced ? {enhanced: true} : {}),
@@ -353,6 +483,9 @@ export function settingsForVue(settings: NativeSettings, scope: NativeScope): {s
         ...(hasOutput ? {hasOutput: true} : {}),
         ...(printer !== undefined ? {printer} : {}),
         ...(pcCommand !== undefined ? {pcCommand} : {}),
+        ...(dtaqWatch !== undefined ? {dtaqWatch} : {}),
+        ...(msgWatch !== undefined ? {msgWatch} : {}),
+        ...(webhook !== undefined ? {webhook} : {}),
         ...(deviceNameRetry !== undefined ? {deviceNameRetry} : {}),
         ...(typeof session.keep_alive === 'boolean' ? {keepAlive: session.keep_alive} : {}),
         ...(session.keep_alive_options ? {keepAliveOptions: session.keep_alive_options as NonNullable<PublicSession['keepAliveOptions']>} : {}),
