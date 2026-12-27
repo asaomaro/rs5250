@@ -495,6 +495,33 @@ export async function renamePath(
   }
 }
 
+function mimeTypeForPath(path: string): string {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const at = name.lastIndexOf(".");
+  if (at <= 0) return "application/octet-stream";
+  switch (name.slice(at + 1).toLowerCase()) {
+    case "pdf":
+      return "application/pdf";
+    case "svg":
+      return "image/svg+xml";
+    case "png":
+      return "image/png";
+    case "jpg":
+    case "jpeg":
+      return "image/jpeg";
+    case "gif":
+      return "image/gif";
+    case "webp":
+      return "image/webp";
+    case "bmp":
+      return "image/bmp";
+    case "ico":
+      return "image/x-icon";
+    default:
+      return "application/octet-stream";
+  }
+}
+
 export async function download(source: IfsSource, path: string, signal?: AbortSignal): Promise<Blob> {
   const system = requireIfsSystem(source);
   const credentials = hostCredentialsStore.requireFor(system);
@@ -518,7 +545,7 @@ export async function download(source: IfsSource, path: string, signal?: AbortSi
       });
     }
     const bytes = decodeBase64Bytes(res.bytes_base64 ?? "") ?? new Uint8Array(0);
-    return new Blob([bytes as BlobPart], { type: "application/octet-stream" });
+    return new Blob([bytes as BlobPart], { type: mimeTypeForPath(path) });
   } catch (e) {
     wrapIfsError(e);
   }

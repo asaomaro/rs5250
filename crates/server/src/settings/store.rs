@@ -623,6 +623,9 @@ mod tests {
                 device_name_retry: None,
                 keep_alive_options: None,
                 pc_command: None,
+                dtaq_watch: None,
+                msg_watch: None,
+                webhook: None,
             }],
         }
     }

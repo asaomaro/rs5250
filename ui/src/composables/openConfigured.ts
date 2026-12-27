@@ -81,7 +81,10 @@ async function open(ref: string, force = false): Promise<void> {
   // 誤って「使用中」に見えるうえ、そもそも 1 装置 1 接続の制約が無い（research F5）。
   // 監視はサーバーのレジストリが所有するので、セッションとしては開かない
   if (s.sessionType === "dtaqwatch" || s.sessionType === "msgwatch") {
-    openError.value = MSG_NATIVE_UNAVAILABLE;
+    openError.value = "";
+    void watchesStore.connect();
+    void watchesStore.start(s.ref);
+    openWatchConsole(s.system);
     return;
   }
   const busyLabel = deviceNameInUse(s.deviceName);
