@@ -59,7 +59,12 @@ const countLabel = computed(() => {
 // ---- 未読クリア: このペインが表示されている＝ユーザーが見ている ----
 onMounted(() => sessionsStore.markSpoolRead(props.sessionId));
 watch(
-  () => [reports.value.length, nativeJobs.value.length] as const,
+  [
+    () => props.sessionId,
+    () => reports.value.length,
+    () => nativeJobs.value.length,
+    () => nativeJobs.value[0]?.id
+  ],
   () => sessionsStore.markSpoolRead(props.sessionId)
 );
 

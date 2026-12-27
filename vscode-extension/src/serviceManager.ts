@@ -9,12 +9,17 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
+  closeSync,
   existsSync,
   mkdirSync,
+  openSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
+  unlinkSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { dirname } from "node:path";
 
@@ -27,6 +32,8 @@ export interface ServiceManagerOptions {
   buildId?: string;
   startupTimeoutMs?: number;
   staleWindowMs?: number;
+  exclusiveLockStaleMs?: number;
+  exclusiveLockTimeoutMs?: number;
   env?: NodeJS.ProcessEnv;
   onChildOutput?: (chunk: string) => void;
   onWarning?: (message: string) => void;
@@ -41,6 +48,8 @@ interface LockState {
 
 const LISTEN_RE = /^listen (http:\/\/127\.0\.0\.1:(\d+)\/?)\r?$/;
 const SHUTDOWN_WAIT_MS = 2_000;
+const EXCLUSIVE_LOCK_RETRY_MS = 25;
+const DEFAULT_EXCLUSIVE_LOCK_STALE_MS = 10_000;
 
 function isProcessAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -141,10 +150,126 @@ export class ServiceManager {
   private inFlightAcquire: Promise<{ port: number; pid: number }> | null = null;
   private readonly startupTimeoutMs: number;
   private readonly staleWindowMs: number;
+  private readonly exclusiveLockStaleMs: number;
+  private readonly exclusiveLockTimeoutMs: number;
+  private readonly exclusiveLockPath: string;
 
   constructor(private readonly options: ServiceManagerOptions) {
     this.startupTimeoutMs = options.startupTimeoutMs ?? 15_000;
     this.staleWindowMs = options.staleWindowMs ?? 90_000;
+    this.exclusiveLockStaleMs = options.exclusiveLockStaleMs ?? DEFAULT_EXCLUSIVE_LOCK_STALE_MS;
+    this.exclusiveLockTimeoutMs =
+      options.exclusiveLockTimeoutMs ?? Math.max(12_000, this.startupTimeoutMs + 2_000);
+    this.exclusiveLockPath = `${options.lockFilePath}.lock`;
+  }
+
+  private tryCreateExclusiveLock(): boolean {
+    mkdirSync(dirname(this.exclusiveLockPath), { recursive: true });
+    let fd: number;
+    try {
+      fd = openSync(this.exclusiveLockPath, "wx", 0o600);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "EEXIST") {
+        return false;
+      }
+      throw err;
+    }
+    try {
+      writeSync(fd, `${process.pid}\n`);
+    } catch {
+      // Lock file creation itself already guarantees exclusivity.
+    } finally {
+      try {
+        closeSync(fd);
+      } catch {
+        // ignore close error
+      }
+    }
+    return true;
+  }
+
+  private tryRecoverStaleExclusiveLock(): boolean {
+    try {
+      const st = statSync(this.exclusiveLockPath);
+      if (Date.now() - st.mtimeMs >= this.exclusiveLockStaleMs) {
+        try {
+          unlinkSync(this.exclusiveLockPath);
+        } catch {
+          // Another contender removed it first.
+        }
+        return true;
+      }
+      return false;
+    } catch {
+      // Lock disappeared between openSync and statSync.
+      return true;
+    }
+  }
+
+  private releaseExclusiveLock(): void {
+    try {
+      unlinkSync(this.exclusiveLockPath);
+    } catch {
+      // Ignore ENOENT if already cleaned up.
+    }
+  }
+
+  /**
+   * Guard cross-window `service.json` read-modify-write and spawn arbitration
+   * using an exclusive `service.json.lock` file with brief retry and stale-lock recovery.
+   */
+  private async withExclusiveLock<T>(fn: () => Promise<T>): Promise<T> {
+    const deadline = Date.now() + this.exclusiveLockTimeoutMs;
+    let acquired = false;
+    while (true) {
+      if (this.tryCreateExclusiveLock()) {
+        acquired = true;
+        break;
+      }
+      if (this.tryRecoverStaleExclusiveLock()) {
+        continue;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`Timed out waiting for exclusive service lock: ${this.exclusiveLockPath}`);
+      }
+      await new Promise((r) => setTimeout(r, EXCLUSIVE_LOCK_RETRY_MS));
+    }
+    try {
+      return await fn();
+    } finally {
+      if (acquired) {
+        this.releaseExclusiveLock();
+      }
+    }
+  }
+
+  /**
+   * Synchronous bounded exclusive-lock helper for `heartbeat()`.
+   * Returns `false` if another window holds the lock past the brief wait budget.
+   */
+  private withExclusiveLockSync(fn: () => void, maxAttempts = 8): boolean {
+    let acquired = false;
+    const sleepBuf = new Int32Array(new SharedArrayBuffer(4));
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      if (this.tryCreateExclusiveLock()) {
+        acquired = true;
+        break;
+      }
+      if (this.tryRecoverStaleExclusiveLock()) {
+        continue;
+      }
+      if (attempt + 1 < maxAttempts) {
+        Atomics.wait(sleepBuf, 0, 0, EXCLUSIVE_LOCK_RETRY_MS);
+      }
+    }
+    if (!acquired) return false;
+    try {
+      fn();
+      return true;
+    } finally {
+      this.releaseExclusiveLock();
+    }
   }
 
   private readLock(): LockState | null {
@@ -210,75 +335,81 @@ export class ServiceManager {
   }
 
   private async acquireInternal(): Promise<{ port: number; pid: number }> {
-    const now = Date.now();
-    const existing = this.readLock();
-    if (existing && isProcessAlive(existing.pid)) {
-      if (!this.options.buildId || existing.buildId === this.options.buildId) {
-        const healthy = await this.checkHealth(existing.port);
-        if (healthy) {
-          const windows = this.pruneWindows(existing.windows, now);
-          windows[this.options.windowId] = now;
-          this.writeLock({ ...existing, windows });
-          return { port: existing.port, pid: existing.pid };
+    return this.withExclusiveLock(async () => {
+      const now = Date.now();
+      const existing = this.readLock();
+      if (existing && isProcessAlive(existing.pid)) {
+        if (!this.options.buildId || existing.buildId === this.options.buildId) {
+          const healthy = await this.checkHealth(existing.port);
+          if (healthy) {
+            const windows = this.pruneWindows(existing.windows, now);
+            windows[this.options.windowId] = now;
+            this.writeLock({ ...existing, windows });
+            return { port: existing.port, pid: existing.pid };
+          }
+        } else {
+          // Stop stale-build native server cleanly before spawning the updated build.
+          await terminatePid(existing.pid, SHUTDOWN_WAIT_MS);
         }
-      } else {
-        // Stop stale-build native server cleanly before spawning the updated build.
-        await terminatePid(existing.pid, SHUTDOWN_WAIT_MS);
       }
-    }
 
-    mkdirSync(this.options.stateDirPath, { recursive: true, mode: 0o700 });
-    if (process.platform !== "win32") {
-      chmodSync(this.options.stateDirPath, 0o700);
-    }
-    const spawned = await this.spawnNativeServer();
-    const state: LockState = {
-      pid: spawned.pid,
-      port: spawned.port,
-      buildId: this.options.buildId,
-      windows: { [this.options.windowId]: Date.now() },
-    };
-    this.writeLock(state);
-    return spawned;
+      mkdirSync(this.options.stateDirPath, { recursive: true, mode: 0o700 });
+      if (process.platform !== "win32") {
+        chmodSync(this.options.stateDirPath, 0o700);
+      }
+      const spawned = await this.spawnNativeServer();
+      const state: LockState = {
+        pid: spawned.pid,
+        port: spawned.port,
+        buildId: this.options.buildId,
+        windows: { [this.options.windowId]: Date.now() },
+      };
+      this.writeLock(state);
+      return spawned;
+    });
   }
 
   /** Refresh this window's heartbeat timestamp in the lock file. */
   heartbeat(): void {
-    const existing = this.readLock();
-    if (!existing) return;
-    if (!(this.options.windowId in existing.windows)) return;
-    existing.windows[this.options.windowId] = Date.now();
-    this.writeLock(existing);
+    this.withExclusiveLockSync(() => {
+      const existing = this.readLock();
+      if (!existing) return;
+      if (!(this.options.windowId in existing.windows)) return;
+      existing.windows[this.options.windowId] = Date.now();
+      this.writeLock(existing);
+    });
   }
 
   /** Release this window's reference; shut down the native server if no windows remain. */
   async release(): Promise<{ stopped: boolean; exitCode: number | null }> {
-    const existing = this.readLock();
-    if (!existing) {
-      return { stopped: false, exitCode: null };
-    }
-    const windows = this.pruneWindows(existing.windows, Date.now());
-    delete windows[this.options.windowId];
-    if (Object.keys(windows).length > 0) {
-      this.writeLock({ ...existing, windows });
-      return { stopped: false, exitCode: null };
-    }
+    return this.withExclusiveLock(async () => {
+      const existing = this.readLock();
+      if (!existing) {
+        return { stopped: false, exitCode: null };
+      }
+      const windows = this.pruneWindows(existing.windows, Date.now());
+      delete windows[this.options.windowId];
+      if (Object.keys(windows).length > 0) {
+        this.writeLock({ ...existing, windows });
+        return { stopped: false, exitCode: null };
+      }
 
-    let exitCode: number | null = null;
-    if (this.child && this.child.pid === existing.pid) {
-      const child = this.child;
-      this.child = null;
-      exitCode = await terminateChild(child, SHUTDOWN_WAIT_MS);
-    } else if (isProcessAlive(existing.pid)) {
-      await terminatePid(existing.pid, SHUTDOWN_WAIT_MS);
-    }
+      let exitCode: number | null = null;
+      if (this.child && this.child.pid === existing.pid) {
+        const child = this.child;
+        this.child = null;
+        exitCode = await terminateChild(child, SHUTDOWN_WAIT_MS);
+      } else if (isProcessAlive(existing.pid)) {
+        await terminatePid(existing.pid, SHUTDOWN_WAIT_MS);
+      }
 
-    try {
-      rmSync(this.options.lockFilePath, { force: true });
-    } catch {
-      // ignore cleanup race
-    }
-    return { stopped: true, exitCode };
+      try {
+        rmSync(this.options.lockFilePath, { force: true });
+      } catch {
+        // ignore cleanup race
+      }
+      return { stopped: true, exitCode };
+    });
   }
 
   private async checkHealth(port: number): Promise<boolean> {

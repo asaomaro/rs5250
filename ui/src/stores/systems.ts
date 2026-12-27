@@ -281,7 +281,7 @@ export const systemsStore = reactive({
     const scope = form.source === 'server' ? 'shared' : 'personal';
     const id = crypto.randomUUID();
     await changeSettings(scope, config => { config.systems.push(systemToNative(id, form)); });
-    if (form.password !== undefined && form.password.length > 0) {
+    if (scope === 'shared' && form.password !== undefined && form.password.length > 0) {
       await api.setCredential(id, form.password);
     }
     const result = this.systems.find(row => row.ref === settingsRef(scope, id));
@@ -296,10 +296,12 @@ export const systemsStore = reactive({
       if (index < 0) throw new NativeRequestError(0, 'STALE_SETTINGS');
       config.systems[index] = systemToNative(id, form, config.systems[index]);
     });
-    if (form.password !== undefined && form.password.length > 0) {
-      await api.setCredential(id, form.password);
-    } else if (form.autoSignon === false) {
-      await api.removeCredential(id).catch(() => {});
+    if (scope === 'shared') {
+      if (form.password !== undefined && form.password.length > 0) {
+        await api.setCredential(id, form.password);
+      } else if (form.autoSignon === false) {
+        await api.removeCredential(id).catch(() => {});
+      }
     }
     const result = this.systems.find(row => row.ref === ref);
     if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
@@ -321,6 +323,17 @@ export const systemsStore = reactive({
       if (!config.systems.some(row => row.id === parent)) throw new NativeRequestError(0, 'STALE_SETTINGS');
       config.sessions.push(sessionToNative(id, parent, scope, form));
     });
+    if (scope === 'shared' && form.sessionType === 'printer') {
+      const autoPdfDir = form.printer?.autoPdfDir?.trim() || undefined;
+      const autoPrintPrinter = (form.printer?.autoPrintPrinter ?? form.printer?.autoPrint)?.trim() || undefined;
+      if (autoPdfDir || autoPrintPrinter) {
+        await api.setPrinterPolicy(id, {
+          auto_pdf_directory: autoPdfDir ?? null,
+          auto_print: Boolean(autoPrintPrinter),
+          ...(autoPrintPrinter ? {auto_print_printer: autoPrintPrinter} : {}),
+        });
+      }
+    }
     const result = this.sessions.find(row => row.ref === settingsRef(scope, id));
     if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
     return result;
@@ -334,6 +347,19 @@ export const systemsStore = reactive({
       if (index < 0 || !config.systems.some(row => row.id === parent.id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
       config.sessions[index] = sessionToNative(id, parent.id, scope, form, config.sessions[index]);
     });
+    if (scope === 'shared' && form.sessionType === 'printer') {
+      const autoPdfDir = form.printer?.autoPdfDir?.trim() || undefined;
+      const autoPrintPrinter = (form.printer?.autoPrintPrinter ?? form.printer?.autoPrint)?.trim() || undefined;
+      if (autoPdfDir || autoPrintPrinter) {
+        await api.setPrinterPolicy(id, {
+          auto_pdf_directory: autoPdfDir ?? null,
+          auto_print: Boolean(autoPrintPrinter),
+          ...(autoPrintPrinter ? {auto_print_printer: autoPrintPrinter} : {}),
+        });
+      } else {
+        await api.removePrinterPolicy(id).catch(() => {});
+      }
+    }
     const result = this.sessions.find(row => row.ref === ref);
     if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
     return result;

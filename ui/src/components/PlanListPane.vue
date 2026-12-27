@@ -13,11 +13,13 @@
  * `SQLCODE -443 / SQLSTATE 38501` が返る。サーバーはそれを `available:false` ＋ 理由に畳むので、
  * **画面は「使えない理由」を出したうえで履歴側へ逃がす**。黙って空の一覧にしない。
  */
-import { computed, ref, watch } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import PlanViewer from "./PlanViewer.vue";
 import HostCredentialBar from "./HostCredentialBar.vue";
 import { fetchPlan, fetchPlanList, type PlanListItem, type QueryPlan } from "../planApi.js";
 import { planStore, removeSaved, exportPlans, importPlans, savePlan } from "../planStore.js";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import { HostApiCancelledError, isHostApiCancelled } from "../native/host-api.js";
 import {
   MSG_PLAN_CACHE_FALLBACK,
   MSG_PLAN_SAVE_DROPPED,
@@ -38,6 +40,54 @@ const loading = ref(false);
 const error = ref("");
 const notice = ref("");
 
+let activeController: AbortController | undefined;
+let reqSeq = 0;
+
+function cancelAll(): void {
+  reqSeq++;
+  activeController?.abort();
+  activeController = undefined;
+  loading.value = false;
+}
+
+onUnmounted(() => {
+  cancelAll();
+});
+
+function beginRequest(): { controller: AbortController; seq: number } {
+  cancelAll();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  return { controller, seq: ++reqSeq };
+}
+
+function endRequest(controller: AbortController, seq: number): void {
+  hostCredentialsStore.untrackAbort(controller);
+  if (activeController === controller) activeController = undefined;
+  if (seq === reqSeq) loading.value = false;
+}
+
+function withAbort<T>(controller: AbortController, task: Promise<T>): Promise<T> {
+  if (controller.signal.aborted) {
+    return Promise.reject(new HostApiCancelledError());
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new HostApiCancelledError());
+    controller.signal.addEventListener("abort", onAbort, { once: true });
+    task.then(
+      (value) => {
+        controller.signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (err) => {
+        controller.signal.removeEventListener("abort", onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
 const plan = ref<QueryPlan | undefined>();
 /** 比較の相手（選ぶと 2 つ並べる） */
 const compareWith = ref<QueryPlan | undefined>();
@@ -47,32 +97,45 @@ const savedItems = computed(() => planStore.saved);
 
 async function reload(): Promise<void> {
   if (source.value !== "cache" || !props.system) return;
+  const { controller, seq } = beginRequest();
   loading.value = true;
   error.value = "";
   try {
-    const res = await fetchPlanList({ source: props.system, topN: topN.value });
+    const res = await withAbort(
+      controller,
+      fetchPlanList({ source: props.system, topN: topN.value })
+    );
+    if (seq !== reqSeq) return;
     available.value = res.available;
     reason.value = res.reason ?? "";
     items.value = res.items;
   } catch (e) {
+    if (seq !== reqSeq || isHostApiCancelled(e)) return;
     error.value = e instanceof Error ? e.message : String(e);
     items.value = [];
   } finally {
-    loading.value = false;
+    endRequest(controller, seq);
   }
 }
 
 async function openFromCache(id: string): Promise<void> {
   if (!props.system) return;
+  const { controller, seq } = beginRequest();
   loading.value = true;
   error.value = "";
   try {
-    plan.value = await fetchPlan({ source: props.system, id, topN: topN.value });
+    const fetched = await withAbort(
+      controller,
+      fetchPlan({ source: props.system, id, topN: topN.value })
+    );
+    if (seq !== reqSeq) return;
+    plan.value = fetched;
   } catch (e) {
+    if (seq !== reqSeq || isHostApiCancelled(e)) return;
     // **「消えた」を黙らない**（プランキャッシュは変わりうる）
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
-    loading.value = false;
+    endRequest(controller, seq);
   }
 }
 
@@ -124,7 +187,7 @@ watch(
 
 <template>
   <div class="plan-list">
-    <HostCredentialBar :system="props.system" :busy="loading" />
+    <HostCredentialBar :system="props.system" :busy="loading" @cancel="cancelAll" />
     <header class="pl-head">
       <div role="group" aria-label="ソースの切替" class="pl-sources">
         <button type="button" class="theme-btn" :class="{ on: source === 'cache' }" @click="source = 'cache'">

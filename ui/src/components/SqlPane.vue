@@ -404,7 +404,7 @@ async function executeOne(
     const data = await nativeHostApi.querySql(
       props.system!,
       credentials,
-      { sql: one, max_rows: pageSize.value },
+      { sql: one, max_rows: pageSize.value, fetch_lob: fetchLob.value },
       controller.signal
     );
     if (seq !== execSeq) return false;
@@ -434,7 +434,9 @@ async function executeOne(
       }
       return obj;
     });
-    const isExecute = columns.length === 0 && data.update_count !== null;
+    const isExecute =
+      columns.length === 0 &&
+      (data.update_count !== null || (data as any).statement_kind === "change");
     const tab: ResultTab = {
       id: `tab-${++tabSeq}`,
       index: position,
@@ -449,7 +451,7 @@ async function executeOne(
         ? {
             execute: {
               updateCount: Number(data.update_count ?? 0),
-              hasRowCount: true,
+              hasRowCount: data.update_count !== null,
               ...(data.truncated ? { truncated: true } : {})
             }
           }
@@ -503,7 +505,7 @@ async function loadMore(): Promise<void> {
     const data = await nativeHostApi.querySql(
       props.system,
       credentials,
-      { sql: tab.sql, max_rows: pageSize.value, offset },
+      { sql: tab.sql, max_rows: pageSize.value, offset, fetch_lob: fetchLob.value },
       controller.signal
     );
     const cols = tab.columns;

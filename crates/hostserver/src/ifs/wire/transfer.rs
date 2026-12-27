@@ -34,9 +34,15 @@ pub(crate) enum ReadReply<'a> {
     Status(u16),
 }
 
+const LEGACY_DATASTREAM_LEVEL: u16 = 0xF4F4;
+
+const fn uses_narrow_offsets(level: u16) -> bool {
+    level < 16 || level == LEGACY_DATASTREAM_LEVEL
+}
+
 /// A File request with the older descriptor must remain within its signed offset domain.
 pub(crate) fn max_offset(level: u16) -> u64 {
-    if level < 16 {
+    if uses_narrow_offsets(level) {
         i32::MAX as u64
     } else {
         i64::MAX as u64
@@ -101,12 +107,12 @@ fn open_request(
     template[12..14].copy_from_slice(&sharing.to_be_bytes());
     template[16..18].copy_from_slice(&duplicate.to_be_bytes());
     template[26..28].copy_from_slice(&1_u16.to_be_bytes());
-    let width = if level < 16 { 36 } else { 44 };
+    let width = if uses_narrow_offsets(level) { 36 } else { 44 };
     Request::new(OPEN, &template[..width], &[(PATH, path.expose())], limits)
 }
 
 pub(crate) fn minimum_open_reply(level: u16) -> usize {
-    20 + if level < 16 { 46 } else { 77 }
+    20 + if uses_narrow_offsets(level) { 46 } else { 77 }
 }
 
 pub(crate) fn parse_open(
@@ -128,7 +134,7 @@ pub(crate) fn parse_open(
             if handle == [u8::MAX; 4] {
                 return Err(Error::new(E::InvalidField));
             }
-            let size_bytes = if level < 16 {
+            let size_bytes = if uses_narrow_offsets(level) {
                 u32::from_be_bytes(template[42..46].try_into().expect("narrow OPEN size")).into()
             } else {
                 let size = i64::from_be_bytes(template[69..77].try_into().expect("wide OPEN size"));
@@ -157,7 +163,7 @@ pub(crate) fn read_request(
     let mut template = [0; 38];
     template[2..6].copy_from_slice(&*handle.0);
     template[14..18].copy_from_slice(&count.to_be_bytes());
-    let width = if level < 16 {
+    let width = if uses_narrow_offsets(level) {
         template[10..14].copy_from_slice(&(offset as u32).to_be_bytes());
         22
     } else {
@@ -201,7 +207,7 @@ pub(crate) fn write_overhead(level: u16) -> usize {
 }
 
 fn write_template(level: u16) -> usize {
-    if level < 16 { 18 } else { 34 }
+    if uses_narrow_offsets(level) { 18 } else { 34 }
 }
 
 pub(crate) struct WriteChunk<'a> {
@@ -231,7 +237,7 @@ pub(crate) fn write_request(
     template[2..6].copy_from_slice(handle.wire_bytes());
     template[14..16].copy_from_slice(&(2 + u16::from(chunk.force_to_storage)).to_be_bytes());
     template[16..18].copy_from_slice(&u16::MAX.to_be_bytes());
-    if level < 16 {
+    if uses_narrow_offsets(level) {
         template[10..14].copy_from_slice(&(chunk.offset as u32).to_be_bytes());
     } else {
         template[26..34].copy_from_slice(&chunk.offset.to_be_bytes());

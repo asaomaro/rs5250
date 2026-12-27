@@ -15,12 +15,29 @@ export interface SettingsSystem {
     host: string;
     port: number;
     security: "plaintext" | "tls";
+    [key: string]: unknown;
   };
+  signon_user?: string | null;
+  auto_signon?: boolean;
+  [key: string]: unknown;
+}
+
+export interface SettingsSession {
+  id: string;
+  label: string;
+  system: string;
+  kind: "display" | "tn3270" | "vt" | "printer";
+  ccsid?: number | null;
+  device?: string | null;
+  display_options?: Record<string, unknown>;
+  printer_options?: Record<string, unknown>;
+  [key: string]: unknown;
 }
 
 export interface SettingsConfiguration {
   systems: SettingsSystem[];
   sessions: unknown[];
+  [key: string]: unknown;
 }
 
 export interface SettingsResponse {
@@ -106,13 +123,36 @@ export class NativeServerClient {
   }
 
   /** Read current settings configuration and optimistic-concurrency version token. */
-  async getSettings(): Promise<SettingsResponse> {
-    return this.requestJson<SettingsResponse>("GET", "/api/settings");
+  async getSettings(scope?: "personal" | "shared"): Promise<SettingsResponse> {
+    const path = scope ? `/api/settings?scope=${encodeURIComponent(scope)}` : "/api/settings";
+    return this.requestJson<SettingsResponse>("GET", path);
   }
 
   /** Save settings configuration with optimistic-concurrency version check (409 on conflict). */
-  async putSettings(version: string, configuration: SettingsConfiguration): Promise<{ version: string }> {
-    return this.requestJson<{ version: string }>("PUT", "/api/settings", { version, configuration });
+  async putSettings(
+    version: string,
+    configuration: SettingsConfiguration,
+    scope?: "personal" | "shared"
+  ): Promise<{ version: string }> {
+    const path = scope ? `/api/settings?scope=${encodeURIComponent(scope)}` : "/api/settings";
+    return this.requestJson<{ version: string }>("PUT", path, { version, configuration });
+  }
+
+  /** Store a shared password credential for a system in `rs5250-server`. */
+  async putCredential(systemId: string, password: string): Promise<void> {
+    await this.requestJson<unknown>(
+      "PUT",
+      `/api/settings/credentials/${encodeURIComponent(systemId)}`,
+      { kind: "password", password }
+    );
+  }
+
+  /** Delete a stored shared credential for a system in `rs5250-server`. */
+  async deleteCredential(systemId: string): Promise<void> {
+    await this.requestJson<unknown>(
+      "DELETE",
+      `/api/settings/credentials/${encodeURIComponent(systemId)}`
+    );
   }
 
   /** Fetch the root HTML served from `ui/dist` (existing Vue UI). */

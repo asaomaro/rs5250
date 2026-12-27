@@ -11,13 +11,15 @@
  * **並べる欄はサーバーの組み立てと同じ規則**で決める（構造体は入れ子、配列は件数ぶん）。
  * ただし**組むのはサーバー**——ここは見せるだけで、正しさの判断は 1 か所に置く。
  */
-import { ref, computed } from "vue";
+import { ref, computed, onUnmounted } from "vue";
 import LoadingBar from "./LoadingBar.vue";
 import HostCredentialBar from "./HostCredentialBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
 import { hostCredentialsStore } from "../stores/hostCredentials.js";
 import {
   decodeBase64Utf8,
+  encodeBytesBase64,
+  isHostApiCancelled,
   nativeHostApi,
   type HostPcmlFieldView
 } from "../native/host-api.js";
@@ -37,11 +39,14 @@ interface Field {
   ccsid?: number;
   init?: string;
   count?: number | string;
+  passby?: "reference" | "value";
   fields?: Field[];
 }
 
 interface Program {
   name: string;
+  targetName?: string;
+  library?: string;
   path?: string;
   entrypoint?: string;
   threadsafe?: boolean;
@@ -71,6 +76,29 @@ const chosen = ref("");
 const values = ref<Record<string, string>>({});
 const { visible: loading, busy, run: withBusy } = useDelayedLoading();
 const error = ref("");
+let activeController: AbortController | undefined;
+
+function cancelAll(): void {
+  activeController?.abort();
+  activeController = undefined;
+}
+
+onUnmounted(() => {
+  cancelAll();
+});
+
+function beginRequest(): AbortController {
+  cancelAll();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  return controller;
+}
+
+function endRequest(controller: AbortController): void {
+  hostCredentialsStore.untrackAbort(controller);
+  if (activeController === controller) activeController = undefined;
+}
 const result = ref<
   | {
       success: boolean;
@@ -227,20 +255,45 @@ const canLoad = computed(() =>
   source.value === "text" ? text.value.trim() !== "" : !!props.system && path.value.trim() !== ""
 );
 
-function mapPcmlField(f: HostPcmlFieldView, prefix: string): Field {
-  const fullPath = f.name ? `${prefix}.${f.name}` : "";
+function mapPcmlField(
+  f: HostPcmlFieldView,
+  prefix: string,
+  parentUsage: Field["usage"] = "input"
+): Field {
+  const ext = f as HostPcmlFieldView & {
+    length_ref?: string;
+    count_ref?: string;
+    init?: string;
+    ccsid?: number;
+    path?: string;
+    passby?: "reference" | "value";
+  };
+  const fullPath = ext.path || (f.name ? `${prefix}.${f.name}` : "");
   const usage: Field["usage"] =
-    f.usage === "output" ? "output" : f.usage === "inputoutput" ? "inputoutput" : "input";
+    f.usage === "output"
+      ? "output"
+      : f.usage === "inputoutput"
+        ? "inputoutput"
+        : f.usage === "inherit"
+          ? parentUsage
+          : "input";
   const type = f.data_type ?? (f.kind === "struct" ? "struct" : "char");
-  const children = f.children?.length ? f.children.map((c) => mapPcmlField(c, fullPath || prefix)) : undefined;
+  const length = f.length !== undefined ? f.length : ext.length_ref;
+  const count = f.count !== undefined ? f.count : ext.count_ref;
+  const children = f.children?.length
+    ? f.children.map((c) => mapPcmlField(c, fullPath || prefix, usage))
+    : undefined;
   return {
     name: f.name,
     path: fullPath,
     type,
     usage,
-    ...(f.length !== undefined ? { length: f.length } : {}),
+    ...(length !== undefined ? { length } : {}),
     ...(f.precision !== undefined ? { precision: f.precision } : {}),
-    ...(f.count !== undefined ? { count: f.count } : {}),
+    ...(count !== undefined ? { count } : {}),
+    ...(ext.init !== undefined ? { init: ext.init } : {}),
+    ...(ext.ccsid !== undefined ? { ccsid: ext.ccsid } : {}),
+    ...(ext.passby !== undefined ? { passby: ext.passby } : {}),
     ...(children ? { fields: children } : {})
   };
 }
@@ -300,45 +353,150 @@ function flattenPcmlOutputs(prefix: string, value: unknown, out: Record<string, 
   }
 }
 
+function fieldByteLength(f: Field): number {
+  if (typeof f.length === "number" && f.length > 0) return f.length;
+  if (f.type === "int") return typeof f.length === "number" ? f.length : 4;
+  if (f.type === "float") return typeof f.length === "number" ? f.length : 8;
+  if (f.type === "struct") {
+    return Math.max(
+      1,
+      (f.fields ?? []).reduce((sum, child) => sum + fieldByteLength(child), 0)
+    );
+  }
+  return 16;
+}
+
+function encodeServiceFieldBase64(f: Field, raw: string): string {
+  if (f.type === "byte") return raw.trim();
+  const len = fieldByteLength(f);
+  if (f.type === "int") {
+    const out = new Uint8Array(len === 2 || len === 4 || len === 8 ? len : 4);
+    const view = new DataView(out.buffer);
+    const n = BigInt(raw.trim() || "0");
+    if (out.length === 2) view.setInt16(0, Number(n), false);
+    else if (out.length === 8) view.setBigInt64(0, n, false);
+    else view.setInt32(0, Number(n), false);
+    return encodeBytesBase64(out);
+  }
+  const bytes = new TextEncoder().encode(raw);
+  const buf = new Uint8Array(len);
+  buf.fill(0x20);
+  buf.set(bytes.subarray(0, len));
+  return encodeBytesBase64(buf);
+}
+
+function buildServiceParameters(fields: readonly Field[]): Record<string, unknown>[] {
+  return fields.map((f) => {
+    const raw = f.path ? (values.value[f.path] ?? f.init ?? "") : "";
+    const len = fieldByteLength(f);
+    const ccsid = f.ccsid ?? 37;
+    if (f.usage === "output") {
+      return {
+        pass_by: "reference",
+        usage: "output",
+        length: len,
+        ...(f.type === "char" ? { decode_ccsid: ccsid } : {})
+      };
+    }
+    if (f.usage === "inputoutput") {
+      return f.type === "char"
+        ? {
+            pass_by: "reference",
+            usage: "input_output",
+            text: raw,
+            ccsid,
+            output_length: len,
+            decode_ccsid: ccsid
+          }
+        : {
+            pass_by: "reference",
+            usage: "input_output",
+            data_base64: encodeServiceFieldBase64(f, raw),
+            output_length: len
+          };
+    }
+    if (f.passby === "value" && f.type === "int") {
+      const parsed = Number.parseInt(raw.trim() || "0", 10);
+      return {
+        pass_by: "value",
+        value: Number.isNaN(parsed) ? 0 : parsed
+      };
+    }
+    return f.type === "char"
+      ? {
+          pass_by: f.passby ?? "reference",
+          usage: "input",
+          text: raw,
+          ccsid,
+          length: len
+        }
+      : {
+          pass_by: f.passby ?? "reference",
+          usage: "input",
+          data_base64: encodeServiceFieldBase64(f, raw)
+        };
+  });
+}
+
 async function load(): Promise<void> {
   if (!canLoad.value || busy.value) return;
   error.value = "";
   result.value = undefined;
   doc.value = undefined;
+  const controller = beginRequest();
   await withBusy(async () => {
-    let xml = text.value;
-    if (source.value === "path") {
-      if (!props.system) throw new Error("接続先システムが未指定です");
-      const credentials = hostCredentialsStore.requireFor(props.system);
-      const file = await nativeHostApi.readIfs(props.system, credentials, {
-        path: path.value.trim(),
-        mode: "text"
-      });
-      if (!file.text) throw new Error("IFS から PCML ファイルを読み込めませんでした");
-      xml = file.text;
+    try {
+      let xml = text.value;
+      if (source.value === "path") {
+        if (!props.system) throw new Error("接続先システムが未指定です");
+        const credentials = hostCredentialsStore.requireFor(props.system);
+        const file = await nativeHostApi.readIfs(
+          props.system,
+          credentials,
+          {
+            path: path.value.trim(),
+            mode: "text"
+          },
+          controller.signal
+        );
+        if (!file.text) throw new Error("IFS から PCML ファイルを読み込めませんでした");
+        xml = file.text;
+      }
+      const parsed = await nativeHostApi.parsePcml(xml, controller.signal);
+      loadedXml.value = xml;
+      doc.value = {
+        programs: parsed.programs.map((p) => {
+          const extP = p as typeof p & { path?: string };
+          return {
+            name: p.name,
+            targetName: p.target_name,
+            ...(p.library ? { library: p.library } : {}),
+            path:
+              extP.path ??
+              (p.library
+                ? `/QSYS.LIB/${p.library}.LIB/${p.target_name}.${p.entrypoint ? "SRVPGM" : "PGM"}`
+                : p.target_name),
+            ...(p.entrypoint ? { entrypoint: p.entrypoint } : {}),
+            fields: p.fields.map((f) => mapPcmlField(f, p.name))
+          };
+        })
+      };
+      chosen.value = doc.value.programs[0]?.name ?? "";
+      values.value = {};
+      for (const r of rows.value) {
+        if (!editable(r)) continue;
+        values.value[r.path] = initOf(r.path) ?? "";
+      }
+    } catch (e) {
+      if (isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      endRequest(controller);
     }
-    const parsed = await nativeHostApi.parsePcml(xml);
-    loadedXml.value = xml;
-    doc.value = {
-      programs: parsed.programs.map((p) => ({
-        name: p.name,
-        path: p.library ? `/QSYS.LIB/${p.library}.LIB/${p.target_name}.PGM` : p.target_name,
-        ...(p.entrypoint ? { entrypoint: p.entrypoint } : {}),
-        fields: p.fields.map((f) => mapPcmlField(f, p.name))
-      }))
-    };
-    chosen.value = doc.value.programs[0]?.name ?? "";
-    values.value = {};
-    for (const r of rows.value) {
-      if (!editable(r)) continue;
-      values.value[r.path] = initOf(r.path) ?? "";
-    }
-  }).catch((e: unknown) => {
-    error.value = e instanceof Error ? e.message : String(e);
   });
 }
 
-const canCall = computed(() => !!props.system && !!program.value && !program.value.entrypoint);
+const canCall = computed(() => !!props.system && !!program.value);
 
 async function call(): Promise<void> {
   if (!canCall.value || busy.value || !props.system || !program.value) return;
@@ -351,38 +509,82 @@ async function call(): Promise<void> {
   }
   error.value = "";
   result.value = undefined;
+  const controller = beginRequest();
   await withBusy(async () => {
-    const inputs: Record<string, unknown> = {};
-    for (const f of program.value!.fields) {
-      if (!f.name || f.usage === "output") continue;
-      inputs[f.name] = buildPcmlInputForField(f, "");
+    try {
+      if (program.value!.entrypoint) {
+        const res = await nativeHostApi.serviceProgram(
+          props.system!,
+          credentials,
+          {
+            library: (program.value!.library || "*LIBL").toUpperCase(),
+            service_program: (program.value!.targetName || program.value!.name).toUpperCase(),
+            procedure: program.value!.entrypoint,
+            parameters: buildServiceParameters(program.value!.fields) as any,
+            message_option: "all"
+          },
+          controller.signal
+        );
+        const flatValues: Record<string, string> = {};
+        for (const out of res.outputs) {
+          const field = program.value!.fields[out.index];
+          if (field?.path) {
+            flatValues[field.path] =
+              out.text !== undefined ? out.text : decodeBase64Utf8(out.data_base64);
+          }
+        }
+        result.value = {
+          success: res.return_code === 0 && !res.api_rejected,
+          returnCode: res.return_code,
+          ...(program.value?.path ? { called: `${program.value.path}(${program.value.entrypoint})` } : {}),
+          messages: res.messages.map((m) => ({
+            id: `0x${m.code_point.toString(16)}`,
+            text: m.fields_base64.map(decodeBase64Utf8).filter(Boolean).join(" ")
+          })),
+          values: flatValues
+        };
+        return;
+      }
+      const inputs: Record<string, unknown> = {};
+      for (const f of program.value!.fields) {
+        if (!f.name || f.usage === "output") continue;
+        inputs[f.name] = buildPcmlInputForField(f, "");
+      }
+      const res = await nativeHostApi.callPcml(
+        props.system!,
+        credentials,
+        {
+          xml: loadedXml.value || text.value,
+          program: chosen.value,
+          inputs
+        },
+        controller.signal
+      );
+      const flatValues: Record<string, string> = {};
+      flattenPcmlOutputs(chosen.value, res.outputs, flatValues);
+      result.value = {
+        success: res.return_code === 0,
+        returnCode: res.return_code,
+        ...(program.value?.path ? { called: program.value.path } : {}),
+        messages: res.messages.map((m) => ({
+          id: `0x${m.code_point.toString(16)}`,
+          text: m.fields_base64.map(decodeBase64Utf8).filter(Boolean).join(" ")
+        })),
+        values: flatValues
+      };
+    } catch (e) {
+      if (isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      endRequest(controller);
     }
-    const res = await nativeHostApi.callPcml(props.system!, credentials, {
-      xml: loadedXml.value || text.value,
-      program: chosen.value,
-      inputs
-    });
-    const flatValues: Record<string, string> = {};
-    flattenPcmlOutputs(chosen.value, res.outputs, flatValues);
-    result.value = {
-      success: res.return_code === 0,
-      returnCode: res.return_code,
-      ...(program.value?.path ? { called: program.value.path } : {}),
-      messages: res.messages.map((m) => ({
-        id: `0x${m.code_point.toString(16)}`,
-        text: m.fields_base64.map(decodeBase64Utf8).filter(Boolean).join(" ")
-      })),
-      values: flatValues
-    };
-  }).catch((e: unknown) => {
-    error.value = e instanceof Error ? e.message : String(e);
   });
 }
 </script>
 
 <template>
   <div class="pane" :data-tab="props.tabId">
-    <HostCredentialBar :system="props.system" :busy="busy" />
+    <HostCredentialBar :system="props.system" :busy="busy" @cancel="cancelAll" />
     <LoadingBar v-if="loading" />
     <div class="head">
       <b>PCML から呼び出し</b>
@@ -427,11 +629,8 @@ async function call(): Promise<void> {
         <button :disabled="!canCall || busy" data-testid="pcml-call" @click="call">呼ぶ</button>
       </div>
 
-      <!-- **サービスプログラムはこの経路では呼べない**——呼び方が別物で、
-           間違えると分かりにくい失敗になる -->
-      <p v-if="program?.entrypoint" class="err">
-        {{ program.name }} は entrypoint（{{ program.entrypoint }}）を持つサービスプログラムです。
-        この画面では呼べません
+      <p v-if="program?.entrypoint" class="note">
+        {{ program.name }} は entrypoint（{{ program.entrypoint }}）を持つサービスプログラムとして呼び出します
       </p>
 
       <table class="args">

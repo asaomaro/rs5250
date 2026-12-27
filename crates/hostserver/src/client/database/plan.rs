@@ -103,16 +103,23 @@ fn record_id_label(record_id: i32) -> &'static str {
         1000 => "SQL Statement",
         3000 => "Table Scan",
         3001 => "Index Scan",
-        3002 => "Index Probe",
+        3002 => "Index Created",
         3003 => "Sort / Temporary Index",
         3004 => "Temporary Table",
-        3005 => "Table Probe",
-        3006 => "Access Path",
-        3007 => "Optimizer Info",
+        3006 => "Access Plan Rebuilt",
+        3007 => "Optimizer Timed Out",
+        3008 => "Subquery Processing",
         3010 => "Host Variables",
         3014 => "Generic Plan",
-        3018 => "Plan Cache Summary",
-        3019 => "Execution Summary",
+        3015 => "Statistics Information",
+        3018 => "Monitor Header",
+        3019 => "Rows Retrieved",
+        3020 => "Index Advised",
+        3021 => "Bitmap Created",
+        3023 => "Temp Hash Table Created",
+        3025 => "Distinct Processing",
+        3026 => "Set Operation",
+        3028 => "Grouping",
         _ => "Monitor Record",
     }
 }
@@ -141,6 +148,14 @@ pub fn summarize_monitor_records(records: &[MonitorRecord]) -> Vec<PlanSummary> 
     }
     grouped
         .into_iter()
+        .filter(|(stmt_id, group)| {
+            if *stmt_id != "0" {
+                return true;
+            }
+            group
+                .iter()
+                .any(|rec| !matches!(rec.record_id, 1000 | 3018))
+        })
         .map(|(stmt_id, group)| {
             let statement = group
                 .iter()
@@ -324,6 +339,20 @@ fn sqlca_matches_auth(
         .is_some_and(|st| is_plan_cache_auth_failure(code, st))
 }
 
+fn decimal_to_i64(decimal: &crate::numeric::Decimal) -> Option<i64> {
+    let digits = decimal.expose_digits();
+    let scale = usize::from(decimal.scale());
+    let int_digits = &digits[..digits.len().checked_sub(scale)?];
+    let mut acc: i128 = 0;
+    for &digit in int_digits {
+        acc = acc.checked_mul(10)?.checked_add(i128::from(digit))?;
+    }
+    if decimal.is_negative() {
+        acc = -acc;
+    }
+    i64::try_from(acc).ok()
+}
+
 fn cell_i64(batch: &FetchBatch, row: usize, col: usize) -> Option<i64> {
     match batch.cell(row, col) {
         Some(ResultCell::Scalar(cell)) => match cell.expose() {
@@ -331,6 +360,7 @@ fn cell_i64(batch: &FetchBatch, row: usize, col: usize) -> Option<i64> {
                 ValueRef::I16 { unscaled, scale: 0 } => Some(i64::from(*unscaled)),
                 ValueRef::I32 { unscaled, scale: 0 } => Some(i64::from(*unscaled)),
                 ValueRef::I64 { unscaled, scale: 0 } => Some(*unscaled),
+                ValueRef::Decimal(decimal) => decimal_to_i64(decimal),
                 _ => None,
             },
             _ => None,
@@ -343,10 +373,13 @@ fn cell_text(batch: &FetchBatch, row: usize, col: usize) -> String {
     match batch.cell(row, col) {
         Some(ResultCell::Scalar(cell)) => match cell.expose() {
             CellRef::Value { value, .. } => match value.expose() {
-                ValueRef::Text(s) => s.to_string(),
+                ValueRef::Text(s) | ValueRef::Clob(s) | ValueRef::Dbclob(s) => s.to_string(),
                 ValueRef::I16 { unscaled, scale: 0 } => unscaled.to_string(),
                 ValueRef::I32 { unscaled, scale: 0 } => unscaled.to_string(),
                 ValueRef::I64 { unscaled, scale: 0 } => unscaled.to_string(),
+                ValueRef::Decimal(decimal) => decimal_to_i64(decimal)
+                    .map(|n| n.to_string())
+                    .unwrap_or_default(),
                 _ => String::new(),
             },
             _ => String::new(),
@@ -780,6 +813,62 @@ mod tests {
         assert_eq!(detail.nodes[1].estimated_rows, Some(12));
         assert_eq!(detail.nodes[2].label, "Index Scan");
         assert!(build_plan_detail("missing", &records).is_none());
+    }
+
+    #[test]
+    fn record_id_labels_decimal_decode_and_zero_bucket_filtering() {
+        assert_eq!(record_id_label(3002), "Index Created");
+        assert_eq!(record_id_label(3005), "Monitor Record");
+        assert_eq!(record_id_label(3006), "Access Plan Rebuilt");
+        assert_eq!(record_id_label(3007), "Optimizer Timed Out");
+        assert_eq!(record_id_label(3008), "Subquery Processing");
+        assert_eq!(record_id_label(3015), "Statistics Information");
+        assert_eq!(record_id_label(3018), "Monitor Header");
+        assert_eq!(record_id_label(3019), "Rows Retrieved");
+        assert_eq!(record_id_label(3020), "Index Advised");
+        assert_eq!(record_id_label(3021), "Bitmap Created");
+        assert_eq!(record_id_label(3023), "Temp Hash Table Created");
+        assert_eq!(record_id_label(3025), "Distinct Processing");
+        assert_eq!(record_id_label(3026), "Set Operation");
+        assert_eq!(record_id_label(3028), "Grouping");
+
+        let d0 = crate::numeric::Decimal::parse("12345".into()).unwrap();
+        assert_eq!(decimal_to_i64(&d0), Some(12345));
+        let d_frac = crate::numeric::Decimal::parse("-42.99".into()).unwrap();
+        assert_eq!(decimal_to_i64(&d_frac), Some(-42));
+        let d_zero = crate::numeric::Decimal::parse("0.75".into()).unwrap();
+        assert_eq!(decimal_to_i64(&d_zero), Some(0));
+
+        // QQUCNT == 0 with only 3018/1000 headers is filtered out
+        let header_only = vec![
+            MonitorRecord {
+                record_id: 3018,
+                statement_id: "0".into(),
+                sql_text: "".into(),
+                table_name: "".into(),
+                table_library: "".into(),
+                estimated_rows: None,
+            },
+            MonitorRecord {
+                record_id: 1000,
+                statement_id: "0".into(),
+                sql_text: "HEADER".into(),
+                table_name: "".into(),
+                table_library: "".into(),
+                estimated_rows: None,
+            },
+            MonitorRecord {
+                record_id: 3000,
+                statement_id: "7".into(),
+                sql_text: "SELECT 1".into(),
+                table_name: "T".into(),
+                table_library: "L".into(),
+                estimated_rows: Some(1),
+            },
+        ];
+        let summaries = summarize_monitor_records(&header_only);
+        assert_eq!(summaries.len(), 1);
+        assert_eq!(summaries[0].statement_id, "7");
     }
 
     fn make_sql(text: &str) -> SqlText {

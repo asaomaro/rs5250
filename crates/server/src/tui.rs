@@ -1185,19 +1185,19 @@ pub(crate) fn key_to_input_body(snapshot: &Value, key: &TuiKey) -> Option<Value>
                 TuiKey::Quit
                 | TuiKey::Escape
                 | TuiKey::End
-                | TuiKey::PageUp
-                | TuiKey::PageDown
                 | TuiKey::FieldExit
                 | TuiKey::FieldPlus
                 | TuiKey::FieldMinus
-                | TuiKey::Help
-                | TuiKey::Print
                 | TuiKey::Control(_) => return None,
                 TuiKey::Text(text) => json!({ "type": "text", "text": text }),
                 TuiKey::Enter => json!({ "type": "aid", "key": "Enter" }),
                 TuiKey::Clear => json!({ "type": "aid", "key": "Clear" }),
                 TuiKey::Attn => json!({ "type": "aid", "key": "Attn" }),
                 TuiKey::SysReq => json!({ "type": "aid", "key": "SysReq" }),
+                TuiKey::PageUp => json!({ "type": "aid", "key": "PageUp" }),
+                TuiKey::PageDown => json!({ "type": "aid", "key": "PageDown" }),
+                TuiKey::Help => json!({ "type": "aid", "key": "Help" }),
+                TuiKey::Print => json!({ "type": "aid", "key": "Print" }),
                 TuiKey::Pa(n) if (1..=3).contains(n) => {
                     json!({ "type": "aid", "key": format!("PA{n}") })
                 }
@@ -1617,12 +1617,28 @@ mod tests {
             Some(json!({ "version": "3", "action": { "type": "aid", "key": "PageUp" } }))
         );
 
-        // TN3270 ignores unsupported End/PageUp/PageDown cleanly.
+        // TN3270 ignores unsupported End cleanly, and maps PageUp/PageDown/Help/Print.
         let tn3270 = json!({ "state": "open", "protocol": "tn3270", "view": { "version": "2" } });
         assert_eq!(key_to_input_body(&tn3270, &TuiKey::End), None);
         assert_eq!(
             key_to_input_body(&tn3270, &TuiKey::Function(1)),
             Some(json!({ "version": "2", "action": { "type": "aid", "key": "F1" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn3270, &TuiKey::PageUp),
+            Some(json!({ "version": "2", "action": { "type": "aid", "key": "PageUp" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn3270, &TuiKey::PageDown),
+            Some(json!({ "version": "2", "action": { "type": "aid", "key": "PageDown" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn3270, &TuiKey::Help),
+            Some(json!({ "version": "2", "action": { "type": "aid", "key": "Help" } }))
+        );
+        assert_eq!(
+            key_to_input_body(&tn3270, &TuiKey::Print),
+            Some(json!({ "version": "2", "action": { "type": "aid", "key": "Print" } }))
         );
 
         // VT uses `view.input_version` inside top-level `"version"`.

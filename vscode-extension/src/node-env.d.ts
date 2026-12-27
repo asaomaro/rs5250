@@ -5,6 +5,13 @@ declare namespace NodeJS {
     [key: string]: string | undefined;
   }
 
+  interface ErrnoException extends Error {
+    errno?: number;
+    code?: string;
+    path?: string;
+    syscall?: string;
+  }
+
   interface Timeout {
     ref(): this;
     unref(): this;
@@ -193,23 +200,32 @@ declare module "node:crypto" {
 }
 
 declare module "node:fs" {
+  export interface Stats {
+    readonly mtimeMs: number;
+    readonly mode: number;
+  }
   export function chmodSync(path: string, mode: number): void;
+  export function closeSync(fd: number): void;
   export function existsSync(path: string): boolean;
   export function mkdirSync(
     path: string,
     options?: { recursive?: boolean; mode?: number }
   ): string | undefined;
+  export function openSync(path: string, flags: string | number, mode?: number): number;
   export function readFileSync(path: string, encoding: BufferEncoding): string;
   export function readFileSync(path: string): Buffer;
   export function rmSync(
     path: string,
     options?: { force?: boolean; recursive?: boolean }
   ): void;
+  export function statSync(path: string): Stats;
+  export function unlinkSync(path: string): void;
   export function writeFileSync(
     path: string,
     data: string | Uint8Array,
     encoding?: BufferEncoding
   ): void;
+  export function writeSync(fd: number, data: string): number;
 }
 
 declare module "node:fs/promises" {

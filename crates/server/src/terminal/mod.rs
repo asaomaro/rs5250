@@ -219,14 +219,33 @@ enum SnapshotView {
     Saved(VersionedFrame),
 }
 
+/// Metadata bundled into `Publication::Open` without changing its tuple arity.
+pub(crate) struct OpenMeta {
+    pub(super) indicators: Indicators,
+    pub(super) reserved_by: Option<String>,
+    pub(super) reserved_rev: u64,
+}
+
 /// Native data is cloned under the slot lock; serialization happens after releasing it.
 pub(crate) enum Publication {
     Connecting,
-    Open(Presentation, Option<(Arc<DisplayUpdate>, u64)>, Indicators),
+    Open(Presentation, Option<(Arc<DisplayUpdate>, u64)>, OpenMeta),
     Saved(DisplayProtocol, Option<VersionedFrame>),
     Closed,
     Failed,
     FailedWith(FailedConnection),
+}
+
+fn reserved_tag(reserved_by: Option<&str>) -> u64 {
+    let Some(by) = reserved_by else {
+        return 0;
+    };
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &byte in by.as_bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    if hash == 0 { 1 } else { hash }
 }
 
 fn presentation_name(presentation: Presentation) -> &'static str {
@@ -245,18 +264,33 @@ impl Publication {
             Self::Closed => "\"closed\"".to_owned(),
             Self::Failed => "\"failed\"".to_owned(),
             Self::FailedWith(reason) => format!("\"failed-{}\"", reason.name()),
-            Self::Saved(protocol, frame) => format!(
-                "\"{}-{}\"",
-                protocol.name(),
-                frame.as_ref().map_or(0, |frame| frame.display),
-            ),
-            Self::Open(presentation, view, indicators) => format!(
-                "\"{}-{}-{}-{}-{}\"",
+            Self::Saved(protocol, frame) => {
+                let (display, alarm, rev, reserved) = frame.as_ref().map_or((0, 0, 0, None), |f| {
+                    (
+                        f.display,
+                        f.frame.alarm_count.unwrap_or(0),
+                        f.reserved_rev,
+                        f.reserved_by.as_deref().or(f.frame.reserved_by.as_deref()),
+                    )
+                });
+                format!(
+                    "\"{}-{}-{}-{}-{:x}\"",
+                    protocol.name(),
+                    display,
+                    alarm,
+                    rev,
+                    reserved_tag(reserved),
+                )
+            }
+            Self::Open(presentation, view, meta) => format!(
+                "\"{}-{}-{}-{}-{}-{}-{:x}\"",
                 presentation_name(*presentation),
                 view.as_ref().map_or(0, |(_, version)| *version),
-                indicators.alarm_count,
-                u8::from(indicators.error_message),
-                u8::from(indicators.message_waiting),
+                meta.indicators.alarm_count,
+                u8::from(meta.indicators.error_message),
+                u8::from(meta.indicators.message_waiting),
+                meta.reserved_rev,
+                reserved_tag(meta.reserved_by.as_deref()),
             ),
         }
     }
@@ -269,13 +303,17 @@ impl Publication {
                 reason: Some(reason),
             },
             Self::Closed => Snapshot::Closed,
-            Self::Open(presentation, current, indicators) => Snapshot::Open {
+            Self::Open(presentation, current, meta) => Snapshot::Open {
                 presentation: presentation_name(presentation),
                 protocol: None,
                 view: current
                     .map(|(display, number)| {
-                        View::project(&display, number.to_string(), indicators)
-                            .map(|view| SnapshotView::Tn5250(Box::new(view)))
+                        View::project(&display, number.to_string(), meta.indicators).map(
+                            |mut view| {
+                                view.reserved_by = meta.reserved_by.clone();
+                                SnapshotView::Tn5250(Box::new(view))
+                            },
+                        )
                     })
                     .transpose()
                     .map_err(|_| Error::Unavailable)?,
@@ -493,7 +531,15 @@ impl Terminal {
                         }
                         None
                     };
-                    Publication::Open(presentation, current, indicators)
+                    Publication::Open(
+                        presentation,
+                        current,
+                        OpenMeta {
+                            indicators,
+                            reserved_by: None,
+                            reserved_rev: 0,
+                        },
+                    )
                 }
             },
         };

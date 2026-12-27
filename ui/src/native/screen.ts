@@ -61,10 +61,16 @@ export interface NativeSelection {
   choices: NativeChoice[];
   bar: NativeBar | null;
 }
+export interface NativeErrorArea {
+  row: number;
+  start_col: number;
+  width: number;
+}
 export interface NativeView {
   ccsid: number;
   katakana_variant?: 'katakana' | 'katakana-ex';
   reserved_by?: string | null;
+  error_area?: NativeErrorArea | null;
   version: string; rows: 24 | 27; cols: 80 | 132;
   cells: [string | null, number, number, number][];
   cell_kinds: string[];
@@ -93,13 +99,43 @@ function enumeration<const T extends string>(value: unknown, choices: readonly T
 }
 function array(value: unknown): unknown[] { if (!Array.isArray(value)) return invalid(); return value; }
 
+const BORDER_EBCDIC_037: Record<number, string> = {
+  0x40: ' ', 0x4a: '¢', 0x4b: '.', 0x4c: '<', 0x4d: '(', 0x4e: '+', 0x4f: '|',
+  0x50: '&', 0x5a: '!', 0x5b: '$', 0x5c: '*', 0x5d: ')', 0x5e: ';', 0x5f: '¬',
+  0x60: '-', 0x61: '/', 0x6b: ',', 0x6c: '%', 0x6d: '_', 0x6e: '>', 0x6f: '?',
+  0x7a: ':', 0x7b: '#', 0x7c: '@', 0x7d: "'", 0x7e: '=', 0x7f: '"',
+  0x81: 'a', 0x82: 'b', 0x83: 'c', 0x84: 'd', 0x85: 'e', 0x86: 'f', 0x87: 'g', 0x88: 'h', 0x89: 'i',
+  0x91: 'j', 0x92: 'k', 0x93: 'l', 0x94: 'm', 0x95: 'n', 0x96: 'o', 0x97: 'p', 0x98: 'q', 0x99: 'r',
+  0xa1: '~', 0xa2: 's', 0xa3: 't', 0xa4: 'u', 0xa5: 'v', 0xa6: 'w', 0xa7: 'x', 0xa8: 'y', 0xa9: 'z',
+  0xc1: 'A', 0xc2: 'B', 0xc3: 'C', 0xc4: 'D', 0xc5: 'E', 0xc6: 'F', 0xc7: 'G', 0xc8: 'H', 0xc9: 'I',
+  0xd1: 'J', 0xd2: 'K', 0xd3: 'L', 0xd4: 'M', 0xd5: 'N', 0xd6: 'O', 0xd7: 'P', 0xd8: 'Q', 0xd9: 'R',
+  0xe2: 'S', 0xe3: 'T', 0xe4: 'U', 0xe5: 'V', 0xe6: 'W', 0xe7: 'X', 0xe8: 'Y', 0xe9: 'Z',
+  0xf0: '0', 0xf1: '1', 0xf2: '2', 0xf3: '3', 0xf4: '4', 0xf5: '5', 0xf6: '6', 0xf7: '7', 0xf8: '8', 0xf9: '9',
+};
+const DEFAULT_BOX_CHARS = ['┌', '─', '┐', '│', '│', '└', '─', '┘'] as const;
+
 function parseWindowBorder(value: unknown): GuiWindowBorder | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
   const b = object(value);
-  const cba = typeof b.cba === 'number' && Number.isSafeInteger(b.cba) ? b.cba : 0x20;
+  const cba = typeof b.cba === 'number' && Number.isSafeInteger(b.cba)
+    ? (b.cba & 0xff)
+    : typeof b.outer_attr === 'number' && Number.isSafeInteger(b.outer_attr)
+      ? (b.outer_attr & 0xff)
+      : 0x20;
   let chars: GuiWindowBorderChars | undefined;
-  if (b.chars && typeof b.chars === 'object' && !Array.isArray(b.chars)) {
+  if (Array.isArray(b.chars) && b.chars.length === 8 && b.chars.every(v => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 0xffff)) {
+    const arr = b.chars as number[];
+    // Default box-drawing sentinels are > 0xff; custom WDWBORDER characters are EBCDIC bytes <= 0xff.
+    if (arr.some(v => v <= 0xff)) {
+      const decode = (v: number, i: number): string =>
+        v <= 0xff ? (BORDER_EBCDIC_037[v] ?? ' ') : DEFAULT_BOX_CHARS[i]!;
+      chars = {
+        ulbc: decode(arr[0]!, 0), tbc: decode(arr[1]!, 1), urbc: decode(arr[2]!, 2), lbc: decode(arr[3]!, 3),
+        rbc: decode(arr[4]!, 4), llbc: decode(arr[5]!, 5), bbc: decode(arr[6]!, 6), lrbc: decode(arr[7]!, 7),
+      };
+    }
+  } else if (b.chars && typeof b.chars === 'object' && !Array.isArray(b.chars)) {
     const c = b.chars as ObjectValue;
     if (
       typeof c.ulbc === 'string' && typeof c.tbc === 'string' && typeof c.urbc === 'string' &&
@@ -208,8 +244,18 @@ export function nativeView(value: unknown): NativeView {
       origin: number(w.origin, size - 1), width: number(w.width, cols), depth: number(w.depth, rows),
       active: boolean(w.active), title: label(w.title), footer: label(w.footer),
     };
-    if (typeof w.restrict_cursor === 'boolean') out.restrict_cursor = w.restrict_cursor;
-    if (typeof w.pulldown === 'boolean') out.pulldown = w.pulldown;
+    const restrictCursor = typeof w.cursor_restricted === 'boolean'
+      ? w.cursor_restricted
+      : typeof w.restrict_cursor === 'boolean'
+        ? w.restrict_cursor
+        : undefined;
+    if (restrictCursor !== undefined) out.restrict_cursor = restrictCursor;
+    const pulldown = typeof w.pull_down === 'boolean'
+      ? w.pull_down
+      : typeof w.pulldown === 'boolean'
+        ? w.pulldown
+        : undefined;
+    if (pulldown !== undefined) out.pulldown = pulldown;
     if (border !== undefined) out.border = border;
     if (w.title_align === 'center' || w.title_align === 'left' || w.title_align === 'right') out.title_align = w.title_align;
     if (typeof w.title_cba === 'number' && Number.isSafeInteger(w.title_cba)) out.title_cba = w.title_cba;
@@ -233,10 +279,22 @@ export function nativeView(value: unknown): NativeView {
     };
   });
   const scrollbars: NativeBar[] = array(row.scrollbars).map(bar);
+  let error_area: NativeErrorArea | null | undefined;
+  if (row.error_area === null) {
+    error_area = null;
+  } else if (row.error_area !== undefined) {
+    const ea = object(row.error_area);
+    error_area = {
+      row: number(ea.row, rows - 1),
+      start_col: number(ea.start_col, cols - 1),
+      width: number(ea.width, cols),
+    };
+  }
   return {
     ccsid: number(row.ccsid, 65535),
     ...(row.katakana_variant === 'katakana' || row.katakana_variant === 'katakana-ex' ? {katakana_variant: row.katakana_variant} : {}),
     ...(typeof row.reserved_by === 'string' || row.reserved_by === null ? {reserved_by: row.reserved_by} : {}),
+    ...(error_area !== undefined ? {error_area} : {}),
     version: row.version, rows: rows as 24 | 27, cols: cols as 80 | 132, cells, cell_kinds,
     ...(raw_bytes !== undefined ? {raw_bytes} : {}),
     fields,
@@ -328,8 +386,10 @@ function projectGui(view: NativeView, point: (position: number) => {row: number;
       horizontal,
       total: bar.total ?? bar.cells.length,
       sliderPos: bar.first ?? bar.thumb_offset ?? (thumbIndex >= 0 ? thumbIndex : 0),
-      size: bar.thumb_length ?? present.length,
-    });
+      size: bar.cells.length,
+      ...(bar.thumb_length !== undefined ? {thumbLength: bar.thumb_length} : {}),
+      ...(bar.thumb_offset !== undefined ? {thumbOffset: bar.thumb_offset} : {}),
+    } as GuiScrollBar);
   };
   for (let i = 0; i < view.scrollbars.length; i++) {
     pushBar(i, view.scrollbars[i]!);
@@ -409,11 +469,15 @@ export function screenForVue(sessionId: string, view: NativeView): ScreenSnapsho
   }; });
   const gui = projectGui(view, point);
   const systemMessage = view.error_message ? publicText(view, (view.rows - 1) * view.cols, view.cols) : undefined;
+  const systemMessageArea = view.error_area
+    ? {row: view.error_area.row + 1, col: view.error_area.start_col + 1, width: view.error_area.width}
+    : undefined;
   const cursor = view.cursor === null ? {row: 0, col: 0} : point(view.caret_position);
   return {sessionId, rows: view.rows, cols: view.cols, cursor, keyboardLocked: view.locked, cells, fields,
     home: point(view.home), caKeys: view.command_attention, cursorInputOnly: view.cursor_input_only,
     ...(gui ? {gui} : {}),
     ...(systemMessage !== undefined ? {systemMessage, systemMessageSeq: Number(view.version)} : {}),
+    ...(systemMessageArea !== undefined ? {systemMessageArea} : {}),
     ...(view.message_waiting ? {messageWaiting: true} : {}), ...(view.sysreq ? {sysReqLine: true} : {}),
   };
 }

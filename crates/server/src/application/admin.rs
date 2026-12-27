@@ -193,9 +193,9 @@ async fn admin_sessions(
         });
     }
 
-    // 2. Running printers visible to administrator/local.
+    // 2. All running printers (including managed/associated printers) for administrator/local.
     if let Ok((printer_rows, printer_grants)) =
-        api.printers.list(&api.authority, &principal, |rows, g| {
+        api.printers.list_all(&api.authority, &principal, |rows, g| {
             (rows, g.to_vec())
         })
     {
@@ -212,7 +212,7 @@ async fn admin_sessions(
                     label,
                     state,
                     protocol: Some("tn5250-printer".to_owned()),
-                    owner: actor_owner(&actor),
+                    owner: summary.owner,
                     connected_at: 0,
                     reserved_by: None,
                 });
@@ -253,7 +253,7 @@ async fn admin_close_session(
         term_resp
     } else {
         let printer_resp =
-            printers::call_disconnect(api.clone(), principal.clone(), handle.clone()).await;
+            printers::call_disconnect_admin(api.clone(), principal.clone(), handle.clone()).await;
         if printer_resp.status() != StatusCode::NOT_FOUND {
             printer_resp
         } else {

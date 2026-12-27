@@ -6,7 +6,7 @@ use super::{
     access::{self, Access},
     host, json, printers, settings, terminals, watches,
 };
-use crate::{authority::Principal, terminal::random_handle};
+use crate::{authority::Principal, settings::Actor, terminal::random_handle};
 use axum::{
     Extension, Router,
     body::{Body, to_bytes},
@@ -45,6 +45,7 @@ const HEADER_MCP_SESSION_ID: HeaderName = HeaderName::from_static("mcp-session-i
 
 struct StreamableSession {
     id: String,
+    owner: Actor,
     closed_tx: watch::Sender<bool>,
 }
 
@@ -54,7 +55,16 @@ fn session_store() -> &'static Mutex<VecDeque<StreamableSession>> {
     STREAMABLE_SESSIONS.get_or_init(|| Mutex::new(VecDeque::with_capacity(MAX_MCP_SESSIONS)))
 }
 
-fn register_session_id(id: &str) {
+/// Signal closure on all active Streamable HTTP MCP sessions and clear the store.
+pub fn shutdown_streamable_sessions() {
+    if let Ok(mut guard) = session_store().lock() {
+        for session in guard.drain(..) {
+            let _ = session.closed_tx.send(true);
+        }
+    }
+}
+
+fn register_session_id(id: &str, owner: Actor) {
     if let Ok(mut guard) = session_store().lock() {
         if guard.iter().any(|existing| existing.id == id) {
             return;
@@ -67,29 +77,32 @@ fn register_session_id(id: &str) {
         let (closed_tx, _) = watch::channel(false);
         guard.push_back(StreamableSession {
             id: id.to_owned(),
+            owner,
             closed_tx,
         });
     }
 }
 
-fn session_exists(id: &str) -> bool {
+fn session_exists(id: &str, owner: &Actor) -> bool {
     session_store()
         .lock()
-        .is_ok_and(|guard| guard.iter().any(|existing| existing.id == id))
+        .is_ok_and(|guard| guard.iter().any(|existing| existing.id == id && existing.owner == *owner))
 }
 
-fn subscribe_session(id: &str) -> Option<watch::Receiver<bool>> {
+fn subscribe_session(id: &str, owner: &Actor) -> Option<watch::Receiver<bool>> {
     session_store().lock().ok().and_then(|guard| {
         guard
             .iter()
-            .find(|existing| existing.id == id)
+            .find(|existing| existing.id == id && existing.owner == *owner)
             .map(|existing| existing.closed_tx.subscribe())
     })
 }
 
-fn remove_session_id(id: &str) -> bool {
+fn remove_session_id(id: &str, owner: &Actor) -> bool {
     if let Ok(mut guard) = session_store().lock()
-        && let Some(pos) = guard.iter().position(|existing| existing.id == id)
+        && let Some(pos) = guard
+            .iter()
+            .position(|existing| existing.id == id && existing.owner == *owner)
     {
         if let Some(removed) = guard.remove(pos) {
             let _ = removed.closed_tx.send(true);
@@ -157,7 +170,7 @@ impl Stream for McpSseStream {
     }
 }
 
-const KNOWN_TOOLS: [&str; 56] = [
+const KNOWN_TOOLS: [&str; 62] = [
     "settings_list_configuration",
     "terminal_connect",
     "terminal_list",
@@ -174,6 +187,7 @@ const KNOWN_TOOLS: [&str; 56] = [
     "host_attributes",
     "host_signon_verify",
     "host_command",
+    "host_command_run",
     "host_list_objects",
     "host_list_users",
     "host_list_jobs",
@@ -193,6 +207,9 @@ const KNOWN_TOOLS: [&str; 56] = [
     "host_spool_html",
     "host_spool_pdf",
     "host_spool_delete",
+    "host_spool_message",
+    "host_spool_answer",
+    "host_spool_attributes",
     "host_dtaq_attributes",
     "host_dtaq_send",
     "host_dtaq_receive",
@@ -201,6 +218,7 @@ const KNOWN_TOOLS: [&str; 56] = [
     "host_dtaq_delete",
     "host_action",
     "host_program_call",
+    "host_service_program",
     "host_pcml_parse",
     "host_pcml_call",
     "ifs_zip",
@@ -208,6 +226,7 @@ const KNOWN_TOOLS: [&str; 56] = [
     "messages_send",
     "messages_reply",
     "messages_remove",
+    "host_messages_clear",
     "messages_wait",
     "upload_csv",
     "command_template",
@@ -248,6 +267,10 @@ async fn handle_streamable(
         Ok(principal) => principal,
         Err(error) => return error.into_response(),
     };
+    let actor = match api.authority.actor(&principal) {
+        Ok(actor) => actor,
+        Err(error) => return ApiError::from(error).into_response(),
+    };
     let content_type = access::one_header(request.headers(), header::CONTENT_TYPE)
         .ok()
         .flatten()
@@ -256,12 +279,12 @@ async fn handle_streamable(
     if !content_type.is_some_and(|mime| mime.eq_ignore_ascii_case("application/json")) {
         return api.publish(&principal, ApiError::BadRequest.into_response());
     }
-    let existing_session = access::one_header(request.headers(), HEADER_MCP_SESSION_ID)
-        .ok()
-        .flatten()
-        .map(str::to_owned);
+    let existing_session = match access::one_header(request.headers(), HEADER_MCP_SESSION_ID) {
+        Ok(val) => val.map(str::to_owned),
+        Err(_) => return api.publish(&principal, ApiError::BadRequest.into_response()),
+    };
     if let Some(ref sid) = existing_session
-        && !session_exists(sid)
+        && !session_exists(sid, &actor)
     {
         return api.publish(&principal, unknown_session_response());
     }
@@ -314,7 +337,9 @@ async fn handle_streamable(
 
     let session_id = existing_session.or_else(|| {
         if is_initialize {
-            random_handle().ok().inspect(|sid| register_session_id(sid))
+            random_handle()
+                .ok()
+                .inspect(|sid| register_session_id(sid, actor.clone()))
         } else {
             None
         }
@@ -336,8 +361,12 @@ async fn handle_streamable_sse(
         Ok(principal) => principal,
         Err(error) => return error.into_response(),
     };
+    let actor = match api.authority.actor(&principal) {
+        Ok(actor) => actor,
+        Err(error) => return ApiError::from(error).into_response(),
+    };
     let closed_rx = match access::one_header(request.headers(), HEADER_MCP_SESSION_ID) {
-        Ok(Some(sid)) => match subscribe_session(sid) {
+        Ok(Some(sid)) => match subscribe_session(sid, &actor) {
             Some(rx) => Some(rx),
             None => return api.publish(&principal, unknown_session_response()),
         },
@@ -361,9 +390,13 @@ async fn handle_streamable_delete(
         Ok(principal) => principal,
         Err(error) => return error.into_response(),
     };
+    let actor = match api.authority.actor(&principal) {
+        Ok(actor) => actor,
+        Err(error) => return ApiError::from(error).into_response(),
+    };
     match access::one_header(request.headers(), HEADER_MCP_SESSION_ID) {
         Ok(Some(sid)) => {
-            if !remove_session_id(sid) {
+            if !remove_session_id(sid, &actor) {
                 return api.publish(&principal, unknown_session_response());
             }
             api.publish(&principal, StatusCode::NO_CONTENT.into_response())
@@ -760,6 +793,16 @@ async fn call_tool(api: &Api, principal: &Principal, name: &str, args: Value) ->
         "host_attributes" => delegate_host(api, principal, args, host::attributes).await,
         "host_signon_verify" => delegate_host(api, principal, args, host::signon_verify).await,
         "host_command" => delegate_host(api, principal, args, host::command).await,
+        "host_command_run" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/command/run",
+                Some(args),
+            )
+            .await
+        }
         "host_list_objects" => delegate_host(api, principal, args, host::list_objects).await,
         "host_list_users" => delegate_host(api, principal, args, host::list_users).await,
         "host_list_jobs" => delegate_host(api, principal, args, host::list_jobs).await,
@@ -788,6 +831,36 @@ async fn call_tool(api: &Api, principal: &Principal, name: &str, args: Value) ->
         "host_spool_html" => delegate_host(api, principal, args, host::spool_html).await,
         "host_spool_pdf" => delegate_host(api, principal, args, host::spool_pdf).await,
         "host_spool_delete" => delegate_host(api, principal, args, host::spool_delete).await,
+        "host_spool_message" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/spool/message",
+                Some(args),
+            )
+            .await
+        }
+        "host_spool_answer" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/spool/answer",
+                Some(args),
+            )
+            .await
+        }
+        "host_spool_attributes" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/spool/attributes",
+                Some(args),
+            )
+            .await
+        }
         "host_dtaq_attributes" => delegate_host(api, principal, args, host::dtaq_attributes).await,
         "host_dtaq_send" => delegate_host(api, principal, args, host::dtaq_send).await,
         "host_dtaq_receive" => delegate_host(api, principal, args, host::dtaq_receive).await,
@@ -796,6 +869,16 @@ async fn call_tool(api: &Api, principal: &Principal, name: &str, args: Value) ->
         "host_dtaq_delete" => delegate_host(api, principal, args, host::dtaq_delete).await,
         "host_action" => delegate_host(api, principal, args, host::host_action).await,
         "host_program_call" => delegate_host(api, principal, args, host::program_call).await,
+        "host_service_program" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/service-program",
+                Some(args),
+            )
+            .await
+        }
         "host_pcml_parse" => delegate_host(api, principal, args, host::pcml_parse).await,
         "host_pcml_call" => delegate_host(api, principal, args, host::pcml_call).await,
         "ifs_zip" => {
@@ -844,6 +927,16 @@ async fn call_tool(api: &Api, principal: &Principal, name: &str, args: Value) ->
                 principal,
                 "POST",
                 "/host/messages/remove",
+                Some(args),
+            )
+            .await
+        }
+        "host_messages_clear" => {
+            delegate_router(
+                host::routes(api.clone()),
+                principal,
+                "POST",
+                "/host/messages/clear",
                 Some(args),
             )
             .await
@@ -1178,22 +1271,28 @@ mod tests {
     }
 
     #[test]
-    fn streamable_session_tracking_registers_removes_and_bounds() {
+    fn streamable_session_tracking_registers_removes_and_enforces_owner() {
         let id = "test-session-tracking-id";
-        register_session_id(id);
-        assert!(session_exists(id));
-        assert!(subscribe_session(id).is_some());
-        assert!(remove_session_id(id));
-        assert!(!session_exists(id));
-        assert!(subscribe_session(id).is_none());
-        assert!(!remove_session_id(id));
+        let alice = Actor::User(crate::settings::Identifier::new("alice").unwrap());
+        let bob = Actor::User(crate::settings::Identifier::new("bob").unwrap());
+        register_session_id(id, alice.clone());
+        assert!(session_exists(id, &alice));
+        assert!(!session_exists(id, &bob));
+        assert!(subscribe_session(id, &alice).is_some());
+        assert!(subscribe_session(id, &bob).is_none());
+        assert!(!remove_session_id(id, &bob));
+        assert!(session_exists(id, &alice));
+        assert!(remove_session_id(id, &alice));
+        assert!(!session_exists(id, &alice));
+        assert!(subscribe_session(id, &alice).is_none());
+        assert!(!remove_session_id(id, &alice));
     }
 
     #[tokio::test]
-    async fn sse_stream_stays_open_until_session_deleted() {
+    async fn sse_stream_stays_open_until_session_deleted_or_shutdown() {
         let id = "test-sse-session-close";
-        register_session_id(id);
-        let rx = subscribe_session(id).expect("session rx");
+        register_session_id(id, Actor::Local);
+        let rx = subscribe_session(id, &Actor::Local).expect("session rx");
         let mut stream = Box::pin(McpSseStream::new(Some(rx)));
 
         // First poll yields initial connected comment
@@ -1209,7 +1308,7 @@ mod tests {
         assert!(pending.is_err(), "SSE stream must remain open while session is active");
 
         // Deleting the session closes the SSE stream cleanly
-        assert!(remove_session_id(id));
+        assert!(remove_session_id(id, &Actor::Local));
         let ended = tokio::time::timeout(
             Duration::from_millis(200),
             std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)),
@@ -1217,5 +1316,21 @@ mod tests {
         .await
         .expect("stream should close promptly on session delete");
         assert!(ended.is_none());
+
+        // Shutdown closes all active SSE streams immediately
+        let id2 = "test-sse-session-shutdown";
+        register_session_id(id2, Actor::Local);
+        let rx2 = subscribe_session(id2, &Actor::Local).expect("session rx2");
+        let mut stream2 = Box::pin(McpSseStream::new(Some(rx2)));
+        let _ = std::future::poll_fn(|cx| stream2.as_mut().poll_next(cx)).await;
+        shutdown_streamable_sessions();
+        assert!(!session_exists(id2, &Actor::Local));
+        let ended2 = tokio::time::timeout(
+            Duration::from_millis(200),
+            std::future::poll_fn(|cx| stream2.as_mut().poll_next(cx)),
+        )
+        .await
+        .expect("stream should close promptly on shutdown");
+        assert!(ended2.is_none());
     }
 }

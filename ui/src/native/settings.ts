@@ -40,7 +40,7 @@ export function systemToNative(id: string, form: SystemForm, previous?: NativeSy
   if (form.katakanaVariant !== undefined) out.katakana_variant = form.katakanaVariant;
   if (form.ifsPath !== undefined && form.ifsPath !== '') out.ifs_path = form.ifsPath;
   if (form.sqlInitial !== undefined && form.sqlInitial !== '') out.sql_initial = form.sqlInitial;
-  if (form.color !== undefined) out.color = form.color;
+  if (form.color !== undefined) out.color = String(form.color);
   if (form.signonUser !== undefined && form.signonUser !== '') out.signon_user = form.signonUser;
   const autoSignon = form.autoSignon ?? (form.password ? true : previous?.auto_signon);
   if (autoSignon) out.auto_signon = true;
@@ -59,7 +59,7 @@ export function sessionToNative(
     : form.sessionType === 'display'
       ? (form.terminal === '3270' ? 'tn3270' : form.terminal === 'vt' ? 'vt' : 'display')
       : undefined;
-  if (!kind || form.pcCommand || form.webhook || form.dtaqWatch || form.msgWatch) {
+  if (!kind || form.webhook || form.dtaqWatch || form.msgWatch) {
     throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
   }
   if (previous && previous.kind !== kind) throw new NativeRequestError(0, 'UNSUPPORTED_SETTINGS');
@@ -84,10 +84,7 @@ export function sessionToNative(
     if (form.enhanced) opts.enhanced = true;
     if (form.screenSize !== undefined) opts.screen_size = form.screenSize;
     if (form.katakanaVariant !== undefined) opts.katakana_variant = form.katakanaVariant;
-    if (form.associatedPrinterTimeout !== undefined) opts.associated_printer_timeout = form.associatedPrinterTimeout;
-    if (form.closeAssociatedPrinterWithLastSession !== undefined) {
-      opts.close_associated_printer_with_last_session = form.closeAssociatedPrinterWithLastSession;
-    }
+    if (form.deviceNameRetry !== undefined) opts.device_name_retry = form.deviceNameRetry;
     display_options = Object.keys(opts).length > 1 ? opts : undefined;
     printer_options = undefined;
   } else if (kind === 'tn3270') {
@@ -130,9 +127,6 @@ export function sessionToNative(
     if (form.transformTo !== undefined && form.transformTo !== '') {
       opts.transform_to = form.transformTo;
     }
-    if (form.rescueAction !== undefined) {
-      opts.rescue_action = form.rescueAction;
-    }
     const p = form.printer;
     if (p) {
       if (p.service !== undefined) opts.service = p.service;
@@ -162,35 +156,63 @@ export function sessionToNative(
   };
   if (display_options !== undefined) next.display_options = display_options;
   if (printer_options !== undefined) next.printer_options = printer_options;
-  if (form.deviceNameRetry !== undefined) next.device_name_retry = form.deviceNameRetry;
   if (form.keepAlive !== undefined) next.keep_alive = form.keepAlive;
-  if (form.keepAliveOptions !== undefined) next.keep_alive_options = form.keepAliveOptions as Record<string, unknown>;
-  if (form.idleTimeout !== undefined) next.idle_timeout = form.idleTimeout;
-  if (form.connectionHold !== undefined) next.connection_hold = form.connectionHold;
+  if (form.idleTimeout !== undefined) next.idle_timeout = String(form.idleTimeout);
+  if (form.connectionHold !== undefined) next.connection_hold = String(form.connectionHold);
   if (form.watermark !== undefined) next.watermark = form.watermark as unknown as Record<string, unknown>;
+  if (form.rescueAction !== undefined) next.rescue_action = form.rescueAction;
+  if (form.associatedPrinterTimeout !== undefined) next.associated_printer_timeout = form.associatedPrinterTimeout;
+  if (form.closeAssociatedPrinterWithLastSession !== undefined) {
+    next.close_associated_printer_with_last_session = form.closeAssociatedPrinterWithLastSession;
+  }
+  if (form.pcCommand !== undefined) {
+    const pc: Record<string, unknown> = {};
+    if (form.pcCommand.enabled !== undefined) pc.enabled = form.pcCommand.enabled;
+    if (form.pcCommand.timeoutMs !== undefined) pc.timeout_ms = form.pcCommand.timeoutMs;
+    if (form.pcCommand.cwd !== undefined && form.pcCommand.cwd !== '') pc.cwd = form.pcCommand.cwd;
+    if (form.pcCommand.allow !== undefined) pc.allow = form.pcCommand.allow;
+    next.pc_command = pc;
+  }
   if (form.autoStart !== undefined) next.auto_start = form.autoStart;
   return next;
+}
+
+function parseTimeoutValue(value: number | string | undefined): IdleTimeout | undefined {
+  if (value === undefined) return undefined;
+  if (value === 'never') return 'never';
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value);
+  return undefined;
+}
+
+function parseColorValue(value: number | string | null | undefined): number | undefined {
+  if (typeof value === 'number' && Number.isInteger(value)) return value;
+  if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value);
+  return undefined;
 }
 
 /** Keep the original card/list/tab fields and avoid turning their type into a server compatibility API. */
 export function settingsForVue(settings: NativeSettings, scope: NativeScope): {systems: PublicSystem[]; sessions: PublicSession[]} {
   const ref = (id: string) => settingsRef(scope, id);
   return {
-    systems: settings.configuration.systems.map(system => ({
-      ref: ref(system.id),
-      name: system.label,
-      host: system.endpoint.host,
-      port: system.endpoint.port,
-      tls: system.endpoint.security === 'tls',
-      autoSignon: system.auto_signon ?? false,
-      ...(typeof system.ccsid === 'number' ? {ccsid: system.ccsid} : {}),
-      ...(typeof system.spool_ccsid === 'number' ? {spoolCcsid: system.spool_ccsid} : {}),
-      ...(system.katakana_variant === 'katakana' || system.katakana_variant === 'katakana-ex' ? {katakanaVariant: system.katakana_variant} : {}),
-      ...(typeof system.ifs_path === 'string' && system.ifs_path !== '' ? {ifsPath: system.ifs_path} : {}),
-      ...(typeof system.sql_initial === 'string' && system.sql_initial !== '' ? {sqlInitial: system.sql_initial} : {}),
-      ...(typeof system.color === 'number' ? {color: system.color} : {}),
-      ...(typeof system.signon_user === 'string' && system.signon_user !== '' ? {signonUser: system.signon_user} : {}),
-    })),
+    systems: settings.configuration.systems.map(system => {
+      const color = parseColorValue(system.color);
+      return {
+        ref: ref(system.id),
+        name: system.label,
+        host: system.endpoint.host,
+        port: system.endpoint.port,
+        tls: system.endpoint.security === 'tls',
+        autoSignon: system.auto_signon ?? false,
+        ...(typeof system.ccsid === 'number' ? {ccsid: system.ccsid} : {}),
+        ...(typeof system.spool_ccsid === 'number' ? {spoolCcsid: system.spool_ccsid} : {}),
+        ...(system.katakana_variant === 'katakana' || system.katakana_variant === 'katakana-ex' ? {katakanaVariant: system.katakana_variant} : {}),
+        ...(typeof system.ifs_path === 'string' && system.ifs_path !== '' ? {ifsPath: system.ifs_path} : {}),
+        ...(typeof system.sql_initial === 'string' && system.sql_initial !== '' ? {sqlInitial: system.sql_initial} : {}),
+        ...(color !== undefined ? {color} : {}),
+        ...(typeof system.signon_user === 'string' && system.signon_user !== '' ? {signonUser: system.signon_user} : {}),
+      };
+    }),
     sessions: settings.configuration.sessions.map(session => {
       const disp = session.display_options;
       const tn5250Opts = session.kind === 'display' && disp?.protocol === 'tn5250'
@@ -199,6 +221,7 @@ export function settingsForVue(settings: NativeSettings, scope: NativeScope): {s
             enhanced?: boolean;
             screen_size?: '24x80' | '27x132';
             katakana_variant?: 'katakana' | 'katakana-ex';
+            device_name_retry?: boolean;
             associated_printer_timeout?: number;
             close_associated_printer_with_last_session?: boolean;
           }
@@ -250,6 +273,40 @@ export function settingsForVue(settings: NativeSettings, scope: NativeScope): {s
       }
 
       const hasOutput = printer !== undefined && Boolean(printer.autoPdfDir || printer.autoPrint);
+      const assocPrinterTimeout = typeof session.associated_printer_timeout === 'number'
+        ? session.associated_printer_timeout
+        : typeof tn5250Opts?.associated_printer_timeout === 'number'
+          ? tn5250Opts.associated_printer_timeout
+          : undefined;
+      const closeAssocPrinter = typeof session.close_associated_printer_with_last_session === 'boolean'
+        ? session.close_associated_printer_with_last_session
+        : typeof tn5250Opts?.close_associated_printer_with_last_session === 'boolean'
+          ? tn5250Opts.close_associated_printer_with_last_session
+          : undefined;
+      const rawRescue = session.rescue_action ?? prtOpts?.rescue_action;
+      const rescueAction = rawRescue === 'hold' || rawRescue === 'delete' ? rawRescue : undefined;
+      const deviceNameRetry = typeof session.device_name_retry === 'boolean'
+        ? session.device_name_retry
+        : typeof tn5250Opts?.device_name_retry === 'boolean'
+          ? tn5250Opts.device_name_retry
+          : undefined;
+      const idleTimeout = parseTimeoutValue(session.idle_timeout);
+      const connectionHold = parseTimeoutValue(session.connection_hold);
+      let pcCommand: PublicSession['pcCommand'] | undefined;
+      if (session.pc_command) {
+        const rawPc = session.pc_command;
+        const pc: NonNullable<PublicSession['pcCommand']> = {
+          ...(typeof rawPc.enabled === 'boolean' ? {enabled: rawPc.enabled} : {}),
+          ...(typeof rawPc.timeout_ms === 'number'
+            ? {timeoutMs: rawPc.timeout_ms}
+            : typeof rawPc.timeoutMs === 'number'
+              ? {timeoutMs: rawPc.timeoutMs}
+              : {}),
+          ...(typeof rawPc.cwd === 'string' && rawPc.cwd !== '' ? {cwd: rawPc.cwd} : {}),
+          ...(Array.isArray(rawPc.allow) && rawPc.allow.every(a => typeof a === 'string') ? {allow: rawPc.allow} : {}),
+        };
+        if (Object.keys(pc).length > 0) pcCommand = pc;
+      }
 
       return {
         ref: ref(session.id),
@@ -262,22 +319,23 @@ export function settingsForVue(settings: NativeSettings, scope: NativeScope): {s
         ...(tn5250Opts?.enhanced ? {enhanced: true} : {}),
         ...(tn5250Opts?.screen_size === '24x80' || tn5250Opts?.screen_size === '27x132' ? {screenSize: tn5250Opts.screen_size} : {}),
         ...(tn5250Opts?.katakana_variant === 'katakana' || tn5250Opts?.katakana_variant === 'katakana-ex' ? {katakanaVariant: tn5250Opts.katakana_variant} : {}),
-        ...(typeof tn5250Opts?.associated_printer_timeout === 'number' ? {associatedPrinterTimeout: tn5250Opts.associated_printer_timeout} : {}),
-        ...(typeof tn5250Opts?.close_associated_printer_with_last_session === 'boolean' ? {closeAssociatedPrinterWithLastSession: tn5250Opts.close_associated_printer_with_last_session} : {}),
+        ...(assocPrinterTimeout !== undefined ? {associatedPrinterTimeout: assocPrinterTimeout} : {}),
+        ...(closeAssocPrinter !== undefined ? {closeAssociatedPrinterWithLastSession: closeAssocPrinter} : {}),
         ...(assoc?.kind === 'device' && typeof assoc.name === 'string' ? {associatedPrinter: assoc.name} : {}),
         ...(assoc?.kind === 'session' && typeof assoc.session === 'string' ? {associatedPrinterSession: ref(assoc.session)} : {}),
         ...(model3270 !== undefined ? {model3270} : {}),
         ...(vtEncoding !== undefined ? {vtEncoding} : {}),
         ...(typeof prtOpts?.transform_to === 'string' && prtOpts.transform_to !== '' ? {transformTo: prtOpts.transform_to} : {}),
-        ...(prtOpts?.rescue_action === 'hold' || prtOpts?.rescue_action === 'delete' ? {rescueAction: prtOpts.rescue_action} : {}),
+        ...(rescueAction !== undefined ? {rescueAction} : {}),
         ...(typeof prtOpts?.service === 'boolean' ? {service: prtOpts.service} : {}),
         ...(hasOutput ? {hasOutput: true} : {}),
         ...(printer !== undefined ? {printer} : {}),
-        ...(typeof session.device_name_retry === 'boolean' ? {deviceNameRetry: session.device_name_retry} : {}),
+        ...(pcCommand !== undefined ? {pcCommand} : {}),
+        ...(deviceNameRetry !== undefined ? {deviceNameRetry} : {}),
         ...(typeof session.keep_alive === 'boolean' ? {keepAlive: session.keep_alive} : {}),
         ...(session.keep_alive_options ? {keepAliveOptions: session.keep_alive_options as NonNullable<PublicSession['keepAliveOptions']>} : {}),
-        ...(session.idle_timeout !== undefined ? {idleTimeout: session.idle_timeout as IdleTimeout} : {}),
-        ...(session.connection_hold !== undefined ? {connectionHold: session.connection_hold} : {}),
+        ...(idleTimeout !== undefined ? {idleTimeout} : {}),
+        ...(connectionHold !== undefined ? {connectionHold} : {}),
         ...(session.watermark ? {watermark: session.watermark as unknown as Watermark} : {}),
         ...(typeof session.auto_start === 'boolean' ? {autoStart: session.auto_start} : {}),
       };

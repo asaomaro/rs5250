@@ -8,7 +8,7 @@
  * **数値も文字列で入力する。** `number` は 2^53 を超えると精度を失い、
  * 金額のような値が静かに誤る（サーバー側も文字列でやり取りしている）。
  */
-import { ref, computed } from "vue";
+import { ref, computed, onUnmounted } from "vue";
 import LoadingBar from "./LoadingBar.vue";
 import HostCredentialBar from "./HostCredentialBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
@@ -17,6 +17,7 @@ import {
   decodeBase64Bytes,
   decodeBase64Utf8,
   encodeBytesBase64,
+  isHostApiCancelled,
   nativeHostApi,
   type HostProgramOutputView,
   type HostProgramParamSpec
@@ -53,6 +54,18 @@ const args = ref<ArgRow[]>([newRow()]);
 // 0.5 秒を超えたときだけ読み込み表示を出す（一瞬で終わる呼び出しでちらつかせない）
 const { visible: loading, busy, run: withBusy } = useDelayedLoading();
 const error = ref("");
+let activeController: AbortController | undefined;
+let runSeq = 0;
+
+function cancelAll(): void {
+  runSeq++;
+  activeController?.abort();
+  activeController = undefined;
+}
+
+onUnmounted(() => {
+  cancelAll();
+});
 const result = ref<
   | {
       success: boolean;
@@ -204,28 +217,45 @@ async function run(): Promise<void> {
   }
   error.value = "";
   result.value = undefined;
+  cancelAll();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  const seq = ++runSeq;
   await withBusy(async () => {
-    const res = await nativeHostApi.callProgram(props.system!, credentials, {
-      library: library.value.trim().toUpperCase(),
-      program: program.value.trim().toUpperCase(),
-      parameters: args.value.map(toProgramParam)
-    });
-    const outByIdx = new Map(res.outputs.map((o) => [o.index, o]));
-    result.value = {
-      success: res.return_code === 0,
-      returnCode: res.return_code,
-      messages: res.messages.map((m) => ({
-        id: `0x${m.code_point.toString(16)}`,
-        text: m.fields_base64.map(decodeBase64Utf8).filter(Boolean).join(" "),
-        ...(m.severity !== null ? { severity: m.severity } : {})
-      })),
-      outputs: args.value.map((a, idx) => {
-        const out = outByIdx.get(idx);
-        return out === undefined ? null : decodeOutputValue(a, out);
-      })
-    };
-  }).catch((e: unknown) => {
-    error.value = e instanceof Error ? e.message : String(e);
+    try {
+      const res = await nativeHostApi.callProgram(
+        props.system!,
+        credentials,
+        {
+          library: library.value.trim().toUpperCase(),
+          program: program.value.trim().toUpperCase(),
+          parameters: args.value.map(toProgramParam)
+        },
+        controller.signal
+      );
+      if (seq !== runSeq) return;
+      const outByIdx = new Map(res.outputs.map((o) => [o.index, o]));
+      result.value = {
+        success: res.return_code === 0,
+        returnCode: res.return_code,
+        messages: res.messages.map((m) => ({
+          id: `0x${m.code_point.toString(16)}`,
+          text: m.fields_base64.map(decodeBase64Utf8).filter(Boolean).join(" "),
+          ...(m.severity !== null ? { severity: m.severity } : {})
+        })),
+        outputs: args.value.map((a, idx) => {
+          const out = outByIdx.get(idx);
+          return out === undefined ? null : decodeOutputValue(a, out);
+        })
+      };
+    } catch (e) {
+      if (seq !== runSeq || isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
+    }
   });
 }
 
@@ -243,7 +273,7 @@ function fillQcmdexc(): void {
 
 <template>
   <div class="pane" :data-tab="props.tabId">
-    <HostCredentialBar :system="props.system" :busy="busy" />
+    <HostCredentialBar :system="props.system" :busy="busy" @cancel="cancelAll" />
     <LoadingBar v-if="loading" />
     <div class="head">
       <b>プログラム呼び出し</b>

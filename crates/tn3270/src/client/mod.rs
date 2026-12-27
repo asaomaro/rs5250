@@ -186,6 +186,11 @@ impl Connection {
             .map_or(Mode::Closed, |_| self.session.mode())
     }
 
+    pub fn assigned_device(&self) -> Option<&str> {
+        self.socket.as_ref()?;
+        self.session.assigned_device()
+    }
+
     pub fn view(&self) -> Option<View> {
         self.socket.as_ref().map(|_| self.session.view())
     }

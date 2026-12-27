@@ -45,24 +45,25 @@ describe("native rs5250-server integration (Node-free PATH)", () => {
     });
 
     try {
-      // Window 1 serializes concurrent acquire() calls without spawning duplicate servers.
-      const [first, concurrent] = await Promise.all([win1.acquire(), win1.acquire()]);
+      // Window 1 and Window 2 serialize concurrent acquire() calls via service.json.lock without spawning duplicates.
+      const [first, concurrent, second] = await Promise.all([
+        win1.acquire(),
+        win1.acquire(),
+        win2.acquire(),
+      ]);
       assert.ok(first.port > 0);
       assert.equal(concurrent.port, first.port);
       assert.equal(concurrent.pid, first.pid);
+      assert.equal(second.port, first.port);
+      assert.equal(second.pid, first.pid);
       if (process.platform !== "win32") {
         assert.equal(statSync(stateDir).mode & 0o777, 0o700);
       }
-      // Atomic writeLock must not leave stray temp files behind.
+      // Atomic writeLock and exclusive lock must not leave stray temp/lock files behind.
       assert.equal(
-        readdirSync(scratch).filter((name) => name.includes(".tmp.")).length,
+        readdirSync(scratch).filter((name) => name.includes(".tmp.") || name.endsWith(".lock")).length,
         0
       );
-
-      // Window 2 arbitrates and shares the same running native server.
-      const second = await win2.acquire();
-      assert.equal(second.port, first.port);
-      assert.equal(second.pid, first.pid);
 
       const client = new NativeServerClient(first.port);
 
@@ -224,14 +225,19 @@ describe("native rs5250-server integration (Node-free PATH)", () => {
       );
       assert.ok(panel.webview.html.includes(`http://127.0.0.1:${first.port}/?kind=display`));
       assert.ok(panel.webview.html.includes("host=127.0.0.1&amp;port=23&amp;security=plaintext&amp;label=Demo+5250&amp;protocol=tn5250"));
+      assert.ok(panel.webview.html.includes("scope=shared"));
       assert.equal(panel.webview.html.includes("TestPass123!"), false);
 
-      // Document sync upserted system/session into rs5250-server personal settings and stored credential.
-      const syncedSettings = await client.getSettings();
-      assert.equal(syncedSettings.configuration.systems.length, 1);
-      assert.equal(syncedSettings.configuration.systems[0]?.label, "Demo 5250");
-      assert.equal(syncedSettings.configuration.sessions.length, 1);
-      const syncedSystemId = syncedSettings.configuration.systems[0]!.id;
+      // Document sync upserted system/session into rs5250-server shared settings (not duplicating into personal) and stored credential.
+      const personalSettings = await client.getSettings("personal");
+      assert.equal(personalSettings.configuration.systems.length, 1);
+      assert.equal(personalSettings.configuration.systems[0]?.id, "vscode-test");
+      const sharedSettings = await client.getSettings("shared");
+      assert.equal(sharedSettings.configuration.systems.length, 1);
+      assert.equal(sharedSettings.configuration.systems[0]?.label, "Demo 5250");
+      assert.equal(sharedSettings.configuration.systems[0]?.auto_signon, true);
+      assert.equal(sharedSettings.configuration.sessions.length, 1);
+      const syncedSystemId = sharedSettings.configuration.systems[0]!.id;
       const credRes = await fetch(
         `http://127.0.0.1:${first.port}/api/settings/credentials/${encodeURIComponent(syncedSystemId)}`,
         { headers: { Origin: `http://127.0.0.1:${first.port}` } }

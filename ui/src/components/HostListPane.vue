@@ -77,7 +77,8 @@ const jobUser = ref("");
 const jobType = ref("*");
 const objLibrary = ref("*LIBL");
 const objType = ref("*ALL");
-const userSelection = ref<"*ALL" | "*USER" | "*GROUP">("*USER");
+const userSelection = ref<"*ALL" | "*USER" | "*GROUP" | "*MEMBER">("*USER");
+const memberGroup = ref("");
 let activeController: AbortController | undefined;
 let loadSeq = 0;
 
@@ -157,16 +158,27 @@ async function load(): Promise<void> {
           type: o.object_type
         }));
       } else {
-        const mappedKind =
-          userSelection.value === "*GROUP"
-            ? "groups"
-            : userSelection.value === "*ALL"
-              ? "all"
-              : "users";
+        const group = memberGroup.value.trim().toUpperCase();
+        if (userSelection.value === "*MEMBER" && !group) {
+          error.value = "グループ名を入力してください";
+          return;
+        }
+        const query =
+          userSelection.value === "*MEMBER"
+            ? { kind: "members" as const, group, max_entries: 200 }
+            : {
+                kind:
+                  userSelection.value === "*GROUP"
+                    ? ("groups" as const)
+                    : userSelection.value === "*ALL"
+                      ? ("all" as const)
+                      : ("users" as const),
+                max_entries: 200
+              };
         const data = await nativeHostApi.listUsers(
           props.system!,
           credentials,
-          { kind: mappedKind, max_entries: 200 },
+          query,
           controller.signal
         );
         if (seq !== loadSeq) return;
@@ -323,6 +335,10 @@ onMounted(() => {
             <option value="*GROUP">グループ</option>
             <option value="*MEMBER">メンバー</option>
           </select>
+        </label>
+        <label v-if="userSelection === '*MEMBER'">
+          グループ名
+          <input v-model="memberGroup" placeholder="例: QPGMR" size="10" @keyup.enter="load" />
         </label>
       </template>
 

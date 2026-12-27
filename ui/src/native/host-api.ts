@@ -70,6 +70,7 @@ export interface HostSqlQueryResponse {
   truncated: boolean;
   next_offset?: number;
   update_count: number | null;
+  statement_kind?: string;
 }
 
 export interface HostIfsEntry {
@@ -124,6 +125,7 @@ export interface HostDtaqAttributesResponse {
   force_storage: boolean;
   sequence: "fifo" | "lifo" | "keyed" | string;
   description_base64: string;
+  description?: string;
 }
 
 export interface HostDtaqSendRequest {
@@ -133,6 +135,7 @@ export interface HostDtaqSendRequest {
   text?: string;
   text_ccsid?: number;
   key_base64?: string;
+  key_text?: string;
   ccsid?: number;
 }
 
@@ -153,6 +156,7 @@ export interface HostDtaqReceiveResponse {
   text?: string;
   key_base64?: string;
   sender_id_base64?: string;
+  sender_id?: string;
 }
 
 export interface HostIfsLimitsResponse {
@@ -160,6 +164,11 @@ export interface HostIfsLimitsResponse {
   max_write_bytes: number;
   default_write_bytes: number;
   max_request_body_bytes: number;
+  zip_max_bytes: number;
+  zip_max_files: number;
+  zip_max_directories: number;
+  delete_max_entries: number;
+  delete_max_directories: number;
 }
 
 export interface HostIfsWriteResponse {
@@ -180,6 +189,23 @@ export interface HostSpoolTarget {
   created_time: string;
   max_bytes?: number;
   ccsid?: number;
+  page_size?: string;
+  font_size?: number;
+}
+
+export interface HostSpoolMessageResponse {
+  has_message: boolean;
+  message_id?: string;
+  text?: string;
+  default_reply?: string;
+  message_type?: number;
+  severity?: number;
+}
+
+export interface HostSpoolAttributesResponse {
+  format?: string;
+  available_bytes?: number;
+  job_ccsid?: number;
 }
 
 export interface HostSpoolHtmlResponse {
@@ -241,14 +267,52 @@ export interface HostProgramCallResponse {
   messages: HostCommandMessage[];
 }
 
+export type HostServiceParamSpec =
+  | {
+      pass_by?: "reference" | "value" | "value32";
+      value?: number;
+      usage?: "input" | "output" | "input_output" | "null";
+      data_base64?: string;
+      text?: string;
+      ccsid?: number;
+      length?: number;
+      output_length?: number;
+      decode_ccsid?: number;
+    };
+
+export interface HostServiceProgramCallResponse {
+  return_code: number;
+  disposition: string;
+  api_rejected?: boolean;
+  api_bytes_provided?: number;
+  api_bytes_available?: number;
+  return_value?: number;
+  errno?: number;
+  outputs: HostProgramOutputView[];
+  messages: HostCommandMessage[];
+}
+
 export interface HostPcmlFieldView {
   name: string;
   kind: string;
   data_type?: string;
   usage?: string;
   length?: number;
+  length_ref?: string;
   precision?: number;
   count?: number;
+  count_ref?: string;
+  init?: string;
+  ccsid?: number;
+  ccsid_ref?: string;
+  passby?: string;
+  outputsize?: number;
+  outputsize_ref?: string;
+  offset?: number;
+  offset_ref?: string;
+  offsetfrom?: number;
+  offsetfrom_ref?: string;
+  path?: string;
   children?: HostPcmlFieldView[];
 }
 
@@ -276,6 +340,19 @@ export interface HostPlanNodeView {
   label: string;
   table?: string;
   estimated_rows?: number;
+  base_table?: string;
+  query_table?: string;
+  index_name?: string;
+  total_rows?: number;
+  estimated_time_ms?: number;
+  estimated_processing_time?: number;
+  index_advised?: string;
+  index_advised_columns?: string;
+  reason_code?: string;
+  join_position?: number;
+  operation?: string;
+  index_used?: string;
+  estimated_cost?: number;
 }
 
 export interface HostPlanSummaryView {
@@ -333,6 +410,8 @@ export interface HostMessageEntry {
   message_type: string;
   severity: number | null;
   text: string;
+  second_level_text?: string;
+  reply_status?: string;
   from_user: string;
   from_job: string;
   timestamp: string;
@@ -344,14 +423,33 @@ export interface HostMessagesListResponse {
   items: HostMessageEntry[];
 }
 
+export interface HostSqlUploadUncertainRange {
+  start: number;
+  end: number;
+}
+
+export interface HostSqlUploadErrorDetail {
+  code: string;
+  message: string;
+  kind: string;
+  phase: string;
+  delivery: string;
+}
+
 export interface HostSqlUploadResponse {
   committed_rows: number;
   columns: string[];
+  uncertain_range?: HostSqlUploadUncertainRange;
+  statement_closed?: boolean;
+  error?: HostSqlUploadErrorDetail;
 }
 
 export interface HostCommandParamView {
   keyword: string;
   value_type: string;
+  prompt?: string;
+  length?: number;
+  position?: number;
   min?: number;
   max?: number;
   default_value?: string;
@@ -361,7 +459,14 @@ export interface HostCommandParamView {
 export interface HostCommandTemplateResponse {
   command: string;
   library: string;
+  prompt?: string;
+  max_positional?: number;
   parameters: HostCommandParamView[];
+}
+
+export interface HostCommandRunArg {
+  keyword: string;
+  value: unknown;
 }
 
 export interface LogicalPage {
@@ -718,6 +823,7 @@ export class NativeHostApi {
       user?: string;
       output_queue?: string;
       output_queue_library?: string;
+      status?: string;
       form_type?: string;
       user_data?: string;
       max_entries?: number;
@@ -729,6 +835,7 @@ export class NativeHostApi {
     if (query.user) body.user = query.user;
     if (query.output_queue) body.output_queue = query.output_queue;
     if (query.output_queue_library) body.output_queue_library = query.output_queue_library;
+    if (query.status) body.status = query.status;
     if (query.form_type) body.form_type = query.form_type;
     if (query.user_data) body.user_data = query.user_data;
     if (query.max_entries !== undefined) body.max_entries = query.max_entries;
@@ -758,7 +865,7 @@ export class NativeHostApi {
   async querySql(
     systemRef: string,
     credentials: HostCredentialsInput,
-    query: { sql: string; max_rows?: number; offset?: number; ccsid?: number },
+    query: { sql: string; max_rows?: number; offset?: number; ccsid?: number; fetch_lob?: boolean },
     signal?: AbortSignal
   ): Promise<HostSqlQueryResponse> {
     const target = parseHostTarget(systemRef);
@@ -766,6 +873,7 @@ export class NativeHostApi {
     if (query.max_rows !== undefined) body.max_rows = query.max_rows;
     if (query.offset !== undefined) body.offset = query.offset;
     if (query.ccsid !== undefined) body.ccsid = query.ccsid;
+    if (query.fetch_lob !== undefined) body.fetch_lob = query.fetch_lob;
     return this.post("/api/host/sql/query", body, signal);
   }
 
@@ -835,6 +943,7 @@ export class NativeHostApi {
     if (query.text !== undefined) body.text = query.text;
     if (query.text_ccsid !== undefined) body.text_ccsid = query.text_ccsid;
     if (query.key_base64 !== undefined) body.key_base64 = query.key_base64;
+    if (query.key_text !== undefined) body.key_text = query.key_text;
     if (query.ccsid !== undefined) body.ccsid = query.ccsid;
     return this.post("/api/host/dtaq/send", body, signal);
   }
@@ -1028,6 +1137,36 @@ export class NativeHostApi {
     return this.post("/api/host/spool/delete", { ...target, credentials, ...targetSpool }, signal);
   }
 
+  async spoolMessage(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    targetSpool: HostSpoolTarget,
+    signal?: AbortSignal
+  ): Promise<HostSpoolMessageResponse> {
+    const target = parseHostTarget(systemRef);
+    return this.post("/api/host/spool/message", { ...target, credentials, ...targetSpool }, signal);
+  }
+
+  async spoolAnswer(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    targetSpool: HostSpoolTarget & { reply: string },
+    signal?: AbortSignal
+  ): Promise<HostMutationOutcomeResponse> {
+    const target = parseHostTarget(systemRef);
+    return this.post("/api/host/spool/answer", { ...target, credentials, ...targetSpool }, signal);
+  }
+
+  async spoolAttributes(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    targetSpool: HostSpoolTarget,
+    signal?: AbortSignal
+  ): Promise<HostSpoolAttributesResponse> {
+    const target = parseHostTarget(systemRef);
+    return this.post("/api/host/spool/attributes", { ...target, credentials, ...targetSpool }, signal);
+  }
+
   async hostAction(
     systemRef: string,
     credentials: HostCredentialsInput,
@@ -1084,6 +1223,37 @@ export class NativeHostApi {
     };
     if (query.message_option !== undefined) body.message_option = query.message_option;
     return this.post("/api/host/program", body, signal);
+  }
+
+  async serviceProgram(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: {
+      library: string;
+      service_program: string;
+      procedure: string;
+      procedure_ccsid?: number;
+      return_type?: "void" | "integer_with_errno" | "int";
+      align?: boolean;
+      parameters?: HostServiceParamSpec[];
+      message_option?: "none" | "last" | "all";
+    },
+    signal?: AbortSignal
+  ): Promise<HostServiceProgramCallResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = {
+      ...target,
+      credentials,
+      library: query.library,
+      service_program: query.service_program,
+      procedure: query.procedure
+    };
+    if (query.procedure_ccsid !== undefined) body.procedure_ccsid = query.procedure_ccsid;
+    if (query.return_type !== undefined) body.return_type = query.return_type;
+    if (query.align !== undefined) body.align = query.align;
+    if (query.parameters !== undefined) body.parameters = query.parameters;
+    if (query.message_option !== undefined) body.message_option = query.message_option;
+    return this.post("/api/host/service-program", body, signal);
   }
 
   async parsePcml(xml: string, signal?: AbortSignal): Promise<HostPcmlParseResponse> {
@@ -1158,13 +1328,14 @@ export class NativeHostApi {
   async listMessages(
     systemRef: string,
     credentials: HostCredentialsInput,
-    query: { library?: string; queue?: string; max_entries?: number } = {},
+    query: { library?: string; queue?: string; only_inquiry?: boolean; max_entries?: number } = {},
     signal?: AbortSignal
   ): Promise<HostMessagesListResponse> {
     const target = parseHostTarget(systemRef);
     const body: Record<string, unknown> = { ...target, credentials };
     if (query.library) body.library = query.library;
     if (query.queue) body.queue = query.queue;
+    if (query.only_inquiry !== undefined) body.only_inquiry = query.only_inquiry;
     if (query.max_entries !== undefined) body.max_entries = query.max_entries;
     return this.post("/api/host/messages/list", body, signal);
   }
@@ -1172,17 +1343,28 @@ export class NativeHostApi {
   async sendMessage(
     systemRef: string,
     credentials: HostCredentialsInput,
-    query: { library?: string; queue: string; text: string; inquiry?: boolean },
+    query: {
+      library?: string;
+      queue?: string;
+      to_user?: string;
+      reply_library?: string;
+      reply_queue?: string;
+      text: string;
+      inquiry?: boolean;
+    },
     signal?: AbortSignal
   ): Promise<HostActionResponse> {
     const target = parseHostTarget(systemRef);
     const body: Record<string, unknown> = {
       ...target,
       credentials,
-      queue: query.queue,
       text: query.text
     };
     if (query.library) body.library = query.library;
+    if (query.queue) body.queue = query.queue;
+    if (query.to_user) body.to_user = query.to_user;
+    if (query.reply_library) body.reply_library = query.reply_library;
+    if (query.reply_queue) body.reply_queue = query.reply_queue;
     if (query.inquiry !== undefined) body.inquiry = query.inquiry;
     return this.post("/api/host/messages/send", body, signal);
   }
@@ -1250,7 +1432,15 @@ export class NativeHostApi {
   async uploadCsv(
     systemRef: string,
     credentials: HostCredentialsInput,
-    query: { library: string; table: string; csv: string; delimiter?: string },
+    query: {
+      library: string;
+      table: string;
+      csv?: string;
+      delimiter?: string;
+      header?: string[];
+      rows?: string[][];
+      empty_as_null?: boolean;
+    },
     signal?: AbortSignal
   ): Promise<HostSqlUploadResponse> {
     const target = parseHostTarget(systemRef);
@@ -1258,10 +1448,13 @@ export class NativeHostApi {
       ...target,
       credentials,
       library: query.library,
-      table: query.table,
-      csv: query.csv
+      table: query.table
     };
+    if (query.csv !== undefined) body.csv = query.csv;
     if (query.delimiter !== undefined) body.delimiter = query.delimiter;
+    if (query.header !== undefined) body.header = query.header;
+    if (query.rows !== undefined) body.rows = query.rows;
+    if (query.empty_as_null !== undefined) body.empty_as_null = query.empty_as_null;
     return this.post("/api/host/upload", body, signal);
   }
 
@@ -1279,6 +1472,29 @@ export class NativeHostApi {
     };
     if (query.library) body.library = query.library;
     return this.post("/api/host/command/template", body, signal);
+  }
+
+  async commandRun(
+    systemRef: string,
+    credentials: HostCredentialsInput,
+    query: {
+      command: string;
+      library?: string;
+      arguments?: HostCommandRunArg[];
+      message_option?: "none" | "last" | "all";
+    },
+    signal?: AbortSignal
+  ): Promise<HostCommandResponse> {
+    const target = parseHostTarget(systemRef);
+    const body: Record<string, unknown> = {
+      ...target,
+      credentials,
+      command: query.command
+    };
+    if (query.library) body.library = query.library;
+    if (query.arguments !== undefined) body.arguments = query.arguments;
+    if (query.message_option !== undefined) body.message_option = query.message_option;
+    return this.post("/api/host/command/run", body, signal);
   }
 }
 

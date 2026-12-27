@@ -26,11 +26,17 @@ export class NativeTerminalClient {
   private epoch = 0;
   private phase: 'new' | 'connecting' | 'open' | 'closed' = 'new';
   private mutating = false;
+  private vtPausedForPoll = false;
   private vtQueue: {
     action: NativeAction;
     resolve: (outcome: 'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted') => void;
     reject: (error: unknown) => void;
+    retried?: boolean;
   }[] = [];
+
+  private isVtInputAction(action: NativeAction): boolean {
+    return action.type === 'text' || action.type === 'paste' || action.type === 'key' || action.type === 'mouse';
+  }
 
   constructor(private readonly events: NativeTerminalEvents, private readonly api = new NativeApi()) {}
 
@@ -81,7 +87,7 @@ export class NativeTerminalClient {
   /** Capture the draft's original publication. Aborting a GET never retries an AID. */
   async input(version: string, action: NativeAction): Promise<'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted'> {
     if (this.phase !== 'open' || !this.handle) throw new NativeRequestError(0, 'INVALID_STATE');
-    if (this.protocol === 'vt' && (this.mutating || this.vtQueue.length > 0)) {
+    if (this.protocol === 'vt' && (this.mutating || this.vtPausedForPoll || this.vtQueue.length > 0)) {
       return new Promise((resolve, reject) => {
         this.vtQueue.push({action, resolve, reject});
       });
@@ -90,15 +96,16 @@ export class NativeTerminalClient {
     return this.executeInput(version, action);
   }
 
-  private async executeInput(version: string, action: NativeAction): Promise<'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted'> {
+  private async executeInput(version: string, action: NativeAction, vtRetried = false): Promise<'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted'> {
     if (this.phase !== 'open' || !this.handle) throw new NativeRequestError(0, 'INVALID_STATE');
-    const expected = this.protocol === 'vt' && (action.type === 'text' || action.type === 'paste' || action.type === 'key')
+    const expected = this.protocol === 'vt' && this.isVtInputAction(action)
       ? this.latestFrame?.input_version
       : this.version;
     if (version !== expected) throw new NativeRequestError(409, 'STALE_DISPLAY');
     this.mutating = true;
     this.cancelRead();
     const epoch = ++this.epoch;
+    let triggerImmediatePoll = false;
     try {
       const reply = await this.api.input(this.handle, version, action, this.lifetime.signal);
       if (!this.active(epoch)) throw new NativeRequestError(0, 'CLOSED');
@@ -115,6 +122,15 @@ export class NativeTerminalClient {
       if (error instanceof NativeRequestError && error.status === 409 && error.code === 'STALE_DISPLAY') {
         // Server rejected before admitting input; keep the live handle and fetch the newer view.
         this.etag = undefined;
+        if (this.protocol === 'vt') {
+          this.vtPausedForPoll = true;
+          triggerImmediatePoll = true;
+          if (!vtRetried) {
+            return new Promise((resolve, reject) => {
+              this.vtQueue.unshift({action, resolve, reject, retried: true});
+            });
+          }
+        }
         return 'stale';
       }
       if (error instanceof NativeRequestError && error.status === 400 && error.code === 'INVALID_INPUT') {
@@ -126,15 +142,19 @@ export class NativeTerminalClient {
       throw error;
     } finally {
       this.mutating = false;
-      this.flushVtQueue();
-      this.schedule();
+      if (triggerImmediatePoll && this.phase === 'open') {
+        void this.read();
+      } else {
+        this.flushVtQueue();
+        this.schedule();
+      }
     }
   }
 
   private flushVtQueue(): void {
-    if (this.protocol !== 'vt' || this.phase !== 'open' || this.mutating || this.vtQueue.length === 0) return;
+    if (this.protocol !== 'vt' || this.phase !== 'open' || this.mutating || this.vtPausedForPoll || this.vtQueue.length === 0) return;
     const next = this.vtQueue.shift()!;
-    const nextVersion = (next.action.type === 'text' || next.action.type === 'paste' || next.action.type === 'key')
+    const nextVersion = this.isVtInputAction(next.action)
       ? this.latestFrame?.input_version
       : this.version;
     if (!nextVersion) {
@@ -142,7 +162,7 @@ export class NativeTerminalClient {
       this.flushVtQueue();
       return;
     }
-    void this.executeInput(nextVersion, next.action).then(next.resolve, next.reject);
+    void this.executeInput(nextVersion, next.action, next.retried === true).then(next.resolve, next.reject);
   }
 
   /** Execute one TN5250 macro step with optional server-resolved secret references. */
@@ -194,6 +214,7 @@ export class NativeTerminalClient {
     if (this.phase === 'closed') return;
     this.phase = 'closed';
     this.epoch++;
+    this.vtPausedForPoll = false;
     this.cancelRead();
     this.lifetime.abort();
     const pending = this.vtQueue.splice(0, this.vtQueue.length);
@@ -266,6 +287,10 @@ export class NativeTerminalClient {
       await this.close().catch(() => {});
     } finally {
       if (this.reading === controller) this.reading = undefined;
+      if (this.vtPausedForPoll) {
+        this.vtPausedForPoll = false;
+        this.flushVtQueue();
+      }
       this.schedule();
     }
   }

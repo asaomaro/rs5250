@@ -29,6 +29,7 @@ interface Msg {
   severity: number | null;
   text: string | null;
   secondLevel: string | null;
+  replyStatus: string | null;
   timestamp: string | null;
   fromUser: string | null;
   fromJob: string | null;
@@ -93,20 +94,29 @@ async function fetchMessages(credentials: HostCredentialsInput, signal?: AbortSi
   const res = await nativeHostApi.listMessages(
     props.system!,
     credentials,
-    { library: resolvedLibrary(), queue: resolvedQueue(), max_entries: 200 },
+    {
+      library: resolvedLibrary(),
+      queue: resolvedQueue(),
+      only_inquiry: onlyInquiry.value,
+      max_entries: 200
+    },
     signal
   );
-  const mapped: Msg[] = res.items.map((item) => ({
-    key: item.message_key,
-    id: item.message_id || null,
-    type: item.message_type || null,
-    severity: item.severity,
-    text: item.text || null,
-    secondLevel: null,
-    timestamp: item.timestamp || null,
-    fromUser: item.from_user || null,
-    fromJob: item.from_job || null
-  }));
+  const mapped: Msg[] = res.items.map((item) => {
+    const ext = item as typeof item & { second_level_text?: string; reply_status?: string };
+    return {
+      key: item.message_key,
+      id: item.message_id || null,
+      type: item.message_type || null,
+      severity: item.severity,
+      text: item.text || null,
+      secondLevel: ext.second_level_text || null,
+      replyStatus: ext.reply_status || null,
+      timestamp: item.timestamp || null,
+      fromUser: item.from_user || null,
+      fromJob: item.from_job || null
+    };
+  });
   messages.value = onlyInquiry.value ? mapped.filter((m) => isInquiry(m)) : mapped;
 }
 
@@ -159,9 +169,13 @@ async function reply(m: Msg): Promise<void> {
         },
         controller.signal
       );
-      notice.value = r.return_code === 0 ? "応答しました" : hostMessage(r);
-      delete replies.value[m.key];
-      await fetchMessages(credentials, controller.signal);
+      if (r.return_code === 0) {
+        notice.value = "応答しました";
+        delete replies.value[m.key];
+        await fetchMessages(credentials, controller.signal);
+      } else {
+        error.value = hostMessage(r);
+      }
     } catch (e) {
       if (isHostApiCancelled(e)) return;
       error.value = e instanceof Error ? e.message : String(e);
@@ -200,8 +214,12 @@ async function remove(m?: Msg): Promise<void> {
             { library: resolvedLibrary(), queue: resolvedQueue() },
             controller.signal
           );
-      notice.value = r.return_code === 0 ? "消しました" : hostMessage(r);
-      await fetchMessages(credentials, controller.signal);
+      if (r.return_code === 0) {
+        notice.value = "消しました";
+        await fetchMessages(credentials, controller.signal);
+      } else {
+        error.value = hostMessage(r);
+      }
     } catch (e) {
       if (isHostApiCancelled(e)) return;
       error.value = e instanceof Error ? e.message : String(e);
@@ -230,22 +248,31 @@ async function doSend(): Promise<void> {
   await withBusy(async () => {
     try {
       const toUser = send.value.toUser.trim();
-      const targetQueue = toUser ? toUser.toUpperCase() : send.value.toQueue.trim().toUpperCase() || resolvedQueue();
-      const targetLib = toUser ? "*LIBL" : resolvedLibrary();
+      const sendPayload = toUser
+        ? {
+            to_user: toUser.toUpperCase(),
+            text: send.value.text,
+            ...(send.value.inquiry ? { inquiry: true } : {})
+          }
+        : {
+            library: resolvedLibrary(),
+            queue: send.value.toQueue.trim().toUpperCase() || resolvedQueue(),
+            text: send.value.text,
+            ...(send.value.inquiry ? { inquiry: true } : {})
+          };
       const r = await nativeHostApi.sendMessage(
         props.system!,
         credentials,
-        {
-          library: targetLib,
-          queue: targetQueue,
-          text: send.value.text,
-          ...(send.value.inquiry ? { inquiry: true } : {})
-        },
+        sendPayload,
         controller.signal
       );
-      notice.value = r.return_code === 0 ? "送りました" : hostMessage(r);
-      send.value.text = "";
-      await fetchMessages(credentials, controller.signal);
+      if (r.return_code === 0) {
+        notice.value = "送りました";
+        send.value.text = "";
+        await fetchMessages(credentials, controller.signal);
+      } else {
+        error.value = hostMessage(r);
+      }
     } catch (e) {
       if (isHostApiCancelled(e)) return;
       error.value = e instanceof Error ? e.message : String(e);

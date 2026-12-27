@@ -17,7 +17,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { sessionsStore } from "../stores/sessions.js";
-import { sendNativeVtInput, sendNativeVtResize } from "../session-controller.js";
+import { sendNativeVtInput, sendNativeVtMouse, sendNativeVtResize } from "../session-controller.js";
 import { vtStore, type VtRunView } from "../stores/vt.js";
 import type { WsVtInput, WsVtStyle } from "@ts5250/server";
 
@@ -29,6 +29,7 @@ const session = computed(() => sessionsStore.get(props.sessionId));
 
 const root = ref<HTMLElement | null>(null);
 const scroller = ref<HTMLElement | null>(null);
+const body = ref<HTMLElement | null>(null);
 /** 桁・行を測るための見本。**画面と同じフォントで描く**必要があるので DOM に置く */
 const probe = ref<HTMLElement | null>(null);
 
@@ -251,6 +252,66 @@ function onPaste(e: ClipboardEvent): void {
   }
 }
 
+// ---- マウス報告 ----
+
+const mouseModeActive = computed(() => {
+  const frame = view.value as { mouseMode?: boolean } | undefined;
+  const nativeFrame = session.value?.nativeFrame as { mouse_mode?: boolean; mouseMode?: boolean } | undefined;
+  return Boolean(frame?.mouseMode || nativeFrame?.mouse_mode || nativeFrame?.mouseMode);
+});
+
+function cellFromEvent(e: MouseEvent): { row: number; column: number } | undefined {
+  const v = view.value;
+  const b = body.value;
+  const p = probe.value;
+  if (v === undefined || b === null || p === null) return undefined;
+  const pRect = p.getBoundingClientRect();
+  const cellW = pRect.width / 100;
+  const lineH = pRect.height;
+  if (cellW <= 0 || lineH <= 0) return undefined;
+  const bRect = b.getBoundingClientRect();
+  const above = v.alternate ? 0 : Math.min(v.scrollback.length, VISIBLE_SCROLLBACK);
+  const column = Math.max(1, Math.min(v.cols, Math.floor((e.clientX - bRect.left) / cellW) + 1));
+  const row = Math.max(1, Math.min(v.rows, Math.floor((e.clientY - bRect.top) / lineH) - above + 1));
+  return { row, column };
+}
+
+function sendMouse(button: number, e: MouseEvent, pressed: boolean): void {
+  const s = session.value;
+  if (!mouseModeActive.value || !s?.connected || s.readOnly || s.client.kind !== "native") return;
+  const pos = cellFromEvent(e);
+  if (pos === undefined) return;
+  e.preventDefault();
+  if (pressed) root.value?.focus();
+  sendNativeVtMouse(props.sessionId, {
+    button,
+    row: pos.row,
+    column: pos.column,
+    pressed,
+    shift: e.shiftKey,
+    alt: e.altKey,
+    ctrl: e.ctrlKey
+  });
+}
+
+function onMousedown(e: MouseEvent): void {
+  emit("focus");
+  if (e.button === 0 || e.button === 1 || e.button === 2) {
+    sendMouse(e.button, e, true);
+  }
+}
+
+function onMouseup(e: MouseEvent): void {
+  if (e.button === 0 || e.button === 1 || e.button === 2) {
+    sendMouse(e.button, e, false);
+  }
+}
+
+function onWheel(e: WheelEvent): void {
+  if (!mouseModeActive.value || e.deltaY === 0) return;
+  sendMouse(e.deltaY < 0 ? 64 : 65, e, true);
+}
+
 // ---- 大きさ ----
 
 /**
@@ -349,7 +410,9 @@ onBeforeUnmount(() => {
     class="vt-pane"
     tabindex="0"
     @focus="emit('focus')"
-    @mousedown="emit('focus')"
+    @mousedown="onMousedown"
+    @mouseup="onMouseup"
+    @wheel="onWheel"
     @keydown="onKeydown"
     @compositionstart="composing = true"
     @compositionend="onCompositionEnd"
@@ -358,7 +421,7 @@ onBeforeUnmount(() => {
     <div ref="scroller" class="vt-scroll" @scroll="onScroll">
       <!-- 桁と行の実寸を測る見本。**画面と同じフォントで描く**必要があるので DOM に置く -->
       <div ref="probe" class="vt-probe" aria-hidden="true">00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000</div>
-      <div class="vt-body">
+      <div ref="body" class="vt-body">
         <div v-for="row in rows" :key="row.key" class="vt-line">
           <span
             v-for="(run, i) in row.runs"

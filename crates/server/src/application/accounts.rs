@@ -218,7 +218,7 @@ async fn change_my_password(
     let NewPassword { password } = decode(request).await?;
     let password_bytes = Zeroizing::new(password.into_bytes());
     crate::settings::accounts::validate_password(&password_bytes)
-        .map_err(|_| ApiError::BadRequest)?;
+        .map_err(|_| ApiError::InvalidPassword)?;
     let target_id = id.as_str().to_owned();
     let res = update(
         api.clone(),

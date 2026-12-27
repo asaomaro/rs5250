@@ -21,6 +21,14 @@ const jobText = computed(() => {
 // プリンターセッションはジョブ情報を持たない（表示セッション専用）
 const isPrinter = computed(() => state.value?.kind === "printer");
 
+const printerReceivedText = computed(() => {
+  const s = state.value;
+  if (!s) return "0 件";
+  const count = s.nativePrinter?.jobs.length ?? s.reports?.length ?? 0;
+  const evicted = s.nativePrinter?.evictedJobs ?? 0;
+  return evicted > 0 ? `${count} 件（破棄 ${evicted} 件）` : `${count} 件`;
+});
+
 /**
  * PC コマンド（STRPCCMD）の履歴。**新しいものを上**に出す（直近の実行を探しに来るため）。
  * 履歴が無ければ節ごと出さない（有効・無効の別だけは 1 行で示す）。
@@ -122,7 +130,7 @@ const metaRows = computed<{ label: string; value: string }[]>(() => {
       <!-- プリンター: 起動応答＋受信件数 -->
       <template v-if="isPrinter">
         <div class="row"><span>起動</span><b>{{ state.startupCode ?? "-" }}</b></div>
-        <div class="row"><span>受信</span><b>{{ state.reports?.length ?? 0 }} 件</b></div>
+        <div class="row"><span>受信</span><b>{{ printerReceivedText }}</b></div>
       </template>
       <!--
         PC コマンド（STRPCCMD）。ホストが画面に隠して送ってくるので、

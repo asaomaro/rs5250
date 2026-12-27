@@ -229,7 +229,43 @@ const VT_KEY_MAP: Readonly<Record<string, string>> = {
   Delete: "delete", Insert: "insert", ArrowUp: "up", ArrowDown: "down",
   ArrowLeft: "left", ArrowRight: "right", Home: "home", End: "end",
   PageUp: "page_up", PageDown: "page_down",
+  Numpad0: "Keypad0", Numpad1: "Keypad1", Numpad2: "Keypad2", Numpad3: "Keypad3",
+  Numpad4: "Keypad4", Numpad5: "Keypad5", Numpad6: "Keypad6", Numpad7: "Keypad7",
+  Numpad8: "Keypad8", Numpad9: "Keypad9",
+  NumpadEnter: "KeypadEnter", NumpadAdd: "KeypadPlus", NumpadSubtract: "KeypadMinus",
+  NumpadMultiply: "KeypadMultiply", NumpadDivide: "KeypadDivide", NumpadDecimal: "KeypadDecimal",
+  NumpadEqual: "=", NumpadComma: ",",
 };
+
+/** Send VT mouse event using the native VT input_version contract. */
+export function sendNativeVtMouse(
+  sessionId: string,
+  event: {
+    button: number;
+    row: number;
+    column: number;
+    pressed: boolean;
+    shift?: boolean;
+    alt?: boolean;
+    ctrl?: boolean;
+  }
+): void {
+  const state = sessionsStore.get(sessionId);
+  if (!state || state.client.kind !== "native") return;
+  const version = state.client.inputVersion;
+  if (!version) return;
+  const action: NativeAction = {
+    type: "mouse",
+    button: event.button,
+    row: event.row,
+    column: event.column,
+    pressed: event.pressed,
+    ...(event.shift ? {shift: true} : {}),
+    ...(event.alt ? {alt: true} : {}),
+    ...(event.ctrl ? {ctrl: true} : {}),
+  };
+  void sendNativeAction(state, action, false, version);
+}
 
 /** Send VT text, paste, or key input using the native VT input_version contract. */
 export function sendNativeVtInput(sessionId: string, msg: Omit<WsVtInput, "type">): void {
@@ -310,8 +346,10 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
         if (typed !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
       }
     }
-    const moved = await sendNativeAction(state, {type: "cursor", row: cursor.row - 1, column: cursor.col - 1}, false);
-    if (moved !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+    if (!isFlagKey(key) && !snapshot.keyboardLocked) {
+      const moved = await sendNativeAction(state, {type: "cursor", row: cursor.row - 1, column: cursor.col - 1}, false);
+      if (moved !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+    }
     await sendNativeAction(state, {type: "aid", key: mappedAid}, false);
   } finally {
     if (sessionsStore.get(state.sessionId)?.client === client) setBusy(state.sessionId, false);
@@ -855,7 +893,7 @@ function tryResume(sessionId: string, label: string, a: Attempt): void {
  */
 export function retryReconnect(sessionId: string): void {
   const s = sessionsStore.get(sessionId);
-  if (!s) return;
+  if (!s || s.client.kind === "native") return;
   abortReconnect(sessionId);
   // **走行中の印と諦めの印を先に落とす。** 落とさずに `startReconnect` へ入ると
   // 「既に走っている」で弾かれ、**タイマーは畳んだのに印だけ残る**＝二度と動かない

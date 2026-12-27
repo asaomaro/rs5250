@@ -144,6 +144,22 @@ impl<'de> Deserialize<'de> for DevicePattern {
     }
 }
 
+/// System color accepts either a palette index (1..=8) or a named/CSS color string.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SystemColor {
+    Index(u8),
+    Name(String),
+}
+
+/// Timeout or hold settings accept either numeric minutes or a keyword label such as `"never"`.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum TimeoutOption {
+    Minutes(u32),
+    Label(String),
+}
+
 /// A configured system provides a connection endpoint to sessions in its own scope.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -163,7 +179,7 @@ pub struct System {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sql_initial: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color: Option<String>,
+    pub color: Option<SystemColor>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signon_user: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -216,6 +232,10 @@ pub enum SavedDisplayOptions {
         katakana_variant: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         device_name_retry: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        associated_printer_timeout: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        close_associated_printer_with_last_session: Option<bool>,
     },
     Tn3270 {
         #[serde(default = "default_model")]
@@ -284,15 +304,21 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keep_alive: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub idle_timeout: Option<String>,
+    pub keep_alive_options: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub connection_hold: Option<String>,
+    pub idle_timeout: Option<TimeoutOption>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_hold: Option<TimeoutOption>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watermark: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rescue_action: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_start: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_name_retry: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pc_command: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub associated_printer_timeout: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

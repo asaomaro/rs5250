@@ -28,6 +28,8 @@ const PLAY_WAIT_TIMEOUT_MS = 120_000;
 const POLL_MS = 25;
 /** promptFields で休止し、利用者が再開したステップ index を記録する（無限休止防止） */
 const promptSatisfiedIndex = new Map<string, number>();
+/** promptFields のために自動休止しているステップ index（手動休止と区別する） */
+const promptWaitingIndex = new Map<string, number>();
 
 /**
  * 記録時と同じ欄が、同じ座標・同じ長さで**入力可能に**存在するか（spec D4）。
@@ -45,6 +47,7 @@ export function screenMatches(snap: ScreenSnapshot, step: PublicMacroStep): bool
 
 function stop(s: SessionState, reason: MacroStopReason, message?: string): void {
   promptSatisfiedIndex.delete(s.sessionId);
+  promptWaitingIndex.delete(s.sessionId);
   s.macro = { mode: "idle", steps: [], index: 0, stopReason: reason, ...(message ? { message } : {}) };
 }
 
@@ -73,6 +76,7 @@ export function play(sessionId: string, macroId: string): void {
   if (s.readOnly) return stop(s, "readonly", "閲覧のみのセッションでは再生できません");
   if (!macrosStore.get(macroId)) return stop(s, "mismatch", "マクロが見つかりません");
   promptSatisfiedIndex.delete(sessionId);
+  promptWaitingIndex.delete(sessionId);
   s.macro = { mode: "playing", macroId, steps: [], index: 0 };
   void runFrom(sessionId);
 }
@@ -85,7 +89,10 @@ export function pausePlay(sessionId: string): void {
 export function resumePlay(sessionId: string): void {
   const s = sessionsStore.get(sessionId);
   if (s?.macro?.mode !== "playPaused") return;
-  promptSatisfiedIndex.set(sessionId, s.macro.index);
+  if (promptWaitingIndex.get(sessionId) === s.macro.index) {
+    promptWaitingIndex.delete(sessionId);
+    promptSatisfiedIndex.set(sessionId, s.macro.index);
+  }
   s.macro.mode = "playing";
   delete s.macro.message;
   void runFrom(sessionId);
@@ -127,6 +134,7 @@ async function runFrom(sessionId: string): Promise<void> {
     const hasPrompt = step.promptFields !== undefined && step.promptFields.length > 0;
     const promptSatisfied = promptSatisfiedIndex.get(sessionId) === rt.index;
     if (hasPrompt && !promptSatisfied) {
+      promptWaitingIndex.set(sessionId, rt.index);
       rt.mode = "playPaused";
       rt.message = `入力してから再開してください（ステップ ${rt.index + 1}）`;
       return;

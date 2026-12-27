@@ -1,6 +1,7 @@
 //! Managed background watch registry (`/api/watches`) for DTAQ and Message Queue monitoring.
 use super::{Api, ApiError, access::Access, decode_with_limit, json};
 use crate::{
+    authority::{GrantId, Principal},
     settings::{Actor, Identifier},
     terminal::random_handle,
 };
@@ -39,7 +40,11 @@ use ts5250_hostserver::{
         value::ValueRef,
     },
     handshake::Service,
-    program::names::ObjectName,
+    program::{
+        limits::{Budget, ProgramLimits},
+        names::ObjectName,
+        values::{Padding, Value as ProgramValue, ValueType},
+    },
 };
 use zeroize::Zeroizing;
 
@@ -69,8 +74,13 @@ impl WatchKind {
 
 #[derive(Clone, Serialize)]
 pub(super) struct WatchEvent {
-    timestamp_ms: u64,
-    summary: String,
+    pub seq: u64,
+    pub timestamp_ms: u64,
+    pub summary: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sender: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<serde_json::Value>,
 }
 
 #[derive(Clone, Serialize)]
@@ -79,17 +89,19 @@ pub(super) struct WatchRow {
     pub(super) kind: WatchKind,
     pub(super) label: String,
     pub(super) system: String,
+    #[serde(rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub ref_id: Option<String>,
     pub(super) library: String,
     pub(super) name: String,
     pub(super) interval_ms: u64,
     pub(super) state: &'static str,
-    pub(super) event_count: usize,
+    pub(super) event_count: u64,
     pub(super) created_at_ms: u64,
 }
 
 #[derive(Clone)]
 struct PollConfig {
-    host: String,
+    host: Host,
     port: Option<u16>,
     tls: bool,
     tls_trust: Option<TlsTrust>,
@@ -107,6 +119,7 @@ struct PollConfig {
 struct WatchEntry {
     row: WatchRow,
     owner: Actor,
+    grant: Option<GrantId>,
     events: VecDeque<WatchEvent>,
     poll_config: Option<PollConfig>,
     abort_handle: Option<AbortHandle>,
@@ -138,6 +151,44 @@ impl Registry {
         }
     }
 
+    /// Abort and remove all watches owned by any of the given grants.
+    pub fn retire(&self, ids: &[GrantId]) {
+        if ids.is_empty() {
+            return;
+        }
+        if let Ok(mut entries) = self.entries.lock() {
+            entries.retain(|_, entry| {
+                if entry.grant.is_some_and(|grant| ids.contains(&grant)) {
+                    if let Some(handle) = entry.abort_handle.take() {
+                        handle.abort();
+                    }
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+    }
+
+    fn install_abort_handle(&self, id: &str, handle: AbortHandle) {
+        match self.entries.lock() {
+            Ok(mut entries) => {
+                if let Some(entry) = entries.get_mut(id)
+                    && entry.row.state == "running"
+                {
+                    if let Some(old) = entry.abort_handle.replace(handle) {
+                        old.abort();
+                    }
+                } else {
+                    handle.abort();
+                }
+            }
+            Err(_) => {
+                handle.abort();
+            }
+        }
+    }
+
     fn list_for(&self, actor: &Actor) -> Vec<WatchRow> {
         let Ok(entries) = self.entries.lock() else {
             return Vec::new();
@@ -163,8 +214,11 @@ impl Registry {
     fn create(
         &self,
         actor: Actor,
+        grant: Option<GrantId>,
         req: CreateWatchRequest,
+        resolved_host: Option<Host>,
         tls_trust: Option<TlsTrust>,
+        resolved_password: Option<Zeroizing<String>>,
     ) -> Result<(WatchRow, Option<PollConfig>), ApiError> {
         let id = random_handle().map_err(|_| ApiError::Unavailable)?;
         let interval_ms = req
@@ -182,31 +236,55 @@ impl Registry {
             .label
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| format!("{library}/{name}"));
+        let ref_id = req
+            .ref_id
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty());
         let system = req
             .system
             .as_ref()
             .map(|s| s.as_str().to_owned())
-            .or_else(|| req.host.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned))
+            .or_else(|| {
+                req.host
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+            })
             .unwrap_or_else(|| "direct".to_owned());
         let now_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
 
+        let effective_host = req
+            .host
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .and_then(|h| Host::new(h).ok())
+            .or(resolved_host);
+
+        let effective_password = req
+            .password
+            .filter(|s| !s.is_empty())
+            .map(Zeroizing::new)
+            .or(resolved_password);
+
         let poll_config = match (
-            req.host.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+            effective_host,
             req.user.as_deref().map(str::trim).filter(|s| !s.is_empty()),
-            req.password.as_deref().filter(|s| !s.is_empty()),
+            effective_password,
         ) {
             (Some(host), Some(user), Some(password)) if !name.is_empty() => {
                 let ccsid = resolve_ccsid(req.ccsid, req.encoding.as_deref());
                 Some(PollConfig {
-                    host: host.to_owned(),
+                    host,
                     port: req.port,
                     tls: req.tls.unwrap_or(false),
                     tls_trust,
                     user: user.to_owned(),
-                    password: Zeroizing::new(password.to_owned()),
+                    password,
                     kind: req.kind,
                     library: library.clone(),
                     name: name.clone(),
@@ -227,6 +305,7 @@ impl Registry {
             kind: req.kind,
             label,
             system,
+            ref_id,
             library,
             name,
             interval_ms,
@@ -243,6 +322,7 @@ impl Registry {
             WatchEntry {
                 row: row.clone(),
                 owner: actor,
+                grant,
                 events: VecDeque::with_capacity(16),
                 poll_config: poll_config.clone(),
                 abort_handle: None,
@@ -254,17 +334,17 @@ impl Registry {
     fn create_and_start(
         self: &Arc<Self>,
         actor: Actor,
+        grant: Option<GrantId>,
         req: CreateWatchRequest,
+        resolved_host: Option<Host>,
         tls_trust: Option<TlsTrust>,
+        resolved_password: Option<Zeroizing<String>>,
     ) -> Result<WatchRow, ApiError> {
-        let (row, poll_config) = self.create(actor, req, tls_trust)?;
+        let (row, poll_config) =
+            self.create(actor, grant, req, resolved_host, tls_trust, resolved_password)?;
         if let Some(config) = poll_config {
             let handle = spawn_poller(Arc::clone(self), row.id.clone(), config);
-            if let Ok(mut entries) = self.entries.lock()
-                && let Some(entry) = entries.get_mut(&row.id)
-            {
-                entry.abort_handle = Some(handle);
-            }
+            self.install_abort_handle(&row.id, handle);
         }
         Ok(row)
     }
@@ -279,7 +359,18 @@ impl Registry {
         Ok((entry.row.clone(), entry.events.iter().cloned().collect()))
     }
 
-    pub(super) fn push_event(&self, id: &str, summary: String) {
+    #[cfg(test)]
+    fn push_event(&self, id: &str, summary: String) {
+        self.push_rich_event(id, summary, None, None);
+    }
+
+    fn push_rich_event(
+        &self,
+        id: &str,
+        summary: String,
+        sender: Option<String>,
+        message: Option<serde_json::Value>,
+    ) {
         let Ok(mut entries) = self.entries.lock() else {
             return;
         };
@@ -290,14 +381,18 @@ impl Registry {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
+        entry.row.event_count = entry.row.event_count.saturating_add(1);
+        let seq = entry.row.event_count;
         if entry.events.len() >= MAX_WATCH_EVENTS {
             entry.events.pop_front();
         }
         entry.events.push_back(WatchEvent {
+            seq,
             timestamp_ms: now_ms,
             summary,
+            sender,
+            message,
         });
-        entry.row.event_count = entry.events.len();
     }
 
     fn set_state(&self, id: &str, state: &'static str) {
@@ -341,12 +436,7 @@ impl Registry {
         };
         if let Some(config) = config_to_spawn {
             let handle = spawn_poller(Arc::clone(self), row.id.clone(), config);
-            if let Ok(mut entries) = self.entries.lock()
-                && let Some(entry) = entries.get_mut(&row.id)
-                && entry.row.state == "running"
-            {
-                entry.abort_handle = Some(handle);
-            }
+            self.install_abort_handle(&row.id, handle);
         }
         Ok(row)
     }
@@ -412,7 +502,7 @@ fn build_watch_client(
     service: Service,
     timeout: Duration,
 ) -> Result<Client, &'static str> {
-    let host = Host::new(&config.host).map_err(|_| "invalid_host")?;
+    let host = config.host.clone();
     let mut client_cfg = if config.tls {
         let trust = config.tls_trust.clone().ok_or("missing_tls_trust")?;
         ClientConfig::tls(host, trust).map_err(|_| "tls_config")?
@@ -491,7 +581,7 @@ async fn run_poller(registry: Arc<Registry>, id: String, config: PollConfig) {
                     return;
                 }
             };
-            let mut seen_keys: HashSet<String> = HashSet::new();
+            let mut seen_keys = SeenKeys::new(MAX_SEEN_KEYS);
             loop {
                 let creds = match build_watch_credentials(&config) {
                     Ok(c) => c,
@@ -522,6 +612,59 @@ async fn run_poller(registry: Arc<Registry>, id: String, config: PollConfig) {
     }
 }
 
+/// Bounded FIFO/LRU deduplication set that evicts only the oldest key when full.
+struct SeenKeys {
+    set: HashSet<String>,
+    order: VecDeque<String>,
+    capacity: usize,
+}
+
+impl SeenKeys {
+    fn new(capacity: usize) -> Self {
+        let cap = capacity.max(1);
+        Self {
+            set: HashSet::with_capacity(cap.min(256)),
+            order: VecDeque::with_capacity(cap.min(256)),
+            capacity: cap,
+        }
+    }
+
+    fn insert(&mut self, key: String) -> bool {
+        if self.set.contains(&key) {
+            return false;
+        }
+        while self.order.len() >= self.capacity {
+            if let Some(oldest) = self.order.pop_front() {
+                self.set.remove(&oldest);
+            }
+        }
+        self.order.push_back(key.clone());
+        self.set.insert(key);
+        true
+    }
+}
+
+/// Decode DTAQ bytes using `ts5250_ebcdic` (via `ts5250_hostserver` strict codec) for EBCDIC CCSIDs,
+/// falling back to UTF-8 when `ccsid == 1208` or EBCDIC decoding fails.
+fn decode_dtaq_text(bytes: &[u8], ccsid: u32) -> Option<String> {
+    if bytes.is_empty() {
+        return Some(String::new());
+    }
+    if ccsid == 1208 {
+        return std::str::from_utf8(bytes).ok().map(str::to_owned);
+    }
+    let mut budget = Budget::new(ProgramLimits::default());
+    let vt = ValueType::Text {
+        ccsid,
+        width: bytes.len(),
+        padding: Padding::Exact,
+    };
+    if let Ok(ProgramValue::Text(ref text)) = vt.decode(bytes, &mut budget) {
+        return Some(text.to_string());
+    }
+    std::str::from_utf8(bytes).ok().map(str::to_owned)
+}
+
 async fn poll_dtaq_once(
     registry: &Registry,
     id: &str,
@@ -543,11 +686,21 @@ async fn poll_dtaq_once(
     let _ = dtaq.close().await;
     if let DataQueueRead::Entry(entry) = read {
         let body = entry.expose_body();
-        let summary = match std::str::from_utf8(body) {
-            Ok(text) => text.trim_end().to_owned(),
-            Err(_) => format!("binary entry ({} bytes)", body.len()),
+        let summary = match decode_dtaq_text(body, config.ccsid) {
+            Some(text) => text.trim_end().to_owned(),
+            None => format!("binary entry ({} bytes)", body.len()),
         };
-        registry.push_event(id, summary.clone());
+        let sender = entry.expose_sender().and_then(|raw| {
+            decode_dtaq_text(raw, config.ccsid)
+                .or_else(|| {
+                    (config.ccsid != DEFAULT_DTAQ_CCSID)
+                        .then(|| decode_dtaq_text(raw, DEFAULT_DTAQ_CCSID))
+                        .flatten()
+                })
+                .map(|s| s.trim().to_owned())
+                .filter(|s| !s.is_empty())
+        });
+        registry.push_rich_event(id, summary.clone(), sender.clone(), None);
         if let Some(url) = &config.webhook_url {
             let payload = serde_json::json!({
                 "watch_id": id,
@@ -555,6 +708,7 @@ async fn poll_dtaq_once(
                 "library": config.library,
                 "name": config.name,
                 "summary": summary,
+                "sender": sender,
             });
             let _ = deliver_webhook(url, &payload).await;
         }
@@ -572,7 +726,7 @@ async fn poll_msgq_once(
     lib: &str,
     q: &str,
     timeout: Duration,
-    seen_keys: &mut HashSet<String>,
+    seen_keys: &mut SeenKeys,
 ) -> Result<(), ()> {
     let filter = if config.only_inquiry {
         " WHERE MESSAGE_TYPE = 'INQUIRY'"
@@ -580,7 +734,7 @@ async fn poll_msgq_once(
         ""
     };
     let query = format!(
-        "SELECT COALESCE(HEX(MESSAGE_KEY), ''), COALESCE(MESSAGE_ID, ''), COALESCE(MESSAGE_TYPE, ''), COALESCE(MESSAGE_TEXT, '') \
+        "SELECT COALESCE(HEX(MESSAGE_KEY), ''), COALESCE(MESSAGE_ID, ''), COALESCE(MESSAGE_TYPE, ''), SEVERITY, COALESCE(MESSAGE_TEXT, ''), COALESCE(FROM_USER, '') \
          FROM TABLE(QSYS2.MESSAGE_QUEUE_INFO(QUEUE_LIBRARY => '{lib}', QUEUE_NAME => '{q}')){filter} \
          ORDER BY MESSAGE_TIMESTAMP DESC FETCH FIRST 20 ROWS ONLY"
     );
@@ -624,22 +778,35 @@ async fn poll_msgq_once(
                 let msg_key = cell_to_string(batch.cell(r, 0));
                 let msg_id = cell_to_string(batch.cell(r, 1));
                 let msg_type = cell_to_string(batch.cell(r, 2));
-                let msg_text = cell_to_string(batch.cell(r, 3));
+                let severity = cell_to_i64(batch.cell(r, 3));
+                let msg_text = cell_to_string(batch.cell(r, 4));
+                let from_user = cell_to_string(batch.cell(r, 5));
+                let inquiry = msg_type.eq_ignore_ascii_case("INQUIRY");
                 let dedup = if msg_key.is_empty() {
                     format!("{msg_id}:{msg_type}:{msg_text}")
                 } else {
-                    msg_key
+                    msg_key.clone()
                 };
-                if seen_keys.len() >= MAX_SEEN_KEYS {
-                    seen_keys.clear();
-                }
                 if seen_keys.insert(dedup) {
                     let summary = if msg_id.is_empty() {
-                        msg_text
+                        msg_text.clone()
                     } else {
                         format!("[{msg_id} {msg_type}] {msg_text}")
                     };
-                    new_entries.push(summary);
+                    let message = serde_json::json!({
+                        "key": msg_key,
+                        "id": msg_id,
+                        "type": msg_type,
+                        "severity": severity,
+                        "inquiry": inquiry,
+                        "text": msg_text,
+                    });
+                    let sender = if from_user.is_empty() {
+                        None
+                    } else {
+                        Some(from_user)
+                    };
+                    new_entries.push((summary, sender, message));
                 }
             }
             let _ = batch.state() == FetchState::More;
@@ -649,8 +816,8 @@ async fn poll_msgq_once(
     let _ = db.close_statement(&stmt, cleanup_deadline).await;
     let _ = db.close(cleanup_deadline).await;
 
-    for summary in new_entries.into_iter().rev() {
-        registry.push_event(id, summary.clone());
+    for (summary, sender, message) in new_entries.into_iter().rev() {
+        registry.push_rich_event(id, summary.clone(), sender.clone(), Some(message.clone()));
         if let Some(url) = &config.webhook_url {
             let payload = serde_json::json!({
                 "watch_id": id,
@@ -658,6 +825,8 @@ async fn poll_msgq_once(
                 "library": config.library,
                 "name": config.name,
                 "summary": summary,
+                "sender": sender,
+                "message": message,
             });
             let _ = deliver_webhook(url, &payload).await;
         }
@@ -688,6 +857,23 @@ fn cell_to_string(cell: Option<ResultCell<'_>>) -> String {
         ValueRef::I64 { unscaled, .. } => unscaled.to_string(),
         ValueRef::Decimal(d) => d.to_string(),
         _ => String::new(),
+    }
+}
+
+fn cell_to_i64(cell: Option<ResultCell<'_>>) -> Option<i64> {
+    let ResultCell::Scalar(scalar) = cell? else {
+        return None;
+    };
+    let CellRef::Value { value: val, .. } = scalar.expose() else {
+        return None;
+    };
+    match val.expose() {
+        ValueRef::I16 { unscaled, scale: 0 } => Some(i64::from(*unscaled)),
+        ValueRef::I32 { unscaled, scale: 0 } => Some(i64::from(*unscaled)),
+        ValueRef::I64 { unscaled, scale: 0 } => Some(*unscaled),
+        ValueRef::Decimal(d) => d.to_string().parse::<i64>().ok(),
+        ValueRef::Text(s) => s.trim().parse::<i64>().ok(),
+        _ => None,
     }
 }
 
@@ -734,6 +920,10 @@ struct CreateWatchRequest {
     kind: WatchKind,
     #[serde(default)]
     system: Option<Identifier>,
+    #[serde(default)]
+    selection: Option<serde_json::Value>,
+    #[serde(default, rename = "ref")]
+    ref_id: Option<String>,
     #[serde(default)]
     library: String,
     name: String,
@@ -791,13 +981,90 @@ pub(super) fn routes(api: Api) -> Router {
         .with_state(api)
 }
 
+fn is_privileged(actor: &Actor) -> bool {
+    matches!(actor, Actor::Local | Actor::Administrator(_))
+}
+
+async fn resolve_watch_target(
+    api: &Api,
+    principal: &Principal,
+    selection: Option<serde_json::Value>,
+    system_id: Identifier,
+    want_stored_password: bool,
+) -> Result<Option<super::settings::HostTarget>, ApiError> {
+    if let Some(raw_selection) = selection {
+        let parsed: super::settings::Selection =
+            serde_json::from_value(raw_selection).map_err(|_| ApiError::BadRequest)?;
+        if want_stored_password {
+            match super::settings::resolve_host_target(
+                api,
+                principal,
+                parsed.clone(),
+                system_id.clone(),
+                true,
+            )
+            .await
+            {
+                Ok(target) => return Ok(Some(target)),
+                Err(ApiError::BadRequest | ApiError::Conflict) => {}
+                Err(_) => return Ok(None),
+            }
+        }
+        return Ok(
+            super::settings::resolve_host_target(api, principal, parsed, system_id, false)
+                .await
+                .ok(),
+        );
+    }
+
+    if let Ok(target) = super::settings::resolve_host_target(
+        api,
+        principal,
+        super::settings::Selection::default(),
+        system_id.clone(),
+        false,
+    )
+    .await
+    {
+        return Ok(Some(target));
+    }
+
+    if let Ok(shared_sel) = serde_json::from_value::<super::settings::Selection>(
+        serde_json::json!({ "scope": "shared" }),
+    ) {
+        if want_stored_password {
+            match super::settings::resolve_host_target(
+                api,
+                principal,
+                shared_sel.clone(),
+                system_id.clone(),
+                true,
+            )
+            .await
+            {
+                Ok(target) => return Ok(Some(target)),
+                Err(ApiError::BadRequest | ApiError::Conflict) => {}
+                Err(_) => return Ok(None),
+            }
+        }
+        if let Ok(target) =
+            super::settings::resolve_host_target(api, principal, shared_sel, system_id, false)
+                .await
+        {
+            return Ok(Some(target));
+        }
+    }
+
+    Ok(None)
+}
+
 async fn list(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
 ) -> Result<Response, ApiError> {
     let principal = access.require()?;
     let actor = api.authority.actor(&principal)?;
-    let editable = matches!(actor, Actor::Local | Actor::Administrator(_));
+    let editable = is_privileged(&actor);
     let watches = api.watches.list_for(&actor);
     Ok(api.publish(
         &principal,
@@ -812,34 +1079,66 @@ async fn create(
 ) -> Result<Response, ApiError> {
     let principal = access.require()?;
     let actor = api.authority.actor(&principal)?;
-    let body: CreateWatchRequest = decode_with_limit(request, MAX_WATCH_BODY).await?;
+    if !is_privileged(&actor) {
+        return Err(ApiError::Forbidden);
+    }
+    let mut body: CreateWatchRequest = decode_with_limit(request, MAX_WATCH_BODY).await?;
     if body.name.trim().is_empty()
         || (body.kind == WatchKind::Dtaq && body.library.trim().is_empty())
     {
         return Err(ApiError::BadRequest);
     }
-    let tls_trust = if body.tls.unwrap_or(false)
-        && let Some(system_id) = body.system.clone()
-    {
-        match super::settings::resolve_host_target(
+    let has_explicit_host = body
+        .host
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|s| !s.is_empty());
+    let has_explicit_password = body.password.as_deref().is_some_and(|s| !s.is_empty());
+    let mut resolved_host: Option<Host> = None;
+    let mut tls_trust = None;
+    let mut resolved_password: Option<Zeroizing<String>> = None;
+
+    if let Some(system_id) = body.system.clone()
+        && (!has_explicit_host || body.tls.unwrap_or(false))
+        && let Some(target) = resolve_watch_target(
             &api,
             &principal,
-            Default::default(),
+            body.selection.take(),
             system_id,
-            false,
+            !has_explicit_host && !has_explicit_password,
         )
-        .await
-        {
-            Ok(target) => match target.security {
-                super::settings::HostSecurity::Tls(trust) => Some(trust),
-                super::settings::HostSecurity::Plaintext => None,
-            },
-            Err(_) => None,
+        .await?
+    {
+        if !has_explicit_host {
+            resolved_host = Some(target.host);
+            if body.tls.is_none() {
+                body.tls = Some(matches!(
+                    target.security,
+                    super::settings::HostSecurity::Tls(_)
+                ));
+            }
+            if !has_explicit_password
+                && let Some(secret) = target.stored_password
+                && let Ok(pw) = std::str::from_utf8(secret.as_bytes())
+                && !pw.is_empty()
+            {
+                resolved_password = Some(Zeroizing::new(pw.to_owned()));
+            }
         }
-    } else {
-        None
-    };
-    let row = api.watches.create_and_start(actor.clone(), body, tls_trust)?;
+        if body.tls.unwrap_or(false)
+            && let super::settings::HostSecurity::Tls(trust) = target.security
+        {
+            tls_trust = Some(trust);
+        }
+    }
+    let row = api.watches.create_and_start(
+        actor.clone(),
+        Some(principal.grant()),
+        body,
+        resolved_host,
+        tls_trust,
+        resolved_password,
+    )?;
     api.audit
         .record(&actor, "watch.create", Some(row.id.clone()), "ok");
     Ok(api.publish(
@@ -889,6 +1188,9 @@ async fn stop(
 ) -> Result<Response, ApiError> {
     let principal = access.require()?;
     let actor = api.authority.actor(&principal)?;
+    if !is_privileged(&actor) {
+        return Err(ApiError::Forbidden);
+    }
     let res = api.watches.stop_for(&actor, &id);
     api.audit.record(
         &actor,
@@ -910,6 +1212,9 @@ async fn resume(
 ) -> Result<Response, ApiError> {
     let principal = access.require()?;
     let actor = api.authority.actor(&principal)?;
+    if !is_privileged(&actor) {
+        return Err(ApiError::Forbidden);
+    }
     let res = api.watches.resume_for(&actor, &id);
     api.audit.record(
         &actor,
@@ -931,6 +1236,9 @@ async fn remove(
 ) -> Result<Response, ApiError> {
     let principal = access.require()?;
     let actor = api.authority.actor(&principal)?;
+    if !is_privileged(&actor) {
+        return Err(ApiError::Forbidden);
+    }
     let res = api.watches.delete_for(&actor, &id);
     api.audit.record(
         &actor,
@@ -948,6 +1256,7 @@ async fn remove(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::authority::Authority;
 
     #[test]
     fn registry_creates_lists_pushes_events_and_deletes_watches() {
@@ -956,9 +1265,11 @@ mod tests {
         let (row, _) = reg
             .create(
                 Actor::Local,
+                None,
                 CreateWatchRequest {
                     kind: WatchKind::Dtaq,
                     system: Some(sys),
+                    ref_id: Some("ref-01".into()),
                     library: "QGPL".into(),
                     name: "MYDTAQ".into(),
                     label: None,
@@ -966,15 +1277,19 @@ mod tests {
                     ..Default::default()
                 },
                 None,
+                None,
+                None,
             )
             .unwrap();
         assert_eq!(row.label, "QGPL/MYDTAQ");
+        assert_eq!(row.ref_id.as_deref(), Some("ref-01"));
         assert_eq!(reg.list_for(&Actor::Local).len(), 1);
 
         reg.push_event(&row.id, "received entry".into());
         let (detail, events) = reg.get_for(&Actor::Local, &row.id).unwrap();
         assert_eq!(detail.event_count, 1);
         assert_eq!(events.len(), 1);
+        assert_eq!(events[0].seq, 1);
 
         let stopped = reg.stop_for(&Actor::Local, &row.id).unwrap();
         assert_eq!(stopped.state, "stopped");
@@ -984,5 +1299,99 @@ mod tests {
 
         reg.delete_for(&Actor::Local, &row.id).unwrap();
         assert!(reg.list_for(&Actor::Local).is_empty());
+    }
+
+    #[test]
+    fn event_count_and_seq_increment_past_ring_buffer_cap() {
+        let reg = Arc::new(Registry::default());
+        let (row, _) = reg
+            .create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Msgq,
+                    library: "QSYS".into(),
+                    name: "QSYSOPR".into(),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        for i in 0..(MAX_WATCH_EVENTS + 5) {
+            reg.push_event(&row.id, format!("msg {i}"));
+        }
+        let (detail, events) = reg.get_for(&Actor::Local, &row.id).unwrap();
+        assert_eq!(detail.event_count, (MAX_WATCH_EVENTS + 5) as u64);
+        assert_eq!(events.len(), MAX_WATCH_EVENTS);
+        assert_eq!(events.first().unwrap().seq, 6);
+        assert_eq!(events.last().unwrap().seq, (MAX_WATCH_EVENTS + 5) as u64);
+    }
+
+    #[test]
+    fn retire_removes_only_matching_grants() {
+        let auth1 = Authority::local().unwrap();
+        let grant1 = auth1.local_principal().unwrap().grant();
+        let auth2 = Authority::local().unwrap();
+        let grant2 = auth2.local_principal().unwrap().grant();
+
+        let reg = Arc::new(Registry::default());
+        let (w1, _) = reg
+            .create(
+                Actor::Local,
+                Some(grant1),
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    library: "QGPL".into(),
+                    name: "Q1".into(),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        let (w2, _) = reg
+            .create(
+                Actor::Local,
+                Some(grant2),
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    library: "QGPL".into(),
+                    name: "Q2".into(),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        reg.retire(&[grant1]);
+        assert!(matches!(reg.get_for(&Actor::Local, &w1.id), Err(ApiError::Missing)));
+        assert!(reg.get_for(&Actor::Local, &w2.id).is_ok());
+    }
+
+    #[test]
+    fn seen_keys_evicts_oldest_only() {
+        let mut seen = SeenKeys::new(3);
+        assert!(seen.insert("k1".into()));
+        assert!(seen.insert("k2".into()));
+        assert!(seen.insert("k3".into()));
+        assert!(!seen.insert("k2".into()));
+        // Inserting k4 should evict only k1, keeping k2 and k3.
+        assert!(seen.insert("k4".into()));
+        assert!(!seen.insert("k2".into()));
+        assert!(!seen.insert("k3".into()));
+        assert!(!seen.insert("k4".into()));
+        assert!(seen.insert("k1".into()));
+    }
+
+    #[test]
+    fn decode_dtaq_text_handles_ebcdic_and_utf8() {
+        // EBCDIC CCSID 37 for "ABC" is 0xC1, 0xC2, 0xC3.
+        assert_eq!(decode_dtaq_text(&[0xC1, 0xC2, 0xC3], 37).as_deref(), Some("ABC"));
+        // UTF-8 CCSID 1208.
+        assert_eq!(decode_dtaq_text(b"hello", 1208).as_deref(), Some("hello"));
     }
 }

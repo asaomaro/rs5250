@@ -29,7 +29,7 @@ function isThemeMode(value: unknown): value is ThemeMode {
 }
 
 function isValidFontPoints(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 8 && value <= 32;
+  return typeof value === "number" && Number.isInteger(value) && value >= 8 && value <= 48;
 }
 
 function applyFontPoints(points: number | undefined): void {
@@ -88,7 +88,14 @@ export function initTheme(): void {
     themeWatchStarted = true;
     watch(
       () => authStore.identity,
-      (identity) => {
+      (identity, prev) => {
+        ++themeSyncGen;
+        if (prev !== undefined && prev !== identity) {
+          mode.value = "system";
+          fontPoints.value = undefined;
+          apply("system");
+          applyFontPoints(undefined);
+        }
         if (identity !== "unverified" && identity !== "guest") void syncThemeFromServer();
       },
       { immediate: true }

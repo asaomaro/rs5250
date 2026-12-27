@@ -86,7 +86,6 @@ async function onSave(): Promise<void> {
     saving.value = false;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
-    saving.value = false; // 記録は既に閉じられている（macro-record が先に状態を戻す）
   }
 }
 

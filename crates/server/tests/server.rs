@@ -3929,7 +3929,7 @@ fn printer_jobs_expose_sandboxed_scs_and_gate_each_confirmation_to_one_eoj() {
         assert_eq!(download.status, 200);
         assert_eq!(
             download.headers["content-disposition"],
-            format!("attachment; filename=\"ts5250-report-{id}.html\"")
+            format!("attachment; filename=\"rs5250-report-{id}.html\"")
         );
         assert_eq!(download.body, preview.body);
 
@@ -4217,7 +4217,7 @@ fn printer_host_transformed_download_preserves_opaque_bytes_and_has_no_preview()
     assert_eq!(download.headers["content-type"], "application/octet-stream");
     assert_eq!(
         download.headers["content-disposition"],
-        "attachment; filename=\"ts5250-report-1.prn\""
+        "attachment; filename=\"rs5250-report-1.prn\""
     );
     assert_eq!(download.body, bytes);
     let skipped_get = request_with(

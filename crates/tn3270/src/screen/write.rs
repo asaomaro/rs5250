@@ -23,20 +23,23 @@ impl Screen {
     }
 
     pub(crate) fn clear_input(&mut self) -> bool {
-        let mut owner = self.field_index(0).map(|index| index as u16);
-        let mut protected = owner
-            .and_then(|index| self.attribute_at(index))
+        let mut protected = self
+            .field_index(0)
+            .and_then(|index| self.attribute_at(index as u16))
             .is_some_and(FieldAttributes::is_protected);
         let mut changed = false;
         for position in 0..self.dimensions.cells() {
-            match self.slots[usize::from(position)] {
+            match &mut self.slots[usize::from(position)] {
                 Slot::Field(attributes) => {
-                    owner = Some(position);
                     protected = attributes.is_protected();
+                    if !protected && attributes.is_modified() {
+                        attributes.reset_modified();
+                        changed = true;
+                    }
                 }
                 Slot::Data(data) if !protected && (data.byte != 0 || data.graphic) => {
-                    self.slots[usize::from(position)] = Slot::default();
-                    self.mark_modified(owner);
+                    data.byte = 0;
+                    data.graphic = false;
                     changed = true;
                 }
                 Slot::Data(_) => {}

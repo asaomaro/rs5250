@@ -52,6 +52,12 @@ pub struct SavedPrinterOptions {
     pub auto_print: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_print_printer: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rescue_action: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_name_retry: Option<bool>,
 }
 
 impl Session {

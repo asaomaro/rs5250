@@ -620,6 +620,9 @@ mod tests {
                 auto_start: None,
                 associated_printer_timeout: None,
                 close_associated_printer_with_last_session: None,
+                device_name_retry: None,
+                keep_alive_options: None,
+                pc_command: None,
             }],
         }
     }

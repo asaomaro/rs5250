@@ -33,6 +33,7 @@ interface Msg {
   severity: number | null;
   text: string | null;
   secondLevel: string | null;
+  replyStatus: string | null;
   timestamp: string | null;
   fromUser: string | null;
   fromJob: string | null;
@@ -89,17 +90,21 @@ async function fetchMessages(credentials: HostCredentialsInput, signal?: AbortSi
   );
   resolvedLibrary = res.library || defaultLibrary();
   resolvedQueue = res.queue || queue();
-  messages.value = res.items.map((item) => ({
-    key: item.message_key,
-    id: item.message_id || null,
-    type: item.message_type || null,
-    severity: item.severity,
-    text: item.text || null,
-    secondLevel: null,
-    timestamp: item.timestamp || null,
-    fromUser: item.from_user || null,
-    fromJob: item.from_job || null
-  }));
+  messages.value = res.items.map((item) => {
+    const ext = item as typeof item & { second_level_text?: string; reply_status?: string };
+    return {
+      key: item.message_key,
+      id: item.message_id || null,
+      type: item.message_type || null,
+      severity: item.severity,
+      text: item.text || null,
+      secondLevel: ext.second_level_text || null,
+      replyStatus: ext.reply_status || null,
+      timestamp: item.timestamp || null,
+      fromUser: item.from_user || null,
+      fromJob: item.from_job || null
+    };
+  });
 }
 
 async function refresh(): Promise<void> {
@@ -151,9 +156,13 @@ async function reply(m: Msg): Promise<void> {
         },
         controller.signal
       );
-      notice.value = r.return_code === 0 ? "応答しました" : hostMessage(r);
-      delete replies.value[m.key];
-      await fetchMessages(credentials, controller.signal);
+      if (r.return_code === 0) {
+        notice.value = "応答しました";
+        delete replies.value[m.key];
+        await fetchMessages(credentials, controller.signal);
+      } else {
+        error.value = hostMessage(r);
+      }
     } catch (e) {
       if (isHostApiCancelled(e)) return;
       error.value = e instanceof Error ? e.message : String(e);

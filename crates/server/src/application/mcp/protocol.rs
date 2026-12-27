@@ -1,4 +1,4 @@
-//! Native MCP JSON-RPC 2.0 protocol framing, validation, and 56-tool catalog.
+//! Native MCP JSON-RPC 2.0 protocol framing, validation, and 62-tool catalog.
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -311,7 +311,7 @@ fn dtaq_base_props() -> serde_json::Map<String, Value> {
     p
 }
 
-/// Complete catalog of the 56 native MCP tools exposed by `rs5250-server`.
+/// Complete catalog of the 62 native MCP tools exposed by `rs5250-server`.
 pub(crate) fn tool_catalog() -> Value {
     let command_props = {
         let mut p = host_base_props(true, true);
@@ -345,9 +345,14 @@ pub(crate) fn tool_catalog() -> Value {
             json!({ "type": "integer", "minimum": 1, "maximum": 1000 }),
         );
         p.insert(
+            "offset".to_owned(),
+            json!({ "type": "integer", "minimum": 0 }),
+        );
+        p.insert(
             "ccsid".to_owned(),
             json!({ "type": "integer", "minimum": 1, "maximum": 65535 }),
         );
+        p.insert("fetch_lob".to_owned(), json!({ "type": "boolean" }));
         p
     };
     let ifs_list_props = {
@@ -377,13 +382,14 @@ pub(crate) fn tool_catalog() -> Value {
         p
     };
 
-    let mut tools = match json!([
-            {
+    let mut tools = Vec::with_capacity(62);
+    tools.extend([
+            json!({
                 "name": "settings_list_configuration",
                 "description": "List saved systems and sessions in an authorized settings scope.",
                 "inputSchema": selection_schema()
-            },
-            {
+            }),
+            json!({
                 "name": "terminal_connect",
                 "description": "Connect a saved 5250, TN3270, or VT display session.",
                 "inputSchema": {
@@ -395,8 +401,8 @@ pub(crate) fn tool_catalog() -> Value {
                         "selection": selection_schema()
                     }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "terminal_list",
                 "description": "List active terminal sessions owned by the caller.",
                 "inputSchema": {
@@ -404,8 +410,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "additionalProperties": false,
                     "properties": {}
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "terminal_snapshot",
                 "description": "Fetch the masked, versioned screen snapshot of an active terminal.",
                 "inputSchema": {
@@ -416,8 +422,8 @@ pub(crate) fn tool_catalog() -> Value {
                         "handle": { "type": "string" }
                     }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "terminal_input",
                 "description": "Send a native input action to an active terminal.",
                 "inputSchema": {
@@ -430,8 +436,8 @@ pub(crate) fn tool_catalog() -> Value {
                         "action": { "type": "object" }
                     }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "terminal_disconnect",
                 "description": "Disconnect an active terminal session.",
                 "inputSchema": {
@@ -442,8 +448,8 @@ pub(crate) fn tool_catalog() -> Value {
                         "handle": { "type": "string" }
                     }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_attributes",
                 "description": "Fetch anonymous IBM i Host Server signon attributes for a saved system.",
                 "inputSchema": {
@@ -452,8 +458,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system"],
                     "properties": Value::Object(host_base_props(false, false))
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_signon_verify",
                 "description": "Verify IBM i sign-on credentials against a saved system.",
                 "inputSchema": {
@@ -462,8 +468,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials"],
                     "properties": Value::Object(host_base_props(false, true))
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_command",
                 "description": "Execute a CL command on a saved IBM i system.",
                 "inputSchema": {
@@ -472,8 +478,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "command"],
                     "properties": Value::Object(command_props)
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_list_objects",
                 "description": "List IBM i objects via QGY on a saved system.",
                 "inputSchema": {
@@ -482,8 +488,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "library"],
                     "properties": Value::Object(list_obj_props)
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_sql_query",
                 "description": "Execute a bounded SQL query on a saved IBM i system.",
                 "inputSchema": {
@@ -492,8 +498,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "sql"],
                     "properties": Value::Object(sql_props)
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_ifs_list",
                 "description": "List an IFS directory on a saved IBM i system.",
                 "inputSchema": {
@@ -502,8 +508,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "path"],
                     "properties": Value::Object(ifs_list_props)
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_ifs_read",
                 "description": "Read a bounded IFS file on a saved IBM i system.",
                 "inputSchema": {
@@ -512,13 +518,10 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "path"],
                     "properties": Value::Object(ifs_read_props)
                 }
-            }
-        ]) {
-        Value::Array(items) => items,
-        _ => Vec::new(),
-    };
-    if let Value::Array(extra) = json!([
-            {
+            }),
+    ]);
+    tools.extend([
+            json!({
                 "name": "terminal_send_key",
                 "description": "Fetch current screen version and send a single key or text input to a terminal session.",
                 "inputSchema": {
@@ -529,8 +532,8 @@ pub(crate) fn tool_catalog() -> Value {
                         "action": { "type": "object" }
                     }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "terminal_wait_screen",
                 "description": "Wait until a terminal session screen contains the given text substring or timeout expires.",
                 "inputSchema": {
@@ -542,8 +545,8 @@ pub(crate) fn tool_catalog() -> Value {
                         "timeout_ms": { "type": "integer", "minimum": 100, "maximum": 30000 }
                     }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "terminal_set_fields",
                 "description": "Send a sequence of terminal input actions (text/keys) in order against a terminal session.",
                 "inputSchema": {
@@ -554,13 +557,13 @@ pub(crate) fn tool_catalog() -> Value {
                         "actions": { "type": "array", "items": { "type": "object" } }
                     }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "printer_list",
                 "description": "List active virtual printer sessions owned by the current principal.",
                 "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} }
-            },
-            {
+            }),
+            json!({
                 "name": "printer_connect",
                 "description": "Start a saved virtual printer session.",
                 "inputSchema": {
@@ -571,8 +574,8 @@ pub(crate) fn tool_catalog() -> Value {
                         "selection": selection_schema()
                     }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "printer_snapshot",
                 "description": "Retrieve current status and captured print jobs for a virtual printer session.",
                 "inputSchema": {
@@ -580,8 +583,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["handle"],
                     "properties": { "handle": { "type": "string" } }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "printer_disconnect",
                 "description": "Disconnect and close a virtual printer session.",
                 "inputSchema": {
@@ -589,8 +592,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["handle"],
                     "properties": { "handle": { "type": "string" } }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_list_users",
                 "description": "List IBM i user profiles via QGY on a saved system.",
                 "inputSchema": {
@@ -606,8 +609,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_list_jobs",
                 "description": "List IBM i jobs via QGY on a saved system.",
                 "inputSchema": {
@@ -625,8 +628,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_list_spools",
                 "description": "List IBM i spooled files via QGY on a saved system.",
                 "inputSchema": {
@@ -637,6 +640,7 @@ pub(crate) fn tool_catalog() -> Value {
                         p.insert("user".to_owned(), json!({ "type": "string" }));
                         p.insert("output_queue".to_owned(), json!({ "type": "string" }));
                         p.insert("output_queue_library".to_owned(), json!({ "type": "string" }));
+                        p.insert("status".to_owned(), json!({ "type": "string" }));
                         p.insert("form_type".to_owned(), json!({ "type": "string" }));
                         p.insert("user_data".to_owned(), json!({ "type": "string" }));
                         p.insert("max_entries".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 1000 }));
@@ -644,8 +648,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_list_members",
                 "description": "List source or physical file members via QSYS2.SYSPARTITIONSTAT.",
                 "inputSchema": {
@@ -659,13 +663,10 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            }
-        ])
-    {
-        tools.extend(extra);
-    }
-    if let Value::Array(extra) = json!([
-            {
+            }),
+    ]);
+    tools.extend([
+            json!({
                 "name": "host_spool_read",
                 "description": "Read raw bytes of a spooled file via NetPrint.",
                 "inputSchema": {
@@ -673,8 +674,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
                     "properties": Value::Object(spool_target_props(false))
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_spool_html",
                 "description": "Read and render a spooled SCS file as HTML.",
                 "inputSchema": {
@@ -682,8 +683,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
                     "properties": Value::Object(spool_target_props(true))
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_spool_pdf",
                 "description": "Read and render a spooled SCS file as PDF (base64).",
                 "inputSchema": {
@@ -691,8 +692,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
                     "properties": Value::Object(spool_target_props(true))
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_spool_delete",
                 "description": "Delete a spooled file via NetPrint.",
                 "inputSchema": {
@@ -700,8 +701,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
                     "properties": Value::Object(spool_target_props(true))
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_dtaq_attributes",
                 "description": "Query attributes of an IBM i Data Queue.",
                 "inputSchema": {
@@ -709,22 +710,25 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "library", "name"],
                     "properties": Value::Object(dtaq_base_props())
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_dtaq_send",
                 "description": "Send an entry to an IBM i Data Queue.",
                 "inputSchema": {
                     "type": "object",
-                    "required": ["system", "credentials", "library", "name", "data_base64"],
+                    "required": ["system", "credentials", "library", "name"],
                     "properties": Value::Object({
                         let mut p = dtaq_base_props();
                         p.insert("data_base64".to_owned(), json!({ "type": "string" }));
+                        p.insert("text".to_owned(), json!({ "type": "string" }));
+                        p.insert("text_ccsid".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 65535 }));
                         p.insert("key_base64".to_owned(), json!({ "type": "string" }));
+                        p.insert("key_text".to_owned(), json!({ "type": "string" }));
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_dtaq_receive",
                 "description": "Receive or peek an entry from an IBM i Data Queue.",
                 "inputSchema": {
@@ -736,11 +740,12 @@ pub(crate) fn tool_catalog() -> Value {
                         p.insert("wait_seconds".to_owned(), json!({ "type": "integer", "minimum": 0, "maximum": 30 }));
                         p.insert("key_order".to_owned(), json!({ "type": "string" }));
                         p.insert("key_base64".to_owned(), json!({ "type": "string" }));
+                        p.insert("decode_ccsid".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 65535 }));
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_dtaq_create",
                 "description": "Create an IBM i Data Queue.",
                 "inputSchema": {
@@ -758,8 +763,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_dtaq_clear",
                 "description": "Clear all or keyed entries of an IBM i Data Queue.",
                 "inputSchema": {
@@ -771,8 +776,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_dtaq_delete",
                 "description": "Delete an IBM i Data Queue.",
                 "inputSchema": {
@@ -780,13 +785,13 @@ pub(crate) fn tool_catalog() -> Value {
                     "required": ["system", "credentials", "library", "name"],
                     "properties": Value::Object(dtaq_base_props())
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_ifs_limits",
                 "description": "Return configured IFS transfer byte limits.",
                 "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} }
-            },
-            {
+            }),
+            json!({
                 "name": "host_ifs_write",
                 "description": "Create or write an IFS file on a saved IBM i system.",
                 "inputSchema": {
@@ -804,8 +809,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_ifs_mkdir",
                 "description": "Create an IFS directory on a saved IBM i system.",
                 "inputSchema": {
@@ -817,8 +822,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_ifs_rename",
                 "description": "Rename or move an IFS file or directory.",
                 "inputSchema": {
@@ -832,10 +837,10 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_ifs_delete",
-                "description": "Delete an IFS file or empty directory.",
+                "description": "Delete an IFS file or directory (optionally recursive).",
                 "inputSchema": {
                     "type": "object",
                     "required": ["system", "credentials", "path"],
@@ -843,16 +848,17 @@ pub(crate) fn tool_catalog() -> Value {
                         let mut p = host_base_props(true, true);
                         p.insert("path".to_owned(), json!({ "type": "string" }));
                         p.insert("directory".to_owned(), json!({ "type": "boolean" }));
+                        p.insert("recursive".to_owned(), json!({ "type": "boolean" }));
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_action",
-                "description": "Run a validated IBM i job or spool lifecycle action (hold/release/end/delete).",
+                "description": "Run a validated IBM i job, spool, or object lifecycle action (hold/release/end/delete).",
                 "inputSchema": {
                     "type": "object",
-                    "required": ["system", "credentials", "action", "job_name", "job_user", "job_number"],
+                    "required": ["system", "credentials", "action"],
                     "properties": Value::Object({
                         let mut p = host_base_props(true, true);
                         p.insert("action".to_owned(), json!({ "type": "string" }));
@@ -862,11 +868,14 @@ pub(crate) fn tool_catalog() -> Value {
                         p.insert("spool_name".to_owned(), json!({ "type": "string" }));
                         p.insert("spool_number".to_owned(), json!({ "type": "integer" }));
                         p.insert("end_option".to_owned(), json!({ "type": "string" }));
+                        p.insert("object_library".to_owned(), json!({ "type": "string" }));
+                        p.insert("object_name".to_owned(), json!({ "type": "string" }));
+                        p.insert("object_type".to_owned(), json!({ "type": "string" }));
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_program_call",
                 "description": "Invoke an IBM i *PGM with raw base64 parameters.",
                 "inputSchema": {
@@ -881,13 +890,13 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_pcml_parse",
                 "description": "Parse and compile a PCML XML document and return its program/field metadata.",
                 "inputSchema": { "type": "object", "required": ["xml"], "properties": { "xml": { "type": "string" } } }
-            },
-            {
+            }),
+            json!({
                 "name": "host_pcml_call",
                 "description": "Execute an IBM i program using a PCML XML definition and JSON inputs.",
                 "inputSchema": {
@@ -902,8 +911,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_sql_explain",
                 "description": "Capture the SQL execution plan for a query via self-job DBMON.",
                 "inputSchema": {
@@ -916,8 +925,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "host_sql_plans",
                 "description": "Dump and summarize the IBM i SQL plan cache.",
                 "inputSchema": {
@@ -930,8 +939,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "ifs_zip",
                 "description": "Download an IFS directory or file subtree as a bounded base64 ZIP archive.",
                 "inputSchema": {
@@ -945,8 +954,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "messages_list",
                 "description": "List messages in an IBM i message queue via QSYS2.MESSAGE_QUEUE_INFO.",
                 "inputSchema": {
@@ -960,8 +969,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "messages_send",
                 "description": "Send an informational or inquiry message to an IBM i message queue.",
                 "inputSchema": {
@@ -976,8 +985,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "messages_reply",
                 "description": "Reply to an inquiry message in an IBM i message queue.",
                 "inputSchema": {
@@ -992,8 +1001,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "messages_remove",
                 "description": "Remove a message by key from an IBM i message queue.",
                 "inputSchema": {
@@ -1007,8 +1016,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "messages_wait",
                 "description": "Poll an IBM i message queue until a matching message appears or timeout expires.",
                 "inputSchema": {
@@ -1026,8 +1035,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "upload_csv",
                 "description": "Batch-insert bounded CSV/TSV rows into an IBM i database table.",
                 "inputSchema": {
@@ -1042,8 +1051,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "command_template",
                 "description": "Retrieve CL command parameter metadata for prompting and template generation.",
                 "inputSchema": {
@@ -1056,8 +1065,8 @@ pub(crate) fn tool_catalog() -> Value {
                         p
                     })
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "watches_list",
                 "description": "List active DTAQ and message queue watches owned by the caller.",
                 "inputSchema": {
@@ -1065,8 +1074,8 @@ pub(crate) fn tool_catalog() -> Value {
                     "additionalProperties": false,
                     "properties": {}
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "watches_create",
                 "description": "Create a managed background watch for a DTAQ or message queue.",
                 "inputSchema": {
@@ -1081,8 +1090,8 @@ pub(crate) fn tool_catalog() -> Value {
                         "interval_ms": { "type": "integer", "minimum": 1000, "maximum": 60000 }
                     }
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "watches_delete",
                 "description": "Delete a managed background watch by ID.",
                 "inputSchema": {
@@ -1093,11 +1102,99 @@ pub(crate) fn tool_catalog() -> Value {
                         "id": { "type": "string" }
                     }
                 }
-            }
-        ])
-    {
-        tools.extend(extra);
-    }
+            }),
+    ]);
+    tools.extend([
+            json!({
+                "name": "host_command_run",
+                "description": "Build and execute a structured CL command with typed keyword arguments.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "command"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("command".to_owned(), json!({ "type": "string" }));
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("arguments".to_owned(), json!({ "type": "array", "items": { "type": "object" } }));
+                        p.insert("message_option".to_owned(), json!({ "type": "string", "enum": ["none", "last", "all"] }));
+                        p
+                    })
+                }
+            }),
+            json!({
+                "name": "host_service_program",
+                "description": "Invoke an exported procedure of an IBM i *SRVPGM.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "service_program", "procedure"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("service_program".to_owned(), json!({ "type": "string" }));
+                        p.insert("procedure".to_owned(), json!({ "type": "string" }));
+                        p.insert("procedure_ccsid".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 65535 }));
+                        p.insert("return_type".to_owned(), json!({ "type": "string", "enum": ["void", "integer_with_errno", "int"] }));
+                        p.insert("align".to_owned(), json!({ "type": "boolean" }));
+                        p.insert("parameters".to_owned(), json!({ "type": "array", "items": { "type": "object" } }));
+                        p.insert("message_option".to_owned(), json!({ "type": "string", "enum": ["none", "last", "all"] }));
+                        p
+                    })
+                }
+            }),
+            json!({
+                "name": "host_spool_message",
+                "description": "Retrieve a waiting inquiry message for a spooled file via NetPrint.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
+                    "properties": Value::Object(spool_target_props(false))
+                }
+            }),
+            json!({
+                "name": "host_spool_answer",
+                "description": "Answer a waiting inquiry message for a spooled file via NetPrint.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time", "reply"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("spool_name".to_owned(), json!({ "type": "string" }));
+                        p.insert("spool_number".to_owned(), json!({ "type": "integer" }));
+                        p.insert("job_name".to_owned(), json!({ "type": "string" }));
+                        p.insert("job_user".to_owned(), json!({ "type": "string" }));
+                        p.insert("job_number".to_owned(), json!({ "type": "string" }));
+                        p.insert("system_name".to_owned(), json!({ "type": "string" }));
+                        p.insert("created_date".to_owned(), json!({ "type": "string" }));
+                        p.insert("created_time".to_owned(), json!({ "type": "string" }));
+                        p.insert("reply".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
+            }),
+            json!({
+                "name": "host_spool_attributes",
+                "description": "Retrieve NetPrint attributes (format, available bytes, job CCSID) of a spooled file.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
+                    "properties": Value::Object(spool_target_props(false))
+                }
+            }),
+            json!({
+                "name": "host_messages_clear",
+                "description": "Clear all messages from an IBM i message queue.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["system", "credentials", "library", "queue"],
+                    "properties": Value::Object({
+                        let mut p = host_base_props(true, true);
+                        p.insert("library".to_owned(), json!({ "type": "string" }));
+                        p.insert("queue".to_owned(), json!({ "type": "string" }));
+                        p
+                    })
+                }
+            }),
+    ]);
     json!({ "tools": tools })
 }
 
@@ -1126,7 +1223,7 @@ mod tests {
     fn every_tool_schema_defines_explicit_properties_object() {
         let catalog = tool_catalog();
         let tools = catalog["tools"].as_array().expect("tools array");
-        assert_eq!(tools.len(), 56);
+        assert_eq!(tools.len(), 62);
         for tool in tools {
             let name = tool["name"].as_str().expect("tool name");
             let props = tool["inputSchema"].get("properties");

@@ -240,7 +240,7 @@ fn document(
         HeaderValue::from_static("inline")
     } else {
         HeaderValue::from_str(&format!(
-            "attachment; filename=\"ts5250-report-{job}.{extension}\""
+            "attachment; filename=\"rs5250-report-{job}.{extension}\""
         ))
         .map_err(|_| printer::Error::Unavailable)?
     };
@@ -360,6 +360,49 @@ pub(super) async fn call_disconnect(api: Api, principal: Principal, handle: Stri
     )
     .await
     .unwrap_or_else(IntoResponse::into_response)
+}
+
+pub(super) async fn call_disconnect_admin(
+    api: Api,
+    principal: Principal,
+    handle: String,
+) -> Response {
+    if handle.len() != 32
+        || !handle
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return ApiError::Missing.into_response();
+    }
+    let (entry, permit) = match api
+        .printers
+        .disconnect_admin(&api.authority, &principal, &handle)
+    {
+        Ok(pair) => pair,
+        Err(error) => return ApiError::from(error).into_response(),
+    };
+    let handle_id = entry.handle().to_owned();
+    let proof = entry.creator();
+    let (done, closed) = oneshot::channel();
+    tokio::spawn(async move {
+        entry.wait_closed().await;
+        drop(permit);
+        let _ = done.send(());
+    });
+    let reply = match tokio::time::timeout(EFFECT_WAIT + RETIRE_WAIT, closed).await {
+        Ok(Ok(())) => json(StatusCode::OK, serde_json::json!({"state":"closed"})),
+        _ => ApiError::Unavailable.into_response(),
+    };
+    if let Ok(actor_id) = api.authority.actor(&principal) {
+        let outcome = if reply.status().is_success() {
+            "ok"
+        } else {
+            "error"
+        };
+        api.audit
+            .record(&actor_id, "printer.close", Some(handle_id), outcome);
+    }
+    api.publish_for(&principal, &[proof], reply)
 }
 
 #[cfg(test)]

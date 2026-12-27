@@ -6,11 +6,13 @@
  * 自前プロトコルには「全エントリを覗く」操作が無いため、一覧だけ `DATA_QUEUE_ENTRIES` を使う。
  * 一覧の text は CCSID の都合で best-effort（EBCDIC 解釈）——真値は hex 列を見る。
  */
-import { ref, computed } from "vue";
+import { ref, computed, onUnmounted } from "vue";
 import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
 import LoadingBar from "./LoadingBar.vue";
 import HostCredentialBar from "./HostCredentialBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
+import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import { HostApiCancelledError, isHostApiCancelled } from "../native/host-api.js";
 import {
   send,
   receive,
@@ -41,6 +43,52 @@ const props = defineProps<{ tabId: string; active?: boolean; system?: string }>(
 
 const source = () => ({ system: props.system });
 const { visible: slowLoading, busy, run } = useDelayedLoading();
+
+let activeController: AbortController | undefined;
+let opSeq = 0;
+
+function cancelAll(): void {
+  opSeq++;
+  activeController?.abort();
+  activeController = undefined;
+}
+
+onUnmounted(() => {
+  cancelAll();
+});
+
+function beginOp(): { controller: AbortController; seq: number } {
+  cancelAll();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  return { controller, seq: ++opSeq };
+}
+
+function endOp(controller: AbortController): void {
+  hostCredentialsStore.untrackAbort(controller);
+  if (activeController === controller) activeController = undefined;
+}
+
+function withAbort<T>(controller: AbortController, task: Promise<T>): Promise<T> {
+  if (controller.signal.aborted) {
+    return Promise.reject(new HostApiCancelledError());
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new HostApiCancelledError());
+    controller.signal.addEventListener("abort", onAbort, { once: true });
+    task.then(
+      (value) => {
+        controller.signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (err) => {
+        controller.signal.removeEventListener("abort", onAbort);
+        reject(err);
+      }
+    );
+  });
+}
 
 const library = ref("");
 const name = ref("");
@@ -85,24 +133,32 @@ const disabled = computed(() => busy.value || !props.system || !queueReady.value
 const keyed = computed(() => createType.value === "KEYED");
 
 /** 操作を包んで、エラーは日本語文言に、成功は note に落とす */
-async function act(what: string, fn: () => Promise<void>): Promise<void> {
+async function act(what: string, fn: (controller: AbortController) => Promise<void>): Promise<void> {
   actionError.value = "";
   message.value = "";
+  const { controller, seq } = beginOp();
   try {
-    await run(fn);
+    await run(() => withAbort(controller, fn(controller)));
+    if (seq !== opSeq) return;
     message.value = what;
   } catch (e) {
+    if (seq !== opSeq || isHostApiCancelled(e)) return;
     actionError.value = e instanceof DtaqRequestError ? e.message : String(e);
+  } finally {
+    endOp(controller);
   }
 }
 
 async function onSend(): Promise<void> {
-  await act("送信しました", async () => {
-    await send(source(), library.value, name.value, {
-      data: sendData.value,
-      encoding: sendEncoding.value,
-      ...(sendKey.value !== "" ? { key: sendKey.value } : {})
-    });
+  await act("送信しました", async (controller) => {
+    await withAbort(
+      controller,
+      send(source(), library.value, name.value, {
+        data: sendData.value,
+        encoding: sendEncoding.value,
+        ...(sendKey.value !== "" ? { key: sendKey.value } : {})
+      })
+    );
     sendData.value = "";
   });
 }
@@ -112,21 +168,29 @@ async function onReceive(peek: boolean): Promise<void> {
   message.value = "";
   // **前回の結果は消さない**——応答が返るまでの間だけ結果欄が畳まれると、
   // 下のレイアウトが一瞬詰まってから戻り、上下に飛んで見える
+  const { controller, seq } = beginOp();
   try {
     const res = await run(() =>
-      receive(source(), library.value, name.value, {
-        wait: Math.max(0, recvWait.value),
-        peek,
-        encoding: recvEncoding.value,
-        ...(recvKey.value !== "" ? { key: recvKey.value, search: "EQ" } : {})
-      })
+      withAbort(
+        controller,
+        receive(source(), library.value, name.value, {
+          wait: Math.max(0, recvWait.value),
+          peek,
+          encoding: recvEncoding.value,
+          ...(recvKey.value !== "" ? { key: recvKey.value, search: "EQ" } : {})
+        })
+      )
     );
+    if (seq !== opSeq) return;
     received.value = res.entry;
     message.value = res.entry === null ? "エントリはありませんでした" : peek ? "先頭を覗きました" : "受信しました";
   } catch (e) {
+    if (seq !== opSeq || isHostApiCancelled(e)) return;
     // 失敗したときだけ畳む（古い結果をエラーの下に残すと、どちらが今の状態か分からない）
     received.value = undefined;
     actionError.value = e instanceof DtaqRequestError ? e.message : String(e);
+  } finally {
+    endOp(controller);
   }
 }
 
@@ -144,26 +208,36 @@ async function onCreate(): Promise<void> {
 async function onClear(): Promise<void> {
   actionError.value = "";
   message.value = "";
+  const { controller, seq } = beginOp();
   try {
     // クリアと（表示中なら）一覧の取り直しを 1 つの run に入れ、**最後に**メッセージを出す。
     // 先に message を立てて onList を呼ぶと、onList 冒頭の message リセットで消える
     await run(async () => {
-      await clear(source(), library.value, name.value);
+      await withAbort(controller, clear(source(), library.value, name.value));
+      if (seq !== opSeq) return;
       // クリアが通った時点でメッセージを立てる（`listEntries` は message を触らないので消えない）。
       // 直後の取り直しが失敗しても「クリアはできた」ことは残す
       message.value = "クリアしました";
-      if (listed.value) entries.value = await listEntries(source(), library.value, name.value);
+      if (listed.value) {
+        const nextEntries = await withAbort(controller, listEntries(source(), library.value, name.value));
+        if (seq === opSeq) entries.value = nextEntries;
+      }
     });
   } catch (e) {
+    if (seq !== opSeq || isHostApiCancelled(e)) return;
     actionError.value = e instanceof DtaqRequestError ? e.message : String(e);
+  } finally {
+    endOp(controller);
   }
 }
 
 async function onDelete(): Promise<void> {
   actionError.value = "";
   message.value = "";
+  const { controller, seq } = beginOp();
   try {
-    await run(() => deleteQueue(source(), library.value, name.value));
+    await run(() => withAbort(controller, deleteQueue(source(), library.value, name.value)));
+    if (seq !== opSeq) return;
     // **成功したときだけ**表示を畳む。失敗（使用中など）でパネルを消すと、
     // まだ存在するのに「消えた」ように見える
     attrs.value = undefined;
@@ -171,29 +245,44 @@ async function onDelete(): Promise<void> {
     listed.value = false;
     message.value = "削除しました";
   } catch (e) {
+    if (seq !== opSeq || isHostApiCancelled(e)) return;
     actionError.value = e instanceof DtaqRequestError ? e.message : String(e);
+  } finally {
+    endOp(controller);
   }
 }
 
 async function onAttributes(): Promise<void> {
   actionError.value = "";
   message.value = "";
+  const { controller, seq } = beginOp();
   try {
-    attrs.value = await run(() => attributes(source(), library.value, name.value));
+    const res = await run(() => withAbort(controller, attributes(source(), library.value, name.value)));
+    if (seq !== opSeq) return;
+    attrs.value = res;
   } catch (e) {
+    if (seq !== opSeq || isHostApiCancelled(e)) return;
     attrs.value = undefined;
     actionError.value = e instanceof DtaqRequestError ? e.message : String(e);
+  } finally {
+    endOp(controller);
   }
 }
 
 async function onList(): Promise<void> {
   actionError.value = "";
   message.value = "";
+  const { controller, seq } = beginOp();
   try {
-    entries.value = await run(() => listEntries(source(), library.value, name.value));
+    const res = await run(() => withAbort(controller, listEntries(source(), library.value, name.value)));
+    if (seq !== opSeq) return;
+    entries.value = res;
     listed.value = true;
   } catch (e) {
+    if (seq !== opSeq || isHostApiCancelled(e)) return;
     actionError.value = e instanceof DtaqRequestError ? e.message : String(e);
+  } finally {
+    endOp(controller);
   }
 }
 
@@ -202,7 +291,7 @@ defineExpose({ onSend, onReceive, onCreate, onClear, onDelete, onAttributes, onL
 
 <template>
   <section class="dtaq">
-    <HostCredentialBar :system="props.system" :busy="busy" />
+    <HostCredentialBar :system="props.system" :busy="busy" @cancel="cancelAll" />
     <header class="head">
       <h2>データ待ち行列</h2>
       <label>ライブラリー

@@ -542,8 +542,21 @@ async function save(): Promise<void> {
   notice.value = "";
   try {
     if (props.kind === "system") {
-      const form: SystemForm = {name: sysForm.name!.trim(), host: sysForm.host!.trim(),
-        ...(sysForm.port === undefined ? {} : {port: sysForm.port}), tls: sysForm.tls === true};
+      const form: SystemForm = {
+        name: sysForm.name!.trim(),
+        host: sysForm.host!.trim(),
+        ...(sysForm.port === undefined ? {} : { port: sysForm.port }),
+        tls: sysForm.tls === true,
+        ...(sysForm.ccsid === undefined ? {} : { ccsid: sysForm.ccsid }),
+        ...(sysForm.spoolCcsid === undefined ? {} : { spoolCcsid: sysForm.spoolCcsid }),
+        ...(sysForm.katakanaVariant === undefined ? {} : { katakanaVariant: sysForm.katakanaVariant }),
+        ...(sysForm.ifsPath === undefined ? {} : { ifsPath: sysForm.ifsPath }),
+        ...(sysForm.sqlInitial === undefined ? {} : { sqlInitial: sysForm.sqlInitial }),
+        ...(sysForm.color === undefined ? {} : { color: sysForm.color }),
+        ...(sysForm.autoSignon === undefined ? {} : { autoSignon: sysForm.autoSignon }),
+        ...(sysForm.signonUser === undefined ? {} : { signonUser: sysForm.signonUser }),
+        ...(sysForm.password === undefined ? {} : { password: sysForm.password }),
+      };
       if (form.ifsPath?.trim()) form.ifsPath = form.ifsPath.trim();
       else delete form.ifsPath;
       if (!form.sqlInitial?.trim()) delete form.sqlInitial;
@@ -563,11 +576,23 @@ async function save(): Promise<void> {
         await systemsStore.updateSystem(props.system!.ref, form);
       }
     } else {
-      const form: SessionConfigForm = {name: sesForm.name!.trim(), system: sesForm.system!, sessionType: sesForm.sessionType!,
-        ...(sesForm.terminal === undefined ? {} : {terminal: sesForm.terminal}),
-        ...(sesForm.ccsid === undefined ? {} : {ccsid: sesForm.ccsid}),
-        ...(sesForm.katakanaVariant === undefined ? {} : {katakanaVariant: sesForm.katakanaVariant}),
-        ...(sesForm.deviceName === undefined ? {} : {deviceName: sesForm.deviceName})};
+      const form: SessionConfigForm = {
+        name: sesForm.name!.trim(),
+        system: sesForm.system!,
+        sessionType: sesForm.sessionType!,
+        ...(sesForm.terminal === undefined ? {} : { terminal: sesForm.terminal }),
+        ...(sesForm.ccsid === undefined ? {} : { ccsid: sesForm.ccsid }),
+        ...(sesForm.katakanaVariant === undefined ? {} : { katakanaVariant: sesForm.katakanaVariant }),
+        ...(sesForm.deviceName === undefined ? {} : { deviceName: sesForm.deviceName }),
+        ...(sesForm.screenSize === undefined ? {} : { screenSize: sesForm.screenSize }),
+        ...(sesForm.enhanced === undefined ? {} : { enhanced: sesForm.enhanced }),
+        ...(sesForm.deviceNameRetry === undefined ? {} : { deviceNameRetry: sesForm.deviceNameRetry }),
+        ...(sesForm.keepAlive === undefined ? {} : { keepAlive: sesForm.keepAlive }),
+        ...(sesForm.keepAliveOptions === undefined ? {} : { keepAliveOptions: sesForm.keepAliveOptions }),
+        ...(sesForm.connectionHold === undefined ? {} : { connectionHold: sesForm.connectionHold }),
+        ...(sesForm.idleTimeout === undefined ? {} : { idleTimeout: sesForm.idleTimeout }),
+        ...(sesForm.autoStart === undefined ? {} : { autoStart: sesForm.autoStart }),
+      };
       if (form.sessionType !== "display" || form.terminal !== "5250") delete form.connectionHold;
       if (sesForm.sessionType !== "printer" && !(sesForm.sessionType === "display" && sesForm.terminal === "5250")) delete form.deviceNameRetry;
       // transformTo は printer 専用。空文字だとサーバーの min(1) で 400 になるので、
@@ -964,7 +989,6 @@ const infoRows = computed(() => {
           ><span class="cap">TLS</span><input v-model="sysForm.tls" type="checkbox" />
           <span class="hint">証明書を検証して接続</span></label
         >
-        <p class="hint">文字コードはセッション設定で指定します</p>
         <template v-if="nativeSettingsCapabilities.systemDefaults">
         <!-- ACS の「ホスト・コード・ページ」一覧と同じ 1 本の選択肢（`20260922-katakana-selector-merge`）。
              930 の Katakana / Katakana Extended も、ここのエントリとして並ぶ（独立した項目には分けない） -->
@@ -1266,7 +1290,6 @@ const infoRows = computed(() => {
           </select>
         </label>
         </template>
-        <p class="hint">接続の詳細設定は準備中です</p>
       </div>
 
       <!--

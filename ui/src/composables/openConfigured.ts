@@ -95,10 +95,18 @@ async function open(ref: string, force = false): Promise<void> {
   openError.value = "";
   try {
     const sys = systemsStore.systems.find((x) => x.ref === s.system);
+    const ccsid = s.ccsid ?? sys?.ccsid;
+    const katakanaVariant = s.katakanaVariant ?? sys?.katakanaVariant;
     const meta = {
       // **そのセッション自身のシステムから引く**（選択中システムではない）。
       // サービス一覧は別システムのプリンターも並べるので、選択中を見ると別の機械の名前が付く
       host: sys?.host ?? "",
+      ...(sys?.port !== undefined ? { port: sys.port } : {}),
+      ...(sys?.tls !== undefined ? { tls: sys.tls } : {}),
+      ...(sys?.autoSignon !== undefined ? { autoSignon: sys.autoSignon } : {}),
+      ...(s.screenSize !== undefined ? { screenSize: s.screenSize } : {}),
+      ...(ccsid !== undefined ? { ccsid } : {}),
+      ...(katakanaVariant !== undefined ? { katakanaVariant } : {}),
       // **端末の種類は送信側が見る**（3270 は押せるキーが違う）
       ...(s.terminal !== undefined ? { terminal: s.terminal } : {}),
       ...(s.vtEncoding !== undefined ? { vtEncoding: s.vtEncoding } : {}),

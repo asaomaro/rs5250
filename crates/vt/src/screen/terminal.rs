@@ -247,11 +247,7 @@ impl Terminal {
             0x07 => return budget.checked_effect(Effect::Bell),
             0x08 => {
                 budget.edit(1)?;
-                if self.buffer.wrap_pending() {
-                    self.buffer.clear_wrap_pending();
-                } else {
-                    self.buffer.move_by(0, -1);
-                }
+                self.buffer.move_by(0, -1);
             }
             0x09 => {
                 budget.edit(1)?;
@@ -495,6 +491,8 @@ impl Terminal {
                 3 => {
                     // The owner chooses the dimensions and reports them
                     // through NAWS, while DECCOLM clears this presentation.
+                    self.buffer.reset_margins();
+                    self.modes.origin = false;
                     self.buffer.erase_display(Erase::All, self.style);
                     self.buffer.move_to(0, 0);
                 }
@@ -716,11 +714,15 @@ impl Terminal {
             self.saved[1] = None;
             self.buffer.enter_alternate(self.style);
         } else if !enabled && self.buffer.alternate() {
+            let alt_cursor = self.buffer.cursor();
             self.buffer.leave_alternate();
             if let Some(saved) = self.alternate_entry.take() {
                 // The primary surface adjusts its cursor when a hidden resize
                 // displaces rows. A saved pre-resize coordinate would undo it.
                 self.restore_attributes(saved);
+            } else if !save_primary {
+                self.buffer
+                    .move_to(i32::from(alt_cursor.row), i32::from(alt_cursor.column));
             }
             self.saved[1] = None;
         }
@@ -774,3 +776,80 @@ fn is_combining(scalar: char) -> bool {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod round2_tests {
+    use super::*;
+    use crate::{codec::Encoding, parser::Parser, screen::Width};
+
+    fn run(term: &mut Terminal, bytes: &[u8]) {
+        let mut parser = Parser::new(Encoding::Utf8).unwrap();
+        let mut budget = Budget::default();
+        let mut handle = |event| {
+            term.apply(event, &mut budget).unwrap();
+        };
+        for &byte in bytes {
+            parser.push(byte, &mut handle).unwrap();
+        }
+        parser.flush_text(&mut handle).unwrap();
+    }
+
+    #[test]
+    fn backspace_on_wrap_pending_moves_left_and_avoids_continuation() {
+        let mut term = Terminal::new(Size::new(2, 4).unwrap(), 0).unwrap();
+        run(&mut term, b"abcd");
+        assert!(term.buffer().wrap_pending());
+        assert_eq!(term.buffer().cursor(), Cursor { row: 0, column: 3 });
+        run(&mut term, b"\x08");
+        assert!(!term.buffer().wrap_pending());
+        assert_eq!(term.buffer().cursor(), Cursor { row: 0, column: 2 });
+
+        // Wide character ending at right margin: cursor must land on Wide cell, not Continuation
+        let mut wide = Terminal::new(Size::new(2, 4).unwrap(), 0).unwrap();
+        run(&mut wide, "ab漢".as_bytes());
+        assert!(wide.buffer().wrap_pending());
+        run(&mut wide, b"\x08");
+        assert!(!wide.buffer().wrap_pending());
+        let cursor = wide.buffer().cursor();
+        assert_eq!(cursor, Cursor { row: 0, column: 2 });
+        assert_ne!(
+            wide.buffer().cell(cursor.row, cursor.column).unwrap().width,
+            Width::Continuation
+        );
+    }
+
+    #[test]
+    fn ech_ich_dch_clear_wrap_pending() {
+        for seq in [b"\x1b[1X".as_slice(), b"\x1b[1@".as_slice(), b"\x1b[1P".as_slice()] {
+            let mut term = Terminal::new(Size::new(2, 4).unwrap(), 0).unwrap();
+            run(&mut term, b"abcd");
+            assert!(term.buffer().wrap_pending());
+            run(&mut term, seq);
+            assert!(!term.buffer().wrap_pending());
+        }
+    }
+
+    #[test]
+    fn alternate_resets_margins_and_1047_copies_cursor_back() {
+        let mut term = Terminal::new(Size::new(5, 8).unwrap(), 0).unwrap();
+        run(&mut term, b"\x1b[2;4r");
+        assert_eq!(term.buffer().margins(), (1, 3));
+        run(&mut term, b"\x1b[?1047h");
+        assert_eq!(term.buffer().margins(), (0, 4));
+        run(&mut term, b"\x1b[4;6H\x1b[?1047l");
+        assert_eq!(term.buffer().cursor(), Cursor { row: 3, column: 5 });
+        assert_eq!(term.buffer().margins(), (1, 3));
+    }
+
+    #[test]
+    fn deccolm_resets_margins_and_origin_mode() {
+        let mut term = Terminal::new(Size::new(5, 8).unwrap(), 0).unwrap();
+        run(&mut term, b"\x1b[2;4r\x1b[?6h");
+        assert_eq!(term.buffer().margins(), (1, 3));
+        assert!(term.modes().origin);
+        run(&mut term, b"\x1b[?3h");
+        assert_eq!(term.buffer().margins(), (0, 4));
+        assert!(!term.modes().origin);
+        assert_eq!(term.buffer().cursor(), Cursor { row: 0, column: 0 });
+    }
+}

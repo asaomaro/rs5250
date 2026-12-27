@@ -5,7 +5,9 @@ import { systemsStore } from "../stores/systems.js";
 import { hostCredentialsStore } from "../stores/hostCredentials.js";
 import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
 import {
+  HostApiError,
   decodeBase64Bytes,
+  decodeBase64Utf8,
   decodeSpoolPages,
   isHostApiCancelled,
   nativeHostApi
@@ -91,6 +93,41 @@ const previewHtml = ref("");
 const { busy: contentLoading, run: runContent } = useDelayedLoading();
 const contentError = ref("");
 
+interface SpoolWaitingMessage {
+  messageId?: string;
+  text: string;
+  defaultReply?: string;
+  messageType?: number;
+  severity?: number;
+}
+interface SpoolAttributesView {
+  format?: string;
+  availableBytes?: number;
+  jobCcsid?: number;
+}
+const waitingMsg = ref<SpoolWaitingMessage | undefined>();
+const msgReply = ref("");
+const msgNotice = ref("");
+const spoolAttrs = ref<SpoolAttributesView | undefined>();
+
+function isMessageWait(r: SpoolRow | undefined): boolean {
+  if (!r) return false;
+  const s = r.status.toUpperCase();
+  return s.includes("MSGW") || s.includes("MESSAGE");
+}
+
+function isNonFallbackError(err: unknown): boolean {
+  if (!(err instanceof HostApiError)) return false;
+  return (
+    err.status === 401 ||
+    err.status === 403 ||
+    err.status === 422 ||
+    err.status === 504 ||
+    err.code === "HOST_REJECTED" ||
+    err.code === "HOST_TIMEOUT"
+  );
+}
+
 /**
  * 進行中の要求を識別する通し番号。**古い応答に新しい表示を上書きさせないため**。
  *
@@ -173,6 +210,10 @@ async function load(): Promise<void> {
   pages.value = [];
   previewHtml.value = "";
   contentError.value = "";
+  waitingMsg.value = undefined;
+  msgReply.value = "";
+  msgNotice.value = "";
+  spoolAttrs.value = undefined;
   clearColWidths();
   const seq = ++listSeq;
   await run(async () => {
@@ -183,14 +224,15 @@ async function load(): Promise<void> {
         {
           ...(fUser.value.trim() ? { user: fUser.value.trim() } : {}),
           ...(outq && outqLib ? { output_queue: outq, output_queue_library: outqLib } : {}),
+          ...(fStatus.value ? { status: fStatus.value } : {}),
           ...(fFormType.value.trim() ? { form_type: fFormType.value.trim() } : {}),
           ...(fUserData.value.trim() ? { user_data: fUserData.value.trim() } : {}),
           max_entries: 200
-        },
+        } as Parameters<typeof nativeHostApi.listSpools>[2] & { status?: string },
         controller.signal
       );
       if (seq !== listSeq) return;
-      let mapped: SpoolRow[] = data.entries.map((e) => ({
+      rows.value = data.entries.map((e) => ({
         jobName: e.job_name,
         jobUser: e.job_user,
         jobNumber: e.job_number,
@@ -207,11 +249,6 @@ async function load(): Promise<void> {
         timeOpened: e.created_time,
         size: e.size_bytes
       }));
-      if (fStatus.value) {
-        const wanted = fStatus.value.replace(/^\*/, "").toUpperCase();
-        mapped = mapped.filter((r) => r.status.toUpperCase().includes(wanted));
-      }
-      rows.value = mapped;
       truncated.value = data.completion !== "complete";
     } catch (e) {
       if (seq !== listSeq || isHostApiCancelled(e)) return;
@@ -261,6 +298,10 @@ async function select(r: SpoolRow): Promise<void> {
   contentError.value = "";
   pages.value = [];
   previewHtml.value = "";
+  waitingMsg.value = undefined;
+  msgReply.value = "";
+  msgNotice.value = "";
+  spoolAttrs.value = undefined;
   contentController?.abort();
   const controller = new AbortController();
   contentController = controller;
@@ -268,6 +309,31 @@ async function select(r: SpoolRow): Promise<void> {
   const seq = ++contentSeq;
   await runContent(async () => {
     try {
+      if (isMessageWait(r)) {
+        try {
+          const msgRes = await (nativeHostApi as any).spoolMessage(
+            props.system!,
+            credentials,
+            spoolIdentityOf(r),
+            controller.signal
+          );
+          if (seq !== contentSeq) return;
+          if (msgRes?.has_message) {
+            waitingMsg.value = {
+              ...(msgRes.message_id ? { messageId: msgRes.message_id } : {}),
+              text: msgRes.text ?? "",
+              ...(msgRes.default_reply !== undefined ? { defaultReply: msgRes.default_reply } : {}),
+              ...(msgRes.message_type !== undefined ? { messageType: msgRes.message_type } : {}),
+              ...(msgRes.severity !== undefined ? { severity: msgRes.severity } : {})
+            };
+            msgReply.value = msgRes.default_reply ?? "";
+          }
+        } catch (msgErr) {
+          if (seq !== contentSeq || isHostApiCancelled(msgErr)) return;
+          contentError.value =
+            msgErr instanceof Error ? msgErr.message : `応答待ちメッセージの取得に失敗しました: ${String(msgErr)}`;
+        }
+      }
       try {
         const htmlRes = await nativeHostApi.spoolHtml(
           props.system!,
@@ -282,20 +348,16 @@ async function select(r: SpoolRow): Promise<void> {
         }
       } catch (htmlErr) {
         if (seq !== contentSeq || isHostApiCancelled(htmlErr)) return;
+        if (isNonFallbackError(htmlErr)) {
+          throw htmlErr;
+        }
         // Fall back to raw spool read if HTML rendering is unavailable.
       }
       const data = await nativeHostApi.readSpool(
         props.system!,
         credentials,
         {
-          spool_name: r.fileName,
-          spool_number: r.fileNumber,
-          job_name: r.jobName,
-          job_user: r.jobUser,
-          job_number: r.jobNumber,
-          system_name: r.systemName,
-          created_date: r.dateOpened,
-          created_time: r.timeOpened,
+          ...spoolIdentityOf(r),
           max_bytes: DEFAULT_SPOOL_MAX_BYTES
         },
         controller.signal
@@ -323,7 +385,7 @@ const selectedText = computed(() =>
     .join("\n" + "─".repeat(20) + " (改ページ) " + "─".repeat(20) + "\n")
 );
 
-function spoolTargetOf(r: SpoolRow) {
+function spoolIdentityOf(r: SpoolRow) {
   return {
     spool_name: r.fileName,
     spool_number: r.fileNumber,
@@ -332,10 +394,99 @@ function spoolTargetOf(r: SpoolRow) {
     job_number: r.jobNumber,
     system_name: r.systemName,
     created_date: r.dateOpened,
-    created_time: r.timeOpened,
+    created_time: r.timeOpened
+  };
+}
+
+function spoolTargetOf(r: SpoolRow) {
+  return {
+    ...spoolIdentityOf(r),
     max_bytes: DEFAULT_SPOOL_MAX_BYTES,
     ...(spoolCcsid.value !== undefined ? { ccsid: spoolCcsid.value } : {})
   };
+}
+
+/** 選択中スプールの属性を取得する（Rust `POST /api/host/spool/attributes`）。 */
+async function loadAttributes(): Promise<void> {
+  const r = selected.value;
+  if (!r || !props.system) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    contentError.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  contentError.value = "";
+  contentController?.abort();
+  const controller = new AbortController();
+  contentController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  const seq = ++contentSeq;
+  await runContent(async () => {
+    try {
+      const res = await (nativeHostApi as any).spoolAttributes(
+        props.system!,
+        credentials,
+        spoolIdentityOf(r),
+        controller.signal
+      );
+      if (seq !== contentSeq) return;
+      spoolAttrs.value = {
+        ...(res?.format !== undefined ? { format: res.format } : {}),
+        ...(res?.available_bytes !== undefined ? { availableBytes: res.available_bytes } : {}),
+        ...(res?.job_ccsid !== undefined ? { jobCcsid: res.job_ccsid } : {})
+      };
+    } catch (e) {
+      if (seq !== contentSeq || isHostApiCancelled(e)) return;
+      contentError.value = e instanceof Error ? e.message : `属性の取得に失敗しました: ${String(e)}`;
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (contentController === controller) contentController = undefined;
+    }
+  });
+}
+
+/** 選択中スプールの応答待ちメッセージへ応答する（Rust `POST /api/host/spool/answer`）。 */
+async function answerWaitingMessage(): Promise<void> {
+  const r = selected.value;
+  const reply = msgReply.value.trim();
+  if (!r || !props.system || !reply) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    contentError.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  contentError.value = "";
+  msgNotice.value = "";
+  contentController?.abort();
+  const controller = new AbortController();
+  contentController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  const seq = ++contentSeq;
+  await runContent(async () => {
+    try {
+      await (nativeHostApi as any).spoolAnswer(
+        props.system!,
+        credentials,
+        { ...spoolIdentityOf(r), reply },
+        controller.signal
+      );
+      if (seq !== contentSeq) return;
+      waitingMsg.value = undefined;
+      msgReply.value = "";
+      msgNotice.value = "応答を送信しました";
+      void load();
+    } catch (e) {
+      if (seq !== contentSeq || isHostApiCancelled(e)) return;
+      contentError.value = e instanceof Error ? e.message : `メッセージへの応答に失敗しました: ${String(e)}`;
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (contentController === controller) contentController = undefined;
+    }
+  });
 }
 
 /**
@@ -395,26 +546,52 @@ async function spoolAction(kind: "hold" | "release" | "delete"): Promise<void> {
     return;
   }
   contentError.value = "";
+  contentController?.abort();
+  const controller = new AbortController();
+  contentController = controller;
+  hostCredentialsStore.trackAbort(controller);
   await runContent(async () => {
     try {
       if (kind === "delete") {
-        await nativeHostApi.spoolDelete(props.system!, credentials, spoolTargetOf(r));
+        await nativeHostApi.spoolDelete(props.system!, credentials, spoolTargetOf(r), controller.signal);
         selected.value = undefined;
         pages.value = [];
         previewHtml.value = "";
+        waitingMsg.value = undefined;
+        spoolAttrs.value = undefined;
       } else {
-        await nativeHostApi.hostAction(props.system!, credentials, {
-          action: kind === "hold" ? "hold_spool" : "release_spool",
-          job_name: r.jobName,
-          job_user: r.jobUser,
-          job_number: r.jobNumber,
-          spool_name: r.fileName,
-          spool_number: r.fileNumber
-        });
+        const res = await nativeHostApi.hostAction(
+          props.system!,
+          credentials,
+          {
+            action: kind === "hold" ? "hold_spool" : "release_spool",
+            job_name: r.jobName,
+            job_user: r.jobUser,
+            job_number: r.jobNumber,
+            spool_name: r.fileName,
+            spool_number: r.fileNumber
+          },
+          controller.signal
+        );
+        if (res.return_code !== 0) {
+          const detail = res.messages
+            .flatMap((m) => m.fields_base64.map(decodeBase64Utf8))
+            .map((s) => s.replace(/[\u0000-\u001f]+/g, " ").trim())
+            .filter(Boolean)
+            .join(" / ");
+          contentError.value = detail
+            ? `スプール操作に失敗しました (RC=${res.return_code}): ${detail}`
+            : `スプール操作に失敗しました (RC=${res.return_code})`;
+          return;
+        }
       }
       void load();
     } catch (e) {
+      if (isHostApiCancelled(e)) return;
       contentError.value = e instanceof Error ? e.message : `スプール操作に失敗しました: ${String(e)}`;
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (contentController === controller) contentController = undefined;
     }
   });
 }
@@ -556,6 +733,9 @@ onMounted(() => {
           @click="split.toggleMaximize()">
           {{ split.maximized.value ? "◱ 元に戻す" : "⛶ 最大化" }}
         </button>
+        <button :disabled="contentLoading" @click="loadAttributes">
+          属性
+        </button>
         <button :disabled="contentLoading" @click="download('pdf')">
           PDF
         </button>
@@ -572,6 +752,29 @@ onMounted(() => {
           削除
         </button>
       </div>
+      <div v-if="spoolAttrs" class="spool-meta">
+        <span v-if="spoolAttrs.format">形式: {{ spoolAttrs.format }}</span>
+        <span v-if="spoolAttrs.availableBytes !== undefined">サイズ: {{ spoolAttrs.availableBytes }} バイト</span>
+        <span v-if="spoolAttrs.jobCcsid !== undefined">ジョブ CCSID: {{ spoolAttrs.jobCcsid }}</span>
+      </div>
+      <div v-if="waitingMsg" class="spool-msgw">
+        <div class="spool-msgw-text">
+          <strong v-if="waitingMsg.messageId">{{ waitingMsg.messageId }}</strong>
+          <span v-if="waitingMsg.severity !== undefined" class="muted">(重大度 {{ waitingMsg.severity }})</span>
+          <span>{{ waitingMsg.text }}</span>
+        </div>
+        <div class="spool-msgw-reply">
+          <input
+            v-model="msgReply"
+            type="text"
+            size="16"
+            :placeholder="waitingMsg.defaultReply ? `既定: ${waitingMsg.defaultReply}` : '応答を入力'"
+            @keyup.enter="answerWaitingMessage"
+          />
+          <button :disabled="contentLoading || !msgReply.trim()" @click="answerWaitingMessage">応答</button>
+        </div>
+      </div>
+      <p v-if="msgNotice" class="muted">{{ msgNotice }}</p>
       <p v-if="contentError" class="error">{{ contentError }}</p>
       <pre v-else-if="contentLoading" class="muted">読み込んでいます…</pre>
       <iframe
@@ -680,6 +883,40 @@ tbody tr.sel { background: var(--accent-soft); }
   background: #fff;
 }
 .muted { color: var(--muted); font-size: 12px; }
+.spool-meta {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 2px 0 6px;
+  flex: none;
+}
+.spool-msgw {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--card);
+  font-size: 12px;
+  flex: none;
+}
+.spool-msgw-text {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.spool-msgw-reply {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
 .truncated { color: var(--muted); font-size: 12px; margin: 0 0 6px; }
 .error { color: #c62828; }
 .empty { color: var(--muted); text-align: center; }

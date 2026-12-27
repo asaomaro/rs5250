@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     application::access::Access,
-    printer::pdf::render_scs_pdf,
+    printer::pdf::{PdfOptions, render_scs_pdf_with_options},
     settings::{Identifier, SCS_LIMITS},
 };
 use axum::{
@@ -940,6 +940,10 @@ struct SpoolTargetRequest {
     max_bytes: Option<usize>,
     #[serde(default)]
     ccsid: Option<u32>,
+    #[serde(default)]
+    pub page_size: Option<String>,
+    #[serde(default)]
+    pub font_size: Option<f32>,
 }
 
 fn build_spool_id(req: &SpoolTargetRequest) -> Result<SpoolId, HostApiError> {
@@ -1112,8 +1116,12 @@ pub(in crate::application) async fn spool_pdf(
             let decoded = decoder
                 .decode_with_status(raw)
                 .map_err(|_| ApiError::Unavailable)?;
-            let pdf_bytes =
-                render_scs_pdf(&decoded.pages).map_err(|_| ApiError::Unavailable)?;
+            let opts = PdfOptions {
+                page_size: req.page_size.clone(),
+                font_size: req.font_size,
+            };
+            let pdf_bytes = render_scs_pdf_with_options(&decoded.pages, &opts)
+                .map_err(|_| ApiError::Unavailable)?;
             Ok(SpoolPdfResponse {
                 pdf_base64: base64::encode(&pdf_bytes),
                 pages: decoded.pages.len(),
@@ -1487,7 +1495,7 @@ fn build_action_command(req: &HostActionRequest) -> Result<String, HostApiError>
             .ok_or(ApiError::BadRequest)
             .and_then(|n| ObjectName::new(&n.to_ascii_uppercase()).map_err(|_| ApiError::BadRequest))?;
         let raw_type = req.object_type.as_deref().ok_or(ApiError::BadRequest)?;
-        let stripped = raw_type.strip_prefix('*').ok_or(ApiError::BadRequest)?;
+        let stripped = raw_type.strip_prefix('*').unwrap_or(raw_type);
         if stripped.is_empty()
             || stripped.len() > 10
             || !stripped.bytes().all(|b| b.is_ascii_alphanumeric())
@@ -2768,16 +2776,24 @@ fn dbmon_record_label(record_id: i32) -> &'static str {
         1000 => "SQL Statement",
         3000 => "Table Scan",
         3001 => "Index Scan",
-        3002 => "Index Probe",
+        3002 => "Index Created",
         3003 => "Sort / Temporary Index",
         3004 => "Temporary Table",
         3005 => "Table Probe",
-        3006 => "Access Path",
-        3007 => "Optimizer Info",
+        3006 => "Access Plan Rebuilt",
+        3007 => "Optimizer Timed Out",
+        3008 => "Subquery Processing",
         3010 => "Host Variables",
         3014 => "Generic Plan",
-        3018 => "Plan Cache Summary",
-        3019 => "Execution Summary",
+        3015 => "Statistics Information",
+        3018 => "Monitor Header",
+        3019 => "Rows Retrieved",
+        3020 => "Index Advised",
+        3021 => "Bitmap Created",
+        3023 => "Temp Hash Table Created",
+        3025 => "Distinct Processing",
+        3026 => "Set Operation",
+        3028 => "Grouping",
         _ => "Monitor Record",
     }
 }
@@ -4878,16 +4894,55 @@ mod tests {
             build_action_command(&req).ok().as_deref(),
             Some("DLTOBJ OBJ(MYLIB/TESTFILE) OBJTYPE(*FILE)")
         );
-        let bad = HostActionRequest {
-            object_type: Some("*FILE) PWRDWNSYS".into()),
+        // Both "*PGM" and "PGM" (with or without leading '*') must be accepted.
+        let with_star = HostActionRequest {
+            object_type: Some("*PGM".into()),
             ..req
         };
+        assert_eq!(
+            build_action_command(&with_star).ok().as_deref(),
+            Some("DLTOBJ OBJ(MYLIB/TESTFILE) OBJTYPE(*PGM)")
+        );
+        let without_star = HostActionRequest {
+            object_type: Some("PGM".into()),
+            ..with_star
+        };
+        assert_eq!(
+            build_action_command(&without_star).ok().as_deref(),
+            Some("DLTOBJ OBJ(MYLIB/TESTFILE) OBJTYPE(*PGM)")
+        );
+        let bad = HostActionRequest {
+            object_type: Some("*FILE) PWRDWNSYS".into()),
+            ..without_star
+        };
         assert!(build_action_command(&bad).is_err());
+        let bad_no_star = HostActionRequest {
+            object_type: Some("PGM) PWRDWNSYS".into()),
+            ..bad
+        };
+        assert!(build_action_command(&bad_no_star).is_err());
     }
 
     #[test]
     fn quote_cl_string_escapes_single_quotes_and_rejects_controls() {
         assert_eq!(quote_cl_string("it's ok").ok().as_deref(), Some("'it''s ok'"));
         assert!(quote_cl_string("bad\nline").is_err());
+    }
+
+    #[test]
+    fn dbmon_record_labels_match_ibmi_qqrid() {
+        assert_eq!(dbmon_record_label(3002), "Index Created");
+        assert_eq!(dbmon_record_label(3006), "Access Plan Rebuilt");
+        assert_eq!(dbmon_record_label(3007), "Optimizer Timed Out");
+        assert_eq!(dbmon_record_label(3008), "Subquery Processing");
+        assert_eq!(dbmon_record_label(3015), "Statistics Information");
+        assert_eq!(dbmon_record_label(3018), "Monitor Header");
+        assert_eq!(dbmon_record_label(3019), "Rows Retrieved");
+        assert_eq!(dbmon_record_label(3020), "Index Advised");
+        assert_eq!(dbmon_record_label(3021), "Bitmap Created");
+        assert_eq!(dbmon_record_label(3023), "Temp Hash Table Created");
+        assert_eq!(dbmon_record_label(3025), "Distinct Processing");
+        assert_eq!(dbmon_record_label(3026), "Set Operation");
+        assert_eq!(dbmon_record_label(3028), "Grouping");
     }
 }

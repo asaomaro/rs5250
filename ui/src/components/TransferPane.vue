@@ -216,16 +216,27 @@ async function upload(): Promise<void> {
         {
           library: library.value.trim().toUpperCase(),
           table: file.value.trim().toUpperCase(),
-          csv: rawCsv.value
+          csv: rawCsv.value,
+          empty_as_null: emptyAsNull.value
         },
         controller.signal
       );
+      const uploadRes = data as typeof data & {
+        uncertain_range?: { start: number; end: number };
+        error?: { message?: string };
+      };
+      const uncertainRange = uploadRes.uncertain_range
+        ? { from: uploadRes.uncertain_range.start, to: uploadRes.uncertain_range.end }
+        : undefined;
+      const errorMessage = uploadRes.error?.message;
       result.value = {
-        committedRows: data.committed_rows,
-        batchSize: Math.max(data.committed_rows, 1),
+        committedRows: uploadRes.committed_rows,
+        ...(uncertainRange ? { uncertainRange } : {}),
+        ...(errorMessage ? { error: errorMessage } : {}),
+        batchSize: Math.max(uploadRes.committed_rows, 1),
         ms: Date.now() - started
       };
-      phase.value = "done";
+      phase.value = uploadRes.error || uploadRes.uncertain_range ? "partial" : "done";
     } catch (e) {
       if (isHostApiCancelled(e)) {
         phase.value = "preview";
@@ -453,10 +464,10 @@ function rejectionWhere(r: Rejection): string {
               </span>
               <span v-else>確実に書き込まれた行はありません</span>
             </li>
-            <li>
+            <li v-if="result.uncertainRange">
               <span class="where">不明</span>
               <span>
-                {{ result.uncertainRange!.from }} 〜 {{ result.uncertainRange!.to }} 行目は
+                {{ result.uncertainRange.from }} 〜 {{ result.uncertainRange.to }} 行目は
                 書けたかどうか分かりません
               </span>
             </li>

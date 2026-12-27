@@ -19,7 +19,7 @@ export type {
   PlanCapture,
   IndexAdvice
 } from "@ts5250/hostserver";
-import type { PlanCapture, PlanNode, PlanNodeKind, QueryPlan } from "@ts5250/hostserver";
+import type { IndexAdvice, PlanCapture, PlanNode, PlanNodeKind, QueryPlan } from "@ts5250/hostserver";
 import { hostCredentialsStore } from "./stores/hostCredentials.js";
 import { nativeHostApi, type HostPlanDetailView, type HostPlanNodeView } from "./native/host-api.js";
 
@@ -86,6 +86,14 @@ function splitQualifiedTable(raw: string): { schema: string; name: string } {
   return { schema: "", name: raw };
 }
 
+function splitQualifiedIndex(raw: string): { schema?: string; name: string } {
+  const parts = raw.split(/[./]/);
+  if (parts.length >= 2) {
+    return { schema: parts[0]!, name: parts.slice(1).join(".") };
+  }
+  return { name: raw };
+}
+
 function toPlanNode(n: HostPlanNodeView, idx: number): PlanNode {
   const kind = recordKindOf(n.record_id);
   const category =
@@ -95,20 +103,59 @@ function toPlanNode(n: HostPlanNodeView, idx: number): PlanNode {
   const attributes: PlanNode["attributes"] = [
     { label: "記録種別 (QQRID)", value: String(n.record_id), column: "QQRID" }
   ];
-  if (n.table) {
-    attributes.push({ label: "対象表", value: n.table, group: "表・索引" });
+  const tableRaw = n.table ?? n.base_table ?? n.query_table;
+  const indexRaw = n.index_name ?? n.index_used;
+  const estimatedMs = n.estimated_time_ms ?? n.estimated_processing_time;
+  const joinPosition = n.join_position !== undefined && n.join_position > 0 ? n.join_position : undefined;
+
+  if (n.table) attributes.push({ label: "対象表", value: n.table, group: "表・索引" });
+  if (n.base_table && n.base_table !== n.table) {
+    attributes.push({ label: "基底表", value: n.base_table, group: "表・索引" });
   }
+  if (n.query_table && n.query_table !== n.table && n.query_table !== n.base_table) {
+    attributes.push({ label: "クエリ表", value: n.query_table, group: "表・索引" });
+  }
+  if (n.index_name) attributes.push({ label: "索引名", value: n.index_name, group: "表・索引" });
+  if (n.index_used && n.index_used !== n.index_name) {
+    attributes.push({ label: "使用索引", value: n.index_used, group: "表・索引" });
+  }
+  if (n.operation) attributes.push({ label: "操作", value: n.operation, group: "操作" });
   if (n.estimated_rows !== undefined) {
     attributes.push({ label: "推定行数", value: String(n.estimated_rows), group: "見積もり" });
   }
+  if (n.total_rows !== undefined) {
+    attributes.push({ label: "総行数", value: String(n.total_rows), group: "見積もり" });
+  }
+  if (n.estimated_time_ms !== undefined) {
+    attributes.push({ label: "推定時間 (ms)", value: String(n.estimated_time_ms), group: "見積もり" });
+  } else if (n.estimated_processing_time !== undefined) {
+    attributes.push({ label: "推定処理時間", value: String(n.estimated_processing_time), group: "見積もり" });
+  }
+  if (n.estimated_cost !== undefined) {
+    attributes.push({ label: "推定コスト", value: String(n.estimated_cost), group: "見積もり" });
+  }
+  if (n.reason_code) attributes.push({ label: "理由コード", value: n.reason_code, group: "理由" });
+  if (joinPosition !== undefined) {
+    attributes.push({ label: "結合位置", value: String(joinPosition), group: "結合" });
+  }
+  if (n.index_advised) attributes.push({ label: "助言索引", value: n.index_advised, group: "助言" });
+  if (n.index_advised_columns) {
+    attributes.push({ label: "助言キー列", value: n.index_advised_columns, group: "助言" });
+  }
+
   return {
     id: `1-${idx + 1}`,
     kind,
     category,
     recordType: n.record_id,
     label: n.label,
-    ...(n.table ? { table: splitQualifiedTable(n.table) } : {}),
+    ...(tableRaw ? { table: splitQualifiedTable(tableRaw) } : {}),
+    ...(indexRaw ? { index: splitQualifiedIndex(indexRaw) } : {}),
+    ...(n.total_rows !== undefined ? { totalRows: n.total_rows } : {}),
     ...(n.estimated_rows !== undefined ? { estimatedRows: n.estimated_rows } : {}),
+    ...(estimatedMs !== undefined ? { estimatedMs } : {}),
+    ...(n.reason_code ? { reasonCode: n.reason_code } : {}),
+    ...(joinPosition !== undefined ? { joinPosition } : {}),
     attributes
   };
 }
@@ -119,19 +166,52 @@ function detailToQueryPlan(detail: HostPlanDetailView, captured: PlanCapture): Q
   const unknownRecordTypes = Array.from(
     new Set(nodes.filter((n) => n.kind === "other").map((n) => n.recordType))
   ).sort((a, b) => a - b);
+
+  const indexSet = new Set<string>();
+  const advice: IndexAdvice[] = [];
+  let maxEstimatedMs: number | undefined;
+
+  for (const n of detail.nodes) {
+    const idxName = n.index_name ?? n.index_used;
+    if (idxName) indexSet.add(idxName);
+    const estMs = n.estimated_time_ms ?? n.estimated_processing_time;
+    if (estMs !== undefined && (maxEstimatedMs === undefined || estMs > maxEstimatedMs)) {
+      maxEstimatedMs = estMs;
+    }
+    const keyColumns = n.index_advised_columns?.trim() || n.index_advised?.trim();
+    if (keyColumns) {
+      const tableRaw = n.table ?? n.base_table ?? n.query_table ?? "";
+      const table = splitQualifiedTable(tableRaw);
+      const qualifiedTable = table.schema ? `${table.schema}.${table.name}` : table.name;
+      const idxBase = table.name ? `${table.name}_IDX` : "ADVISED_IDX";
+      const createStatement = qualifiedTable
+        ? `CREATE INDEX ${table.schema ? `${table.schema}.` : ""}${idxBase} ON ${qualifiedTable} (${keyColumns})`
+        : "";
+      advice.push({
+        table,
+        keyColumns,
+        createStatement,
+        ...(n.reason_code ? { reasonCode: n.reason_code } : {}),
+        ...(n.total_rows !== undefined ? { totalRows: n.total_rows } : {})
+      });
+    }
+  }
+
+  const indexes = Array.from(indexSet);
   return {
     statement: detail.statement,
     captured,
     at: new Date().toISOString(),
     blocks: [{ number: 1, nodes }],
-    advice: [],
+    advice,
     summary: {
       nodeCount: nodes.length,
       stepCount,
       blockCount: 1,
       tables: detail.tables,
-      indexes: [],
-      adviceCount: 0
+      indexes,
+      adviceCount: advice.length,
+      ...(maxEstimatedMs !== undefined ? { maxEstimatedMs } : {})
     },
     unknownRecordTypes
   };

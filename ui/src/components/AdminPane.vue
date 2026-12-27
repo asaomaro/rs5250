@@ -35,6 +35,7 @@ interface SessionRow {
   host: string;
   origin: string;
   connectedAt: string;
+  reservedBy?: string;
 }
 /**
  * **自分が開けるセッション**（`/api/sessions`。admin でも自分の分だけ）。
@@ -77,7 +78,8 @@ const rows = computed<SessionRow[]>(() => {
         kind: "display",
         host: o.host ?? "-",
         origin: o.origin ?? "-",
-        connectedAt: o.connectedAt ?? ""
+        connectedAt: o.connectedAt ?? "",
+        ...(o.reservedBy ? { reservedBy: o.reservedBy } : {})
       });
     }
   }
@@ -110,9 +112,14 @@ interface NativeAccountRow {
 
 interface NativeTerminalRow {
   handle: string;
+  id?: string;
+  kind?: "terminal" | "printer" | "watch" | string;
   label?: string;
   state?: string;
   protocol?: string;
+  owner?: string;
+  connected_at?: number;
+  reserved_by?: string | null;
 }
 
 interface NativeAuditEntry {
@@ -130,11 +137,15 @@ function mapTerminalRows(raw: unknown): SessionRow[] {
       ? ((raw as { sessions: NativeTerminalRow[] }).sessions)
       : [];
   return list.map((r) => ({
-    id: r.handle,
-    kind: r.protocol ?? "display",
+    id: r.handle || r.id || "",
+    kind: r.kind ?? r.protocol ?? "display",
+    ...(r.owner ? { owner: r.owner } : {}),
     host: r.label ?? "-",
     origin: r.state ?? "-",
-    connectedAt: ""
+    connectedAt: typeof r.connected_at === "number" && r.connected_at > 0
+      ? new Date(r.connected_at).toISOString()
+      : "",
+    ...(r.reserved_by ? { reservedBy: r.reserved_by } : {})
   }));
 }
 
@@ -160,7 +171,9 @@ async function refresh(): Promise<void> {
         sessionId: r.id,
         host: r.host,
         origin: r.origin,
+        connectedAt: r.connectedAt,
         ...(r.host && r.host !== "-" ? { name: r.host } : {}),
+        ...(r.reservedBy ? { reservedBy: r.reservedBy } : {}),
         viewers: 1
       }));
       const adminList = await api("/api/admin/sessions")
@@ -220,6 +233,7 @@ async function changeRole(username: string, role: "admin" | "user"): Promise<voi
       body: JSON.stringify({ role: role === "admin" ? "administrator" : "user" })
     });
     await refresh();
+    if (authStore.user?.username === username) await authStore.refresh();
     notice.value = `ユーザー「${username}」のロールを ${role} に変更しました`;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -251,6 +265,8 @@ async function submitResetPassword(username: string): Promise<void> {
     });
     resetTarget.value = null;
     resetPassword.value = "";
+    await refresh();
+    if (authStore.user?.username === username) await authStore.refresh();
     notice.value = `ユーザー「${username}」のパスワードを再設定しました`;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -315,7 +331,7 @@ function attach(id: string): void {
 
 async function terminate(id: string): Promise<void> {
   try {
-    const path = authStore.isAdmin
+    const path = authStore.isAdmin || !authStore.enabled
       ? `/api/admin/sessions/${encodeURIComponent(id)}`
       : `/api/terminals/${encodeURIComponent(id)}`;
     await api(path, { method: "DELETE" });
@@ -427,7 +443,7 @@ watch(view, refresh, { immediate: true });
             <td>{{ s.connectedAt ? new Date(s.connectedAt).toLocaleString() : "-" }}</td>
             <td>
               {{ ownOf(s.id)?.viewers ?? "-" }}
-              <span v-if="ownOf(s.id)?.reservedBy" class="resv">{{ ownOf(s.id)?.reservedBy }} が操作中</span>
+              <span v-if="ownOf(s.id)?.reservedBy || s.reservedBy" class="resv">{{ ownOf(s.id)?.reservedBy ?? s.reservedBy }} が操作中</span>
             </td>
             <td>
               <!-- **開くのは自分のものだけ**。他人の画面を開く導線は作らない -->

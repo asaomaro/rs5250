@@ -153,11 +153,18 @@ export async function send(
       opts.encoding === "ebcdic"
         ? { text: opts.data, text_ccsid: 37 }
         : { data_base64: encodePayload(opts.data, opts.encoding) };
+    const keyEnc = opts.keyEncoding ?? opts.encoding;
+    const keyPayload =
+      opts.key === undefined
+        ? {}
+        : keyEnc === "ebcdic"
+          ? { key_text: opts.key }
+          : { key_base64: encodePayload(opts.key, keyEnc) };
     await nativeHostApi.dtaqSend(system, credentials, {
       library: library.trim().toUpperCase(),
       name: name.trim().toUpperCase(),
       ...payload,
-      ...(opts.key !== undefined ? { key_base64: encodePayload(opts.key, opts.keyEncoding ?? opts.encoding) } : {})
+      ...keyPayload
     });
   } catch (e) {
     rethrowHost(e);
@@ -210,7 +217,7 @@ export async function receive(
             bytes: res.data_base64 !== undefined ? (decodeBase64Bytes(res.data_base64)?.length ?? 0) : res.text.length
           }
         : decodePayload(res.data_base64 ?? "", encoding);
-    const senderInfo = res.sender_id_base64 ? decodeBase64Utf8(res.sender_id_base64) : undefined;
+    const senderInfo = res.sender_id ?? (res.sender_id_base64 ? decodeBase64Utf8(res.sender_id_base64) : undefined);
     return {
       entry: {
         data: decoded.data,

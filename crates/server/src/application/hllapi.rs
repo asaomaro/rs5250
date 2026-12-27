@@ -6,7 +6,7 @@
 
 use super::{Api, access::Access, decode_with_limit, json};
 use crate::{
-    authority::Principal,
+    authority::{GrantId, Principal},
     settings::Actor,
     terminal::{DisplayProtocol, Publication, RegisteredTerminal, SavedAction, Tn3270Action},
 };
@@ -19,7 +19,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -98,6 +98,8 @@ struct UserState {
     active: Option<char>,
     connections: HashMap<char, Connection>,
     parms: SessionParms,
+    had_grant: bool,
+    grants: HashSet<GrantId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,6 +151,31 @@ impl State {
         }
     }
 
+    pub fn retire_grants(&self, ids: &[GrantId]) {
+        if ids.is_empty() {
+            return;
+        }
+        let retired_owners: Vec<String> = {
+            let Ok(mut guard) = self.users.lock() else {
+                return;
+            };
+            let mut removed = Vec::new();
+            guard.retain(|owner, user| {
+                user.grants.retain(|g| !ids.contains(g));
+                if user.had_grant && user.grants.is_empty() {
+                    removed.push(owner.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+            removed
+        };
+        for owner in retired_owners {
+            let _ = self.release_all_for(&owner);
+        }
+    }
+
     fn is_reserved_by_other(&self, handle: &str, owner_key: &str) -> bool {
         self.reservations
             .lock()
@@ -170,18 +197,29 @@ impl State {
         Ok(())
     }
 
-    fn release(&self, handle: &str, owner_key: &str) {
+    fn release(&self, handle: &str, owner_key: &str) -> bool {
         if let Ok(mut guard) = self.reservations.lock()
             && guard.get(handle).is_some_and(|holder| holder == owner_key)
         {
             guard.remove(handle);
+            return true;
         }
+        false
     }
 
-    fn release_all_for(&self, owner_key: &str) {
+    fn release_all_for(&self, owner_key: &str) -> Vec<String> {
+        let mut released = Vec::new();
         if let Ok(mut guard) = self.reservations.lock() {
-            guard.retain(|_, holder| holder != owner_key);
+            guard.retain(|handle, holder| {
+                if holder == owner_key {
+                    released.push(handle.clone());
+                    false
+                } else {
+                    true
+                }
+            });
         }
+        released
     }
 }
 
@@ -306,6 +344,47 @@ struct ScreenView {
     chars: Vec<Option<char>>,
     tn5250_fields: Option<Vec<FieldSpec>>,
     tn3270_fields: Vec<Tn3270Field>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FieldInfo {
+    start: usize,
+    len: usize,
+    protected: bool,
+}
+
+impl FieldInfo {
+    fn contains(self, pos: usize, total: usize) -> bool {
+        if self.len == 0 || total == 0 || pos >= total {
+            return false;
+        }
+        let offset = (pos + total - (self.start % total)) % total;
+        offset < self.len
+    }
+}
+
+impl ScreenView {
+    fn fields(&self) -> Vec<FieldInfo> {
+        if let Some(fields) = self.tn5250_fields.as_deref() {
+            fields
+                .iter()
+                .map(|f| FieldInfo {
+                    start: f.start,
+                    len: f.len,
+                    protected: f.ffw.bypass(),
+                })
+                .collect()
+        } else {
+            self.tn3270_fields
+                .iter()
+                .map(|f| FieldInfo {
+                    start: f.start,
+                    len: f.len,
+                    protected: f.protected,
+                })
+                .collect()
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -563,6 +642,7 @@ fn parse_send_keys_3270(input: &str) -> Option<Vec<SavedAction>> {
         let action = match code {
             'E' => Tn3270Action::Aid { key: "Enter".to_owned() },
             'C' => Tn3270Action::Aid { key: "Clear".to_owned() },
+            'R' => Tn3270Action::Key { key: "reset".to_owned() },
             'T' => Tn3270Action::Key { key: "tab".to_owned() },
             'B' => Tn3270Action::Key { key: "back_tab".to_owned() },
             'F' => Tn3270Action::Key { key: "erase_eof".to_owned() },
@@ -577,6 +657,16 @@ fn parse_send_keys_3270(input: &str) -> Option<Vec<SavedAction>> {
             'Z' => Tn3270Action::Key { key: "right".to_owned() },
             'U' => Tn3270Action::Key { key: "up".to_owned() },
             'V' => Tn3270Action::Key { key: "down".to_owned() },
+            'A' => {
+                if chars.next()? != '@' {
+                    return None;
+                }
+                match chars.next()? {
+                    'Q' => Tn3270Action::Aid { key: "SysReq".to_owned() },
+                    'R' => Tn3270Action::Aid { key: "Attn".to_owned() },
+                    _ => return None,
+                }
+            }
             'x' => Tn3270Action::Aid { key: "PA1".to_owned() },
             'y' => Tn3270Action::Aid { key: "PA2".to_owned() },
             'z' => Tn3270Action::Aid { key: "PA3".to_owned() },
@@ -609,13 +699,6 @@ fn user_parms(state: &State, owner_key: &str) -> SessionParms {
         .ok()
         .and_then(|guard| guard.get(owner_key).map(|u| u.parms.clone()))
         .unwrap_or_default()
-}
-
-fn current_display(entry: &RegisteredTerminal) -> Option<(Arc<DisplayUpdate>, u64)> {
-    match entry.publication().ok()? {
-        Some(Publication::Open(_, Some((display, version)), _)) => Some((display, version)),
-        _ => None,
-    }
 }
 
 /// Project only masked `PublicScreen` cells into flat cell characters (`rows * cols` slots).
@@ -695,6 +778,8 @@ async fn dispatch(
                 return HllapiResponse::code(HRC_SYSTEM_ERROR);
             };
             let user = guard.entry(owner_key.to_owned()).or_default();
+            user.had_grant = true;
+            user.grants.insert(actor.grant());
             user.connections.insert(
                 ps,
                 Connection {
@@ -721,8 +806,10 @@ async fn dispatch(
                 };
                 user.connections.remove(&ps).map(|c| c.handle)
             };
-            if let Some(handle) = disconnected_handle {
-                api.hllapi.release(&handle, owner_key);
+            if let Some(handle) = disconnected_handle
+                && api.hllapi.release(&handle, owner_key)
+            {
+                let _ = api.terminals.set_reserved(&handle, None);
             }
             HllapiResponse::code(HRC_OK)
         }
@@ -730,7 +817,9 @@ async fn dispatch(
             if let Ok(mut guard) = api.hllapi.users.lock() {
                 guard.remove(owner_key);
             }
-            api.hllapi.release_all_for(owner_key);
+            for handle in api.hllapi.release_all_for(owner_key) {
+                let _ = api.terminals.set_reserved(&handle, None);
+            }
             HllapiResponse::code(HRC_OK)
         }
         HF_QUERY_SESSION_STATUS => {
@@ -935,6 +1024,8 @@ async fn dispatch(
                 return HllapiResponse::code(HRC_SYSTEM_ERROR);
             };
             let user = guard.entry(owner_key.to_owned()).or_default();
+            user.had_grant = true;
+            user.grants.insert(actor.grant());
             match apply_session_parms(&mut user.parms, text) {
                 Ok(applied) => HllapiResponse::with_length(applied as i32),
                 Err(()) => HllapiResponse::code(HRC_PARAMETER_ERROR),
@@ -950,6 +1041,9 @@ async fn dispatch(
             if let Err(code) = api.hllapi.reserve(&conn.handle, owner_key) {
                 return HllapiResponse::code(code);
             }
+            let _ = api
+                .terminals
+                .set_reserved(&conn.handle, Some(owner_key.to_owned()));
             if let Ok(mut guard) = api.hllapi.users.lock()
                 && let Some(user) = guard.get_mut(owner_key)
                 && let Some(slot) = user.connections.get_mut(&ps)
@@ -965,7 +1059,9 @@ async fn dispatch(
             if api.terminals.find(&api.authority, actor, &conn.handle).is_err() {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             }
-            api.hllapi.release(&conn.handle, owner_key);
+            if api.hllapi.release(&conn.handle, owner_key) {
+                let _ = api.terminals.set_reserved(&conn.handle, None);
+            }
             if let Ok(mut guard) = api.hllapi.users.lock()
                 && let Some(user) = guard.get_mut(owner_key)
                 && let Some(slot) = user.connections.get_mut(&ps)
@@ -1211,13 +1307,10 @@ async fn dispatch(
             let Ok(entry) = api.terminals.find(&api.authority, actor, &conn.handle) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            let Some((display, _)) = current_display(&entry) else {
+            let Some(screen) = current_screen(&entry) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            let Some((screen, rows, cols, chars)) = masked_ps_screen(&display) else {
-                return HllapiResponse::code(HRC_SYSTEM_ERROR);
-            };
-            let total = rows * cols;
+            let total = screen.rows * screen.cols;
             if req.pos < 1 || (req.pos as usize) > total {
                 return HllapiResponse::code(HRC_PARAMETER_ERROR);
             }
@@ -1229,15 +1322,12 @@ async fn dispatch(
                 return HllapiResponse::code(HRC_PARAMETER_ERROR);
             }
             let zero = (req.pos - 1) as usize;
-            let Some(field) = screen
-                .fields()
-                .iter()
-                .find(|f| field_contains(f, zero, total))
-            else {
+            let fields = screen.fields();
+            let Some(field) = fields.iter().copied().find(|f| f.contains(zero, total)) else {
                 return HllapiResponse::code(HRC_NO_FIELD);
             };
-            // Uses masked `PublicScreen` characters only — non-display fields are blank spaces.
-            let field_chars = extract_field_chars(&chars, field);
+            // Uses masked screen characters only — non-display fields are blank spaces.
+            let field_chars = extract_field_chars_range(&screen.chars, field.start, field.len);
             let parms = user_parms(&api.hllapi, owner_key);
             let field_start_1based = if parms.search_all {
                 if parms.search_forward {
@@ -1269,18 +1359,16 @@ async fn dispatch(
             let Ok(entry) = api.terminals.find(&api.authority, actor, &conn.handle) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            let Some((display, _)) = current_display(&entry) else {
+            let Some(screen) = current_screen(&entry) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            let Some((screen, rows, cols, _)) = masked_ps_screen(&display) else {
-                return HllapiResponse::code(HRC_SYSTEM_ERROR);
-            };
-            let total = rows * cols;
+            let total = screen.rows * screen.cols;
             if req.pos < 1 || (req.pos as usize) > total {
                 return HllapiResponse::code(HRC_PARAMETER_ERROR);
             }
             let zero = (req.pos - 1) as usize;
-            let Some(field) = find_field_by_selector(screen.fields(), zero, total, input) else {
+            let fields = screen.fields();
+            let Some(field) = find_field_info_by_selector(&fields, zero, total, input) else {
                 return HllapiResponse::code(HRC_NO_FIELD);
             };
             if req.function == HF_FIND_FIELD_POS {
@@ -1299,14 +1387,11 @@ async fn dispatch(
             let Ok(entry) = api.terminals.find(&api.authority, actor, &conn.handle) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            let Some((display, version)) = current_display(&entry) else {
+            let Some(screen) = current_screen(&entry) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            let Some((screen, rows, cols, _)) = masked_ps_screen(&display) else {
-                return HllapiResponse::code(HRC_SYSTEM_ERROR);
-            };
-            let total = rows * cols;
-            if req.pos < 1 || (req.pos as usize) > total || cols == 0 {
+            let total = screen.rows * screen.cols;
+            if req.pos < 1 || (req.pos as usize) > total || screen.cols == 0 {
                 return HllapiResponse::code(HRC_PARAMETER_ERROR);
             }
             let Ok(text) = std::str::from_utf8(input) else {
@@ -1316,48 +1401,82 @@ async fn dispatch(
                 return HllapiResponse::code(HRC_PARAMETER_ERROR);
             }
             let zero = (req.pos - 1) as usize;
-            let Some(field) = screen
-                .fields()
-                .iter()
-                .find(|f| field_contains(f, zero, total))
-            else {
+            let fields = screen.fields();
+            let Some(field) = fields.iter().copied().find(|f| f.contains(zero, total)) else {
                 return HllapiResponse::code(HRC_NO_FIELD);
             };
-            if field.ffw.bypass() {
+            if field.protected {
                 return HllapiResponse::code(HRC_INPUT_INHIBITED);
             }
             let truncated = text.chars().count() > field.len;
-            let mut steps = Vec::with_capacity(field.len.min(text.chars().count()) + 2);
-            steps.push(Interaction::Input(InputAction::MoveTo {
-                row: field.start / cols,
-                column: field.start % cols,
-            }));
-            steps.push(Interaction::Input(InputAction::Key(InputKey::EraseEof)));
-            for ch in text.chars().take(field.len) {
-                steps.push(Interaction::Input(InputAction::Character(ch)));
+            match screen.protocol {
+                DisplayProtocol::Tn5250 => {
+                    let mut steps = Vec::with_capacity(field.len.min(text.chars().count()) + 2);
+                    steps.push(Interaction::Input(InputAction::MoveTo {
+                        row: field.start / screen.cols,
+                        column: field.start % screen.cols,
+                    }));
+                    steps.push(Interaction::Input(InputAction::Key(InputKey::EraseEof)));
+                    for ch in text.chars().take(field.len) {
+                        steps.push(Interaction::Input(InputAction::Character(ch)));
+                    }
+                    let pending = match entry.enqueue(
+                        &api.authority,
+                        actor.clone(),
+                        &screen.version.to_string(),
+                        SavedAction::Tn5250(steps),
+                    ) {
+                        Ok(pending) => pending,
+                        Err(_) => return HllapiResponse::code(HRC_INPUT_INHIBITED),
+                    };
+                    let mutation = match pending.await {
+                        Ok(mutation) => mutation,
+                        Err(_) => return HllapiResponse::code(HRC_INPUT_INHIBITED),
+                    };
+                    if !mutation.is_accepted() {
+                        return HllapiResponse::code(HRC_INPUT_INHIBITED);
+                    }
+                }
+                DisplayProtocol::Tn3270 => {
+                    let mut actions = Vec::new();
+                    let Some(move_act) = (Tn3270Action::Cursor {
+                        row: (field.start / screen.cols) as u16,
+                        column: (field.start % screen.cols) as u16,
+                    })
+                    .validated() else {
+                        return HllapiResponse::code(HRC_PARAMETER_ERROR);
+                    };
+                    actions.push(move_act);
+                    let Some(erase_act) = (Tn3270Action::Key {
+                        key: "erase_eof".to_owned(),
+                    })
+                    .validated() else {
+                        return HllapiResponse::code(HRC_SYSTEM_ERROR);
+                    };
+                    actions.push(erase_act);
+                    let clipped: String = text.chars().take(field.len).collect();
+                    let mut rem = clipped.as_str();
+                    while !rem.is_empty() {
+                        let chunk: String = rem.chars().take(64).collect();
+                        let len = chunk.len();
+                        rem = &rem[len..];
+                        let Some(txt_act) = (Tn3270Action::Text { text: chunk }).validated() else {
+                            return HllapiResponse::code(HRC_PARAMETER_ERROR);
+                        };
+                        actions.push(txt_act);
+                    }
+                    if let Err(code) = enqueue_tn3270_sequence(api, actor, &entry, actions).await {
+                        return HllapiResponse::code(code);
+                    }
+                }
+                DisplayProtocol::Vt => return HllapiResponse::code(HRC_FUNCTION_UNAVAILABLE),
             }
-            let pending = match entry.enqueue(
-                &api.authority,
-                actor.clone(),
-                &version.to_string(),
-                SavedAction::Tn5250(steps),
-            ) {
-                Ok(pending) => pending,
-                Err(_) => return HllapiResponse::code(HRC_INPUT_INHIBITED),
-            };
-            let mutation = match pending.await {
-                Ok(mutation) => mutation,
-                Err(_) => return HllapiResponse::code(HRC_INPUT_INHIBITED),
-            };
-            if !mutation.is_accepted() {
-                return HllapiResponse::code(HRC_INPUT_INHIBITED);
-            }
-            if let Some((next_display, _)) = current_display(&entry)
+            if let Some(next_screen) = current_screen(&entry)
                 && let Ok(mut guard) = api.hllapi.users.lock()
                 && let Some(user) = guard.get_mut(owner_key)
                 && let Some(slot) = user.connections.get_mut(&ps)
             {
-                slot.cursor = next_display.status.cursor.saturating_add(1);
+                slot.cursor = next_screen.cursor.saturating_add(1);
                 slot.cursor_dirty = false;
             }
             HllapiResponse::code(if truncated { HRC_TRUNCATED } else { HRC_OK })
@@ -1369,26 +1488,20 @@ async fn dispatch(
             let Ok(entry) = api.terminals.find(&api.authority, actor, &conn.handle) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            let Some((display, _)) = current_display(&entry) else {
+            let Some(screen) = current_screen(&entry) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            let Some((screen, rows, cols, chars)) = masked_ps_screen(&display) else {
-                return HllapiResponse::code(HRC_SYSTEM_ERROR);
-            };
-            let total = rows * cols;
+            let total = screen.rows * screen.cols;
             if req.pos < 1 || (req.pos as usize) > total {
                 return HllapiResponse::code(HRC_PARAMETER_ERROR);
             }
             let zero = (req.pos - 1) as usize;
-            let Some(field) = screen
-                .fields()
-                .iter()
-                .find(|f| field_contains(f, zero, total))
-            else {
+            let fields = screen.fields();
+            let Some(field) = fields.iter().copied().find(|f| f.contains(zero, total)) else {
                 return HllapiResponse::code(HRC_NO_FIELD);
             };
-            // Uses masked `PublicScreen` characters only — non-display fields are blank spaces.
-            let mut field_chars = extract_field_chars(&chars, field);
+            // Uses masked screen characters only — non-display fields are blank spaces.
+            let mut field_chars = extract_field_chars_range(&screen.chars, field.start, field.len);
             if req.length > 0 && (req.length as usize) < field_chars.len() {
                 field_chars.truncate(req.length as usize);
             }
@@ -1748,21 +1861,85 @@ fn field_contains(field: &FieldSpec, pos: usize, total: usize) -> bool {
     offset < field.len
 }
 
-/// Extract masked characters for `field` from already-masked `PublicScreen` cells.
-fn extract_field_chars(chars: &[Option<char>], field: &FieldSpec) -> Vec<Option<char>> {
+/// Extract masked characters for a field range `[start, start+len)` (wrapping modulo screen size).
+fn extract_field_chars_range(
+    chars: &[Option<char>],
+    start: usize,
+    len: usize,
+) -> Vec<Option<char>> {
     let total = chars.len();
-    if total == 0 || field.len == 0 {
+    if total == 0 || len == 0 {
         return Vec::new();
     }
-    let count = field.len.min(total);
+    let count = len.min(total);
     let mut out = Vec::with_capacity(count);
     for i in 0..count {
-        out.push(chars[(field.start + i) % total]);
+        out.push(chars[(start + i) % total]);
     }
     out
 }
 
+/// Extract masked characters for `field` from already-masked `PublicScreen` cells.
+#[cfg(test)]
+fn extract_field_chars(chars: &[Option<char>], field: &FieldSpec) -> Vec<Option<char>> {
+    extract_field_chars_range(chars, field.start, field.len)
+}
+
 /// Find a field using EHLLAPI 2-byte selector (`"  "`, `"T "`, `"N "`, `"P "`, `"NP"`, `"NU"`, `"PP"`, `"PU"`).
+fn find_field_info_by_selector(
+    fields: &[FieldInfo],
+    zero_pos: usize,
+    total: usize,
+    selector: &[u8],
+) -> Option<FieldInfo> {
+    let s0 = selector
+        .first()
+        .copied()
+        .unwrap_or(b' ')
+        .to_ascii_uppercase();
+    let s1 = selector
+        .get(1)
+        .copied()
+        .unwrap_or(b' ')
+        .to_ascii_uppercase();
+    match (s0, s1) {
+        (b' ', b' ') | (b'T', b' ') => fields.iter().copied().find(|f| f.contains(zero_pos, total)),
+        (b'N', b' ') => fields
+            .iter()
+            .copied()
+            .filter(|f| f.start > zero_pos)
+            .min_by_key(|f| f.start),
+        (b'N', b'P') => fields
+            .iter()
+            .copied()
+            .filter(|f| f.start > zero_pos && f.protected)
+            .min_by_key(|f| f.start),
+        (b'N', b'U') => fields
+            .iter()
+            .copied()
+            .filter(|f| f.start > zero_pos && !f.protected)
+            .min_by_key(|f| f.start),
+        (b'P', b' ') => fields
+            .iter()
+            .copied()
+            .filter(|f| f.start.saturating_add(f.len) <= zero_pos)
+            .max_by_key(|f| f.start),
+        (b'P', b'P') => fields
+            .iter()
+            .copied()
+            .filter(|f| f.start.saturating_add(f.len) <= zero_pos && f.protected)
+            .max_by_key(|f| f.start),
+        (b'P', b'U') => fields
+            .iter()
+            .copied()
+            .filter(|f| f.start.saturating_add(f.len) <= zero_pos && !f.protected)
+            .max_by_key(|f| f.start),
+        _ => None,
+    }
+}
+
+/// Find a field using EHLLAPI 2-byte selector (`"  "`, `"T "`, `"N "`, `"P "`, `"NP"`, `"NU"`, `"PP"`, `"PU"`).
+#[cfg(test)]
 fn find_field_by_selector<'a>(
     fields: &'a [FieldSpec],
     zero_pos: usize,
@@ -2281,19 +2458,19 @@ mod tests {
         assert!(state.is_reserved_by_other("term-1", "user:bob"));
         assert_eq!(state.reserve("term-1", "user:bob"), Err(HRC_BUSY));
         // Bob cannot release Alice's reservation
-        state.release("term-1", "user:bob");
+        assert!(!state.release("term-1", "user:bob"));
         assert!(state.is_reserved_by_other("term-1", "user:bob"));
         // Alice releases -> Bob can now reserve
-        state.release("term-1", "user:alice");
+        assert!(state.release("term-1", "user:alice"));
         assert!(!state.is_reserved_by_other("term-1", "user:bob"));
         assert_eq!(state.reserve("term-1", "user:bob"), Ok(()));
-        // release_all_for clears Bob's reservation
-        state.release_all_for("user:bob");
+        // release_all_for clears Bob's reservation and returns released handles
+        assert_eq!(state.release_all_for("user:bob"), vec!["term-1".to_owned()]);
         assert!(!state.is_reserved_by_other("term-1", "user:alice"));
     }
 
     #[test]
-    fn tn3270_screen_extraction_and_send_keys_work() {
+    fn tn3270_screen_extraction_fields_and_send_keys_work() {
         let frame = serde_json::json!({
             "version": "7",
             "rows": 1,
@@ -2327,7 +2504,23 @@ mod tests {
         assert_eq!(screen.tn3270_fields[1].len, 4);
         assert_eq!(screen.tn3270_fields[1].attr_byte(), 0x0C); // hidden
 
-        let actions = parse_send_keys_3270("USER@T@E@1@x").expect("3270 send keys");
-        assert_eq!(actions.len(), 5);
+        // Unified FieldInfo lookup works for TN3270
+        let fields = screen.fields();
+        assert_eq!(
+            find_field_info_by_selector(&fields, 1, 8, b"  ").map(|f| (f.start, f.len, f.protected)),
+            Some((1, 2, true))
+        );
+        assert_eq!(
+            find_field_info_by_selector(&fields, 0, 8, b"NU").map(|f| (f.start, f.len, f.protected)),
+            Some((4, 4, false))
+        );
+        let extracted = cells_to_string(&extract_field_chars_range(&screen.chars, 1, 2));
+        assert_eq!(extracted, "HI");
+
+        // Send keys including @R (Reset), @A@Q (SysReq), @A@R (Attn)
+        let actions = parse_send_keys_3270("USER@T@E@1@x@R@A@Q@A@R").expect("3270 send keys");
+        assert_eq!(actions.len(), 8);
+        assert!(parse_send_keys_3270("@AZ").is_none());
+        assert!(parse_send_keys_3270("@A@Z").is_none());
     }
 }

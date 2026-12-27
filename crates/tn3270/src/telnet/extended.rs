@@ -52,16 +52,19 @@ impl Extended {
                 return Err(TelnetError::DeviceRejected(*code));
             }
             (Self::DeviceResult, [DEVICE_TYPE, IS, info @ ..]) => {
-                let expected = options.terminal_type(true);
-                let tail = info
-                    .strip_prefix(expected.as_bytes())
-                    .ok_or(TelnetError::InvalidSubnegotiation)?;
+                let (device_type, device_name) = match info.iter().position(|&byte| byte == CONNECT)
+                {
+                    Some(index) => (&info[..index], Some(&info[index + 1..])),
+                    None => (info, None),
+                };
+                if device_type.is_empty() || !device_type.iter().all(u8::is_ascii_graphic) {
+                    return Err(TelnetError::InvalidSubnegotiation);
+                }
                 // ACS accepts the confirmed type even when the host omits its assigned name (F2).
-                if !tail.is_empty() {
-                    let device = tail
-                        .strip_prefix(&[CONNECT])
-                        .filter(|name| valid_resource(name))
-                        .ok_or(TelnetError::InvalidSubnegotiation)?;
+                if let Some(device) = device_name {
+                    if !valid_resource(device) {
+                        return Err(TelnetError::InvalidSubnegotiation);
+                    }
                     let device = std::str::from_utf8(device).expect("validated ASCII device name");
                     *assigned = Some(Zeroizing::new(device.into()));
                 }
