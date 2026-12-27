@@ -136,7 +136,9 @@ impl Api {
         self.printers.retire(ids);
         self.host.cancel(ids);
         self.watches.retire(ids);
-        self.hllapi.retire_grants(ids);
+        for handle in self.hllapi.retire_grants(ids) {
+            let _ = self.terminals.set_reserved(&handle, None);
+        }
     }
 
     async fn drain<F: Future<Output = Result<(), Error>>>(
@@ -148,7 +150,9 @@ impl Api {
         self.printers.retire(ids);
         self.host.cancel(ids);
         self.watches.retire(ids);
-        self.hllapi.retire_grants(ids);
+        for handle in self.hllapi.retire_grants(ids) {
+            let _ = self.terminals.set_reserved(&handle, None);
+        }
         let first = tokio::time::Instant::now() + EFFECT_WAIT;
         match wait(first).await {
             Err(Error::Busy) => {

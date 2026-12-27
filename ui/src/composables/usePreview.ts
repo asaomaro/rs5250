@@ -227,7 +227,7 @@ export function usePreview(
         };
         return;
       }
-      const blob = await download(source(), path);
+      const blob = await download(source(), path, controller.signal);
       // **URL を作る前に捨てる。** `revoke()` は `state.value?.url` しか見ないので、
       // 作ってから捨てると解放する当てが無くなる（作らなければ漏れようがない）
       if (isStale()) return;

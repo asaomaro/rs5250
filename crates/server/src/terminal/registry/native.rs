@@ -9,7 +9,7 @@ use ts5250_tn3270::{
     client as tn3270,
     datastream::{Aid, FunctionKey},
     edit::{EditKey, EditReason},
-    session::SessionError as Tn3270SessionError,
+    session::{SessionError as Tn3270SessionError, SessionEvent as Tn3270SessionEvent},
     telnet::Mode,
     terminal::{HostProfile, TerminalOptions},
 };
@@ -43,6 +43,7 @@ pub(super) enum Connection {
         client: Box<tn3270::Connection>,
         is_ibm_i: bool,
         assigned_device: Option<String>,
+        alarm_count: u64,
     },
     Vt {
         client: Box<vt::Connection>,
@@ -63,6 +64,7 @@ pub(super) async fn connect_3270(
                 client: Box::new(client),
                 is_ibm_i,
                 assigned_device,
+                alarm_count: 0,
             }
         })
         .map_err(|failure| match failure.error.phase {
@@ -196,7 +198,7 @@ struct Versions {
     live: bool,
     visible: Option<NativeVersion>,
     vt: Option<(VtInputState, u64)>,
-    vt_alarm: u64,
+    alarm_count: u64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -238,7 +240,15 @@ impl Versions {
     fn publish(&mut self, runner: &Runner, connection: &Connection) {
         let mut alarm_changed = false;
         let current = match connection {
-            Connection::Tn3270 { client, .. } => {
+            Connection::Tn3270 {
+                client,
+                alarm_count,
+                ..
+            } => {
+                if self.alarm_count != *alarm_count {
+                    self.alarm_count = *alarm_count;
+                    alarm_changed = true;
+                }
                 let mode = client.mode();
                 matches!(mode, Mode::Basic3270 | Mode::Extended3270).then(|| {
                     NativeVersion::Tn3270 {
@@ -251,8 +261,8 @@ impl Versions {
                 client,
                 alarm_count,
             } => {
-                if self.vt_alarm != *alarm_count {
-                    self.vt_alarm = *alarm_count;
+                if self.alarm_count != *alarm_count {
+                    self.alarm_count = *alarm_count;
                     alarm_changed = true;
                 }
                 let state = VtInputState::current(client, *alarm_count);
@@ -293,11 +303,12 @@ impl Connection {
                 client,
                 is_ibm_i,
                 assigned_device,
+                alarm_count,
             } => client.view().map(|view| {
                 let device = assigned_device
                     .clone()
                     .or_else(|| client.assigned_device().map(str::to_owned));
-                Frame::from_3270(view, *is_ibm_i, device)
+                Frame::from_3270(view, *is_ibm_i, device, *alarm_count)
             }),
             Self::Vt {
                 client,
@@ -319,8 +330,19 @@ impl Connection {
 
     async fn wait(&mut self, interrupt: impl Future<Output = Wake>) -> Wake {
         match self {
-            Self::Tn3270 { client, .. } => match client.service_or(interrupt, REPLY_WAIT).await {
-                Ok(ControlFlow::Continue(_)) => Wake::Host,
+            Self::Tn3270 {
+                client,
+                alarm_count,
+                ..
+            } => match client.service_or(interrupt, REPLY_WAIT).await {
+                Ok(ControlFlow::Continue(events)) => {
+                    let alarms = events
+                        .iter()
+                        .filter(|event| matches!(event, Tn3270SessionEvent::Alarm))
+                        .count() as u64;
+                    *alarm_count = alarm_count.saturating_add(alarms);
+                    Wake::Host
+                }
                 Ok(ControlFlow::Break(wake)) => wake,
                 Err(failure) => reason_3270(failure.error).map_or(Wake::Stop, Wake::Failed),
             },

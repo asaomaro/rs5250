@@ -503,16 +503,20 @@ async function download(kind: "pdf" | "html"): Promise<void> {
     return;
   }
   contentError.value = "";
+  contentController?.abort();
+  const controller = new AbortController();
+  contentController = controller;
+  hostCredentialsStore.trackAbort(controller);
   await runContent(async () => {
     try {
       const target = spoolTargetOf(r);
       let blob: Blob;
       if (kind === "pdf") {
-        const res = await nativeHostApi.spoolPdf(props.system!, credentials, target);
+        const res = await nativeHostApi.spoolPdf(props.system!, credentials, target, controller.signal);
         const bytes = decodeBase64Bytes(res.pdf_base64) ?? new Uint8Array(0);
         blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
       } else {
-        const res = await nativeHostApi.spoolHtml(props.system!, credentials, target);
+        const res = await nativeHostApi.spoolHtml(props.system!, credentials, target, controller.signal);
         blob = new Blob([res.html], { type: "text/html;charset=utf-8" });
       }
       const url = URL.createObjectURL(blob);
@@ -522,7 +526,11 @@ async function download(kind: "pdf" | "html"): Promise<void> {
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
+      if (isHostApiCancelled(e)) return;
       contentError.value = e instanceof Error ? e.message : `ダウンロードに失敗しました: ${String(e)}`;
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (contentController === controller) contentController = undefined;
     }
   });
 }

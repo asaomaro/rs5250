@@ -45,15 +45,28 @@ impl Session {
         if self.profile != HostProfile::IbmI {
             return Err(SessionError::UnsupportedHostKey);
         }
-        let function = match key {
-            IbmIKey::Attention => 9,
-            IbmIKey::SystemRequest => 11,
-            IbmIKey::Help => 1,
-            IbmIKey::Print => 4,
+        let (function, bypass_lock) = match key {
+            IbmIKey::Attention => (9, true),
+            IbmIKey::SystemRequest => (11, true),
+            IbmIKey::Help => (1, false),
+            IbmIKey::Print => (4, false),
         };
-        self.send_aid(Aid::Pf(
-            FunctionKey::new(function).expect("IBM i function code"),
-        ))
+        let aid = Aid::Pf(FunctionKey::new(function).expect("IBM i function code"));
+        if !bypass_lock {
+            return self.send_aid(aid);
+        }
+        self.display_mode()?;
+        let mut staged = self.screen.clone();
+        let data = aid.submit_bypass_lock(&mut staged);
+        let frame = self
+            .engine()?
+            .encode_display(data.expose())
+            .map_err(SessionError::Telnet)?;
+        self.screen = staged;
+        self.editor.insert = false;
+        self.pending = None;
+        self.changed();
+        Ok(frame)
     }
 
     pub fn pending_key_deadline(&self) -> Option<Instant> {
@@ -67,5 +80,87 @@ impl Session {
         self.pending = None;
         self.changed();
         Some(SessionEvent::FunctionKeyExpired(pending.function))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use crate::{
+        datastream::FunctionKey,
+        geometry::Model,
+        telnet::Mode,
+        terminal::{HostProfile, TerminalOptions},
+    };
+
+    use super::{IbmIKey, Session, SessionError};
+
+    fn ibm_i_basic_session(now: Instant) -> Session {
+        let mut session = Session::new(
+            TerminalOptions::new(Model::Two, 37, HostProfile::IbmI).unwrap(),
+        )
+        .unwrap();
+        let events = session
+            .receive(&[255, 253, 25, 255, 251, 25, 255, 253, 0, 255, 251, 0], now)
+            .unwrap();
+        assert_eq!(events.len(), 4);
+        assert_eq!(session.mode(), Mode::Basic3270);
+        session
+    }
+
+    fn unlock_keyboard(session: &mut Session, now: Instant) {
+        // Write (0xf1) with WCC keyboard restore bit (0x02) + IAC EOR.
+        session.receive(&[0xf1, 0x02, 0xff, 0xef], now).unwrap();
+        assert!(!session.view().keyboard_locked);
+    }
+
+    #[test]
+    fn attention_and_system_request_bypass_keyboard_lock_and_cancel_pending_key() {
+        let now = Instant::now();
+        let mut session = ibm_i_basic_session(now);
+        assert!(session.view().keyboard_locked);
+
+        // Help and Print still respect the keyboard lock.
+        assert_eq!(
+            session.send_ibm_i_key(IbmIKey::Help),
+            Err(SessionError::KeyboardLocked)
+        );
+        assert_eq!(
+            session.send_ibm_i_key(IbmIKey::Print),
+            Err(SessionError::KeyboardLocked)
+        );
+
+        // Attention (PF9 = 0xf9) and SystemRequest (PF11 = 0x7b) succeed while locked.
+        let gen0 = session.generation();
+        let attn = session.send_ibm_i_key(IbmIKey::Attention).unwrap();
+        assert_eq!(attn.expose()[0], 0xf9);
+        assert!(session.view().keyboard_locked);
+        assert_eq!(session.generation(), gen0 + 1);
+
+        let sysreq = session.send_ibm_i_key(IbmIKey::SystemRequest).unwrap();
+        assert_eq!(sysreq.expose()[0], 0x7b);
+        assert!(session.view().keyboard_locked);
+        assert_eq!(session.generation(), gen0 + 2);
+
+        // Both also cancel a pending 2-stage F1-F12 key instead of failing with KeyAlreadyPending.
+        for (key, expected_aid) in [(IbmIKey::Attention, 0xf9), (IbmIKey::SystemRequest, 0x7b)] {
+            unlock_keyboard(&mut session, now);
+            session
+                .send_function(
+                    FunctionKey::new(3).unwrap(),
+                    now,
+                    Duration::from_secs(5),
+                )
+                .unwrap();
+            assert!(session.view().keyboard_locked);
+            assert!(session.pending_key_deadline().is_some());
+
+            let frame = session.send_ibm_i_key(key).unwrap();
+            assert_eq!(frame.expose()[0], expected_aid);
+            assert!(session.view().keyboard_locked);
+            assert_eq!(session.pending_key_deadline(), None);
+            assert_eq!(session.view().pending_key, None);
+        }
     }
 }

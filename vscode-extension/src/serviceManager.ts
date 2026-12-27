@@ -157,7 +157,9 @@ export class ServiceManager {
   constructor(private readonly options: ServiceManagerOptions) {
     this.startupTimeoutMs = options.startupTimeoutMs ?? 15_000;
     this.staleWindowMs = options.staleWindowMs ?? 90_000;
-    this.exclusiveLockStaleMs = options.exclusiveLockStaleMs ?? DEFAULT_EXCLUSIVE_LOCK_STALE_MS;
+    this.exclusiveLockStaleMs =
+      options.exclusiveLockStaleMs ??
+      Math.max(DEFAULT_EXCLUSIVE_LOCK_STALE_MS, this.startupTimeoutMs + 5_000);
     this.exclusiveLockTimeoutMs =
       options.exclusiveLockTimeoutMs ?? Math.max(12_000, this.startupTimeoutMs + 2_000);
     this.exclusiveLockPath = `${options.lockFilePath}.lock`;

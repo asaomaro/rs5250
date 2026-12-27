@@ -530,9 +530,15 @@ function scrollbarStyle(bar: { row: number; col: number; horizontal: boolean; si
   };
 }
 
-/** スクロールバーつまみ位置（総数に対する割合） */
-function thumbStyle(bar: { horizontal: boolean; total: number; sliderPos: number; size?: number; thumbLength?: number }): Record<string, string> {
-  const pct = (bar.total ? (bar.sliderPos / bar.total) * 100 : 0) + "%";
+/** スクロールバーつまみ位置（物理セル位置または総数に対する割合） */
+function thumbStyle(bar: { horizontal: boolean; total: number; sliderPos: number; size?: number; thumbLength?: number; thumbOffset?: number }): Record<string, string> {
+  const span = Math.max(1, bar.size || bar.total || 1);
+  const pct =
+    (bar.thumbOffset !== undefined
+      ? (bar.thumbOffset / span) * 100
+      : bar.total
+        ? (bar.sliderPos / bar.total) * 100
+        : 0) + "%";
   const style: Record<string, string> = bar.horizontal ? { left: pct } : { top: pct };
   if (typeof bar.thumbLength === "number" && bar.thumbLength > 0) {
     if (bar.horizontal) style.width = `${bar.thumbLength}ch`;
@@ -604,7 +610,9 @@ function onScrollbarWheel(bar: GuiScrollBarLike, ev: WheelEvent): void {
   ev.preventDefault();
   ev.stopPropagation();
   const span = Math.max(1, bar.size || bar.total || 1);
-  const offset = ev.deltaY < 0 ? 0 : Math.max(0, span - 1);
+  const offset = bar.horizontal
+    ? (ev.deltaY < 0 ? 1 : Math.max(1, span - 2))
+    : (ev.deltaY < 0 ? 0 : Math.max(0, span - 1));
   emit("gui-scrollbar-click", bar.id, offset);
 }
 

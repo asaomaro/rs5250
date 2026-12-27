@@ -146,8 +146,17 @@ export interface HostDtaqReceiveRequest {
   wait_seconds?: number;
   key_order?: "eq" | "ne" | "lt" | "le" | "gt" | "ge";
   key_base64?: string;
+  key_text?: string;
   ccsid?: number;
   decode_ccsid?: number;
+}
+
+export interface HostDtaqClearRequest {
+  library: string;
+  name: string;
+  key_base64?: string;
+  key_text?: string;
+  ccsid?: number;
 }
 
 export interface HostDtaqReceiveResponse {
@@ -454,6 +463,7 @@ export interface HostCommandParamView {
   max?: number;
   default_value?: string;
   choices?: string[];
+  restricted?: boolean;
 }
 
 export interface HostCommandTemplateResponse {
@@ -960,6 +970,7 @@ export class NativeHostApi {
     if (query.wait_seconds !== undefined) body.wait_seconds = query.wait_seconds;
     if (query.key_order !== undefined) body.key_order = query.key_order;
     if (query.key_base64 !== undefined) body.key_base64 = query.key_base64;
+    if (query.key_text !== undefined) body.key_text = query.key_text;
     if (query.ccsid !== undefined) body.ccsid = query.ccsid;
     if (query.decode_ccsid !== undefined) body.decode_ccsid = query.decode_ccsid;
     return this.post("/api/host/dtaq/receive", body, signal);
@@ -1003,12 +1014,13 @@ export class NativeHostApi {
   async dtaqClear(
     systemRef: string,
     credentials: HostCredentialsInput,
-    query: { library: string; name: string; key_base64?: string; ccsid?: number },
+    query: HostDtaqClearRequest,
     signal?: AbortSignal
   ): Promise<HostMutationOutcomeResponse> {
     const target = parseHostTarget(systemRef);
     const body: Record<string, unknown> = { ...target, credentials, library: query.library, name: query.name };
     if (query.key_base64 !== undefined) body.key_base64 = query.key_base64;
+    if (query.key_text !== undefined) body.key_text = query.key_text;
     if (query.ccsid !== undefined) body.ccsid = query.ccsid;
     return this.post("/api/host/dtaq/clear", body, signal);
   }

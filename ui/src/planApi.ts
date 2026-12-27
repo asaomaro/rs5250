@@ -227,12 +227,18 @@ export async function explainSql(args: {
   sql: string;
   mode: CaptureMode;
   maxRows?: number;
+  signal?: AbortSignal;
 }): Promise<ExplainResponse> {
   const credentials = hostCredentialsStore.requireFor(args.source);
-  const res = await nativeHostApi.explainSql(args.source, credentials, {
-    sql: args.sql,
-    ...(args.maxRows !== undefined ? { max_rows: Math.min(args.maxRows, 200) } : {})
-  });
+  const res = await nativeHostApi.explainSql(
+    args.source,
+    credentials,
+    {
+      sql: args.sql,
+      ...(args.maxRows !== undefined ? { max_rows: Math.min(args.maxRows, 200) } : {})
+    },
+    args.signal
+  );
   const detail: HostPlanDetailView = res.detail ?? {
     statement_id: "1",
     statement: args.sql,
@@ -248,20 +254,29 @@ export async function explainSql(args: {
 /**
  * 助言の索引を作る。**専用の入口を作らず既存の SQL 経路（`/api/host/sql/query`）へ送る**。
  */
-export async function runSql(args: { source: string; sql: string }): Promise<void> {
+export async function runSql(args: { source: string; sql: string; signal?: AbortSignal }): Promise<void> {
   const credentials = hostCredentialsStore.requireFor(args.source);
-  await nativeHostApi.querySql(args.source, credentials, { sql: args.sql });
+  await nativeHostApi.querySql(args.source, credentials, { sql: args.sql }, args.signal);
 }
 
 /**
  * プランキャッシュ一覧（Rust `POST /api/host/plans`）。**権限が無いときも例外にならない**——
  * `available:false` と `reason` が返る（画面は理由を出して履歴側へ切り替える）。
  */
-export async function fetchPlanList(args: { source: string; topN?: number }): Promise<PlanListResponse> {
+export async function fetchPlanList(args: {
+  source: string;
+  topN?: number;
+  signal?: AbortSignal;
+}): Promise<PlanListResponse> {
   const credentials = hostCredentialsStore.requireFor(args.source);
-  const res = await nativeHostApi.listPlans(args.source, credentials, {
-    ...(args.topN !== undefined ? { top_n: args.topN } : {})
-  });
+  const res = await nativeHostApi.listPlans(
+    args.source,
+    credentials,
+    {
+      ...(args.topN !== undefined ? { top_n: args.topN } : {})
+    },
+    args.signal
+  );
   for (const d of res.details) {
     planDetailCache.set(`${args.source}:${d.statement_id}`, detailToQueryPlan(d, "plan-cache"));
   }
@@ -278,10 +293,19 @@ export async function fetchPlanList(args: { source: string; topN?: number }): Pr
   };
 }
 
-export async function fetchPlan(args: { source: string; id: string; topN?: number }): Promise<QueryPlan> {
+export async function fetchPlan(args: {
+  source: string;
+  id: string;
+  topN?: number;
+  signal?: AbortSignal;
+}): Promise<QueryPlan> {
   const cached = planDetailCache.get(`${args.source}:${args.id}`);
   if (cached) return cached;
-  await fetchPlanList({ source: args.source, ...(args.topN !== undefined ? { topN: args.topN } : {}) });
+  await fetchPlanList({
+    source: args.source,
+    ...(args.topN !== undefined ? { topN: args.topN } : {}),
+    ...(args.signal !== undefined ? { signal: args.signal } : {})
+  });
   const reloaded = planDetailCache.get(`${args.source}:${args.id}`);
   if (!reloaded) {
     throw new Error("指定された実行計画が見つかりませんでした（キャッシュから消えた可能性があります）");

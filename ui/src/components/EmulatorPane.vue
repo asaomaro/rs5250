@@ -411,10 +411,12 @@ function indexAfterLeaving(flds: readonly { continued?: string }[], cur: number)
   return 0;
 }
 
-function onGuiSelect(fieldId: number, choiceIndex: number, selected: boolean): void {
+async function onGuiSelect(fieldId: number, choiceIndex: number, selected: boolean): Promise<void> {
+  if (pendingReset) await pendingReset;
   selectGuiChoice(props.sessionId, fieldId, choiceIndex, selected);
 }
-function onGuiSubmit(fieldId: number): void {
+async function onGuiSubmit(fieldId: number): Promise<void> {
+  if (pendingReset) await pendingReset;
   submitGuiSelection(props.sessionId, fieldId, cursor.value);
 }
 // 新しいホスト画面が来たらユーザーのカーソル上書きをリセットする
@@ -1229,9 +1231,10 @@ const messageArea = computed(() => {
  *  経路は 2 つある: **機能キー凡例のボタン**（利用者の操作）と、
  *  **AUTO_ENTER 欄が満杯になったときの自動 Enter**（FFW 0x0080。`advanceIfFull` / `fieldExitKey`）。
  *  後者も `busy` / `keyboardLocked` のプロテクトに乗せたいので、同じ入口へ合流させている。 */
-function onFkeyAid(key: AidKey): void {
+async function onFkeyAid(key: AidKey): Promise<void> {
   if (inputBlocked.value || snapshot.value?.keyboardLocked) return;
   emit("focus");
+  if (pendingReset) await pendingReset;
   focusMandatoryViolation(sendKey(props.sessionId, key, cursor.value));
 }
 
@@ -1417,7 +1420,12 @@ function resetKey(): void {
     st.client.kind === "native" &&
     (st.meta?.terminal === "3270" || st.nativeView?.error_message || st.nativeView?.sysreq)
   ) {
-    void sendNativeReset(st.sessionId);
+    if (!pendingReset) {
+      const p = sendNativeReset(st.sessionId).finally(() => {
+        if (pendingReset === p) pendingReset = null;
+      });
+      pendingReset = p;
+    }
   }
 }
 

@@ -1,5 +1,5 @@
 //! Saved printer routes choose format and confirmation; physical output policy is separate.
-use super::{DevicePattern, Session, SessionKind, SettingsError};
+use super::{DevicePattern, Session, SessionKind, SettingsError, System};
 use serde::{Deserialize, Serialize};
 use std::{num::NonZeroUsize, time::Duration};
 use ts5250_scs::model::ScsLimits;
@@ -63,6 +63,7 @@ pub struct SavedPrinterOptions {
 impl Session {
     pub(crate) fn printer_spec(
         &self,
+        system: &System,
     ) -> Result<Option<(PrinterOptions, PrinterOutputPolicy)>, SettingsError> {
         if self.kind != SessionKind::Printer {
             return if self.printer_options.is_some() {
@@ -72,7 +73,12 @@ impl Session {
             };
         }
         let configured = self.printer_options.as_ref();
-        let ccsid = self.ccsid.map_or(37, |ccsid| u32::from(ccsid.get()));
+        let ccsid = self
+            .ccsid
+            .map(|ccsid| u32::from(ccsid.get()))
+            .or(system.spool_ccsid)
+            .or(system.ccsid)
+            .unwrap_or(37);
         let mut native = PrinterOptions::new(ccsid);
         native.max_job_bytes = MAX_JOB_BYTES;
         native.scs_limits = SCS_LIMITS;
@@ -132,22 +138,34 @@ mod tests {
 
     #[test]
     fn native_plan_uses_bounded_capture_and_confirmation() {
+        let mut system: System = serde_json::from_value(serde_json::json!({
+            "id": "ibm-i",
+            "label": "IBM i",
+            "endpoint": {"host": "127.0.0.1", "port": 23, "security": "plaintext"}
+        }))
+        .unwrap();
         let mut route: Session = serde_json::from_value(serde_json::json!({
             "id":"print", "label":"Print", "system":"ibm-i", "kind":"printer"
         }))
         .unwrap();
-        let (options, policy) = route.printer_spec().unwrap().unwrap();
+        let (options, policy) = route.printer_spec(&system).unwrap().unwrap();
         assert!(matches!(policy, PrinterOutputPolicy::Capture));
         assert_eq!(options.ccsid, 37);
         assert!(options.transform_to.is_none());
         assert_eq!(options.max_job_bytes.get(), 1024 * 1024);
         assert_eq!(options.scs_limits.max_html_bytes, 4 * 1024 * 1024);
+        system.ccsid = Some(5035);
+        let (options, _) = route.printer_spec(&system).unwrap().unwrap();
+        assert_eq!(options.ccsid, 5035);
+        system.spool_ccsid = Some(5026);
+        let (options, _) = route.printer_spec(&system).unwrap().unwrap();
+        assert_eq!(options.ccsid, 5026);
         route.printer_options = Some(SavedPrinterOptions {
             output_mode: PrinterOutputMode::Confirm,
             transform_to: Some("*HP4".into()),
             ..SavedPrinterOptions::default()
         });
-        let (options, policy) = route.printer_spec().unwrap().unwrap();
+        let (options, policy) = route.printer_spec(&system).unwrap().unwrap();
         assert_eq!(
             options.transform_to.as_deref(),
             Some("*HP4".encode_utf16().collect::<Vec<_>>().as_slice())

@@ -434,9 +434,10 @@ async function executeOne(
       }
       return obj;
     });
+    const statementKind = (data as { statement_kind?: string }).statement_kind;
     const isExecute =
       columns.length === 0 &&
-      (data.update_count !== null || (data as any).statement_kind === "change");
+      (data.update_count !== null || statementKind === "change" || statementKind === "call");
     const tab: ResultTab = {
       id: `tab-${++tabSeq}`,
       index: position,

@@ -172,6 +172,21 @@ export function sendNativeScrollbarDrag(sessionId: string, bar: number, attached
   void sendNativeAction(s, {type: "scrollbar_drag", bar, attached, from, to}, true);
 }
 
+function isNativeGuiWidgetAt(view: SessionState["nativeView"], row: number, column: number): boolean {
+  if (!view) return false;
+  const pos = row * view.cols + column;
+  for (const sel of view.selections) {
+    for (const ch of sel.choices) {
+      if (pos === ch.origin || (pos >= ch.text_start && pos < ch.text_start + ch.text_length)) return true;
+    }
+    if (sel.bar?.cells.some(c => c !== null && c.at === pos)) return true;
+  }
+  for (const bar of view.scrollbars) {
+    if (bar.cells.some(c => c !== null && c.at === pos)) return true;
+  }
+  return false;
+}
+
 /** Send a native 5250 pointer event sequence (press followed sequentially by click/double_click). */
 export function sendNativePointer(
   sessionId: string,
@@ -183,6 +198,9 @@ export function sendNativePointer(
 ): void {
   const s = sessionsStore.get(sessionId);
   if (!s || s.client.kind !== "native" || inputInhibited(s) || refuseIfDisconnected(s) || blocksManualInput(sessionId)) return;
+  if (s.edits.size > 0 && phase !== "double_click" && !isNativeGuiWidgetAt(s.nativeView, row, column)) {
+    return;
+  }
   if (phase === "press") {
     void sendNativeAction(s, {type: "pointer", row, column, button, phase: "press", shifted}, false);
     return;
@@ -234,7 +252,6 @@ const VT_KEY_MAP: Readonly<Record<string, string>> = {
   Numpad8: "Keypad8", Numpad9: "Keypad9",
   NumpadEnter: "KeypadEnter", NumpadAdd: "KeypadPlus", NumpadSubtract: "KeypadMinus",
   NumpadMultiply: "KeypadMultiply", NumpadDivide: "KeypadDivide", NumpadDecimal: "KeypadDecimal",
-  NumpadEqual: "=", NumpadComma: ",",
 };
 
 /** Send VT mouse event using the native VT input_version contract. */
@@ -277,6 +294,10 @@ export function sendNativeVtInput(sessionId: string, msg: Omit<WsVtInput, "type"
   let action: NativeAction | undefined;
   if (msg.paste !== undefined && msg.paste.length > 0) {
     action = {type: "paste", text: msg.paste};
+  } else if (msg.key === "NumpadEqual") {
+    action = {type: "text", text: "=", alt: false};
+  } else if (msg.key === "NumpadComma") {
+    action = {type: "text", text: ",", alt: false};
   } else if (msg.key !== undefined) {
     const mapped = VT_KEY_MAP[msg.key] ?? (/^F([1-9]|1\d|20)$/.test(msg.key) ? msg.key : undefined);
     if (mapped) action = {type: "key", key: mapped, modifiers};

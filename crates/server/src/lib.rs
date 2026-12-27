@@ -398,7 +398,7 @@ async fn handle(State(snapshot): State<Snapshot>, method: Method, uri: Uri) -> R
                 header::CACHE_CONTROL,
                 header::HeaderValue::from_static("no-cache"),
             );
-            let csp = if path == "/embed.html" {
+            let csp = if matches!(path.as_str(), "/" | "/index.html" | "/embed.html") {
                 "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self' vscode-webview: http://127.0.0.1:* http://localhost:*; form-action 'self'"
             } else {
                 "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"

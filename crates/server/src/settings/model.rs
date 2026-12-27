@@ -274,6 +274,7 @@ pub(crate) enum DisplaySpec {
         associated_printer: Option<SavedAssociation>,
         enhanced: bool,
         screen_size: Option<String>,
+        katakana_variant: Option<String>,
     },
     Tn3270(TerminalOptions),
     Vt(Config),
@@ -326,22 +327,33 @@ pub struct Session {
 }
 
 impl Session {
-    pub(crate) fn display_spec(&self) -> Result<Option<DisplaySpec>, SettingsError> {
+    pub(crate) fn display_spec(&self, system: &System) -> Result<Option<DisplaySpec>, SettingsError> {
         use SavedDisplayOptions::{Tn3270, Vt};
 
-        let ccsid = self.ccsid.map_or(37, |ccsid| u32::from(ccsid.get()));
+        let ccsid = self
+            .ccsid
+            .map(|ccsid| u32::from(ccsid.get()))
+            .or(system.ccsid)
+            .unwrap_or(37);
         let name = self.device.as_ref().map(DevicePattern::as_str);
         let spec = match (self.kind, self.display_options.clone()) {
             (SessionKind::Printer, None) => return Ok(None),
             (SessionKind::Display, configured) => {
-                let (associated_printer, enhanced, screen_size) = match configured {
-                    None => (None, false, None),
+                let (associated_printer, enhanced, screen_size, katakana_variant) = match configured
+                {
+                    None => (None, false, None, system.katakana_variant.clone()),
                     Some(SavedDisplayOptions::Tn5250 {
                         associated_printer,
                         enhanced,
                         screen_size,
+                        katakana_variant,
                         ..
-                    }) => (associated_printer, enhanced, screen_size),
+                    }) => (
+                        associated_printer,
+                        enhanced,
+                        screen_size,
+                        katakana_variant.or_else(|| system.katakana_variant.clone()),
+                    ),
                     _ => return Err(SettingsError::InvalidDisplayOptions),
                 };
                 DisplaySpec::Tn5250 {
@@ -350,6 +362,7 @@ impl Session {
                     associated_printer,
                     enhanced,
                     screen_size,
+                    katakana_variant,
                 }
             }
             (SessionKind::Tn3270, configured) => {
@@ -448,14 +461,14 @@ impl Configuration {
         }
         let mut sessions = BTreeMap::new();
         for session in &self.sessions {
-            if !systems.contains_key(&session.system) {
+            let Some(system) = systems.get(&session.system) else {
                 return Err(SettingsError::MissingSystem);
-            }
+            };
             if sessions.insert(&session.id, session).is_some() {
                 return Err(SettingsError::DuplicateIdentifier);
             }
-            session.display_spec()?;
-            session.printer_spec()?;
+            session.display_spec(system)?;
+            session.printer_spec(system)?;
         }
         for display in &self.sessions {
             let Some(SavedDisplayOptions::Tn5250 {

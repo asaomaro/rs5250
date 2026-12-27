@@ -464,6 +464,32 @@ function loadWatermark(wm: PublicSession["watermark"]): void {
   wmForm.color = wm?.color ?? "#808080";
 }
 
+const sysPortInput = computed<number | "">({
+  get: () => sysForm.port ?? "",
+  set: (v) => {
+    sysForm.port = normalizeOptionalNumber(v);
+  }
+});
+
+const pcTimeoutSecInput = computed<number | "">({
+  get: () => pcForm.timeoutSec ?? "",
+  set: (v) => {
+    pcForm.timeoutSec = normalizeOptionalNumber(v);
+  }
+});
+
+const parentSystemCcsid = computed(() => {
+  const ref = sesForm.system;
+  if (!ref) return undefined;
+  return systemsStore.systems.find((x) => x.ref === ref)?.ccsid;
+});
+
+function normalizeOptionalNumber(v: unknown): number | undefined {
+  if (v === "" || v === null || v === undefined) return undefined;
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 /** 数値入力を範囲に収める（空欄にすると NaN が入るので、そのときは既定へ戻す） */
 function clamp(value: number, min: number, max: number, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;
@@ -517,7 +543,8 @@ function validate(): string | undefined {
   if (props.kind === "system") {
     if (!sysForm.name?.trim()) return "名前を入力してください";
     if (!sysForm.host?.trim()) return "ホストを入力してください";
-    if (sysForm.port !== undefined && (sysForm.port < 1 || sysForm.port > 65535)) {
+    const port = normalizeOptionalNumber(sysForm.port);
+    if (port !== undefined && (port < 1 || port > 65535)) {
       return "ポートは 1〜65535 の範囲で指定してください";
     }
     if (sysForm.ifsPath?.trim() && !sysForm.ifsPath.trim().startsWith("/")) return "IFS の初期フォルダーは / から始まるパスで指定してください";
@@ -542,10 +569,11 @@ async function save(): Promise<void> {
   notice.value = "";
   try {
     if (props.kind === "system") {
+      const port = normalizeOptionalNumber(sysForm.port);
       const form: SystemForm = {
         name: sysForm.name!.trim(),
         host: sysForm.host!.trim(),
-        ...(sysForm.port === undefined ? {} : { port: sysForm.port }),
+        ...(port === undefined ? {} : { port }),
         tls: sysForm.tls === true,
         ...(sysForm.ccsid === undefined ? {} : { ccsid: sysForm.ccsid }),
         ...(sysForm.spoolCcsid === undefined ? {} : { spoolCcsid: sysForm.spoolCcsid }),
@@ -565,8 +593,8 @@ async function save(): Promise<void> {
         form.autoSignon = false;
         delete form.signonUser;
         delete form.password;
-      } else if (!form.password) {
-        // 空なら送らない＝既存のパスワードを保つ
+      } else if (!isServer.value || !form.password) {
+        // 個人設定はパスワード保存非対応。空なら送らない＝既存のパスワードを保つ
         delete form.password;
       }
       if (props.creating) {
@@ -706,10 +734,11 @@ async function save(): Promise<void> {
           .split("\n")
           .map((l) => l.trim())
           .filter(Boolean);
+        const pcTimeoutSec = normalizeOptionalNumber(pcForm.timeoutSec);
         // 無効かつ既定のままなら書かない（設定ファイルに既定値を書き散らさない）
-        if (pcForm.enabled || allow.length > 0 || pcForm.timeoutSec !== undefined) {
+        if (pcForm.enabled || allow.length > 0 || pcTimeoutSec !== undefined) {
           const pc: NonNullable<SessionConfigForm["pcCommand"]> = { enabled: pcForm.enabled };
-          if (pcForm.timeoutSec !== undefined) pc.timeoutMs = Math.round(pcForm.timeoutSec * 1000);
+          if (pcTimeoutSec !== undefined) pc.timeoutMs = Math.round(pcTimeoutSec * 1000);
           if (allow.length > 0) pc.allow = allow;
           form.pcCommand = pc;
         }
@@ -983,7 +1012,7 @@ const infoRows = computed(() => {
         <label class="row"><span class="cap">名前</span><input v-model="sysForm.name" /></label>
         <label class="row"><span class="cap">ホスト</span><input v-model="sysForm.host" /></label>
         <label class="row"
-          ><span class="cap">ポート</span><input v-model.number="sysForm.port" type="number" placeholder="既定"
+          ><span class="cap">ポート</span><input v-model.number="sysPortInput" type="number" placeholder="既定"
         /></label>
         <label class="row"
           ><span class="cap">TLS</span><input v-model="sysForm.tls" type="checkbox" />
@@ -1057,10 +1086,11 @@ const infoRows = computed(() => {
         /></label>
         <template v-if="sysForm.autoSignon">
           <label class="row"><span class="cap">ユーザー</span><input v-model="sysForm.signonUser" /></label>
-          <label class="row">
+          <label v-if="isServer" class="row">
             <span class="cap">パスワード</span>
             <input v-model="sysForm.password" type="password" :placeholder="system?.autoSignon ? '変更しない' : ''" />
           </label>
+          <p v-else class="row full hint">パスワードの保存はサーバー設定（共有）でのみ利用できます</p>
         </template>
         </template>
       </div>
@@ -1270,7 +1300,7 @@ const infoRows = computed(() => {
         <label class="row">
           <span class="cap">CCSID</span>
           <select v-model="sesCodePageId">
-            <option value="inherit">既定（37）</option>
+            <option value="inherit">システムの既定（{{ parentSystemCcsid ?? DEFAULT_CCSID }}）</option>
             <option v-for="o in HOST_CODE_PAGE_OPTIONS" :key="o.id" :value="o.id" :disabled="o.katakanaVariant === 'katakana-ex'">{{ o.label }}</option>
           </select>
         </label>
@@ -1357,7 +1387,7 @@ const infoRows = computed(() => {
         </label>
         <label class="row"
           ><span class="cap">待ち時間上限</span
-          ><input v-model.number="pcForm.timeoutSec" type="number" min="1" placeholder="60（秒）"
+          ><input v-model.number="pcTimeoutSecInput" type="number" min="1" placeholder="60（秒）"
         /></label>
         <label class="row top"
           ><span class="cap">許可パターン</span

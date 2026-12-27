@@ -460,15 +460,20 @@ export async function renamePath(
   }
 }
 
-export async function download(source: IfsSource, path: string): Promise<Blob> {
+export async function download(source: IfsSource, path: string, signal?: AbortSignal): Promise<Blob> {
   const system = requireIfsSystem(source);
   const credentials = hostCredentialsStore.requireFor(system);
   try {
-    const res = await nativeHostApi.readIfs(system, credentials, {
-      path,
-      mode: "bytes",
-      max_bytes: DEFAULT_IFS_READ_MAX_BYTES
-    });
+    const res = await nativeHostApi.readIfs(
+      system,
+      credentials,
+      {
+        path,
+        mode: "bytes",
+        max_bytes: DEFAULT_IFS_READ_MAX_BYTES
+      },
+      signal
+    );
     if (!res.eof) {
       throw new IfsRequestError(413, {
         code: "TOO_LARGE",
