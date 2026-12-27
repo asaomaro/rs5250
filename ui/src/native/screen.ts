@@ -79,8 +79,13 @@ export interface NativeView {
   cursor: number | null; caret_position: number; locked: boolean; insert: boolean;
   home: number; cursor_input_only: boolean; command_attention: number[];
   sysreq: boolean; error_message: boolean; message_waiting: boolean; alarm_count: number;
+  has_mouse_definitions?: boolean;
+  cleared?: boolean;
   grid: NativeGridEdge[]; windows: NativeWindow[]; selections: NativeSelection[]; scrollbars: NativeBar[];
 }
+export type NativeScreenSnapshot = ScreenSnapshot & {
+  hasMouseDefinitions?: boolean;
+};
 const COLORS: ScreenColor[] = ['green', 'white', 'red', 'turquoise', 'yellow', 'pink', 'blue'];
 const KINDS = new Set(['masked', 'null', 'glyph', 'wide', 'trail', 'attribute', 'shift_out', 'shift_in', 'unmappable', 'control']);
 function invalid(): never { throw new NativeRequestError(0, 'INVALID_REPLY'); }
@@ -306,6 +311,8 @@ export function nativeView(value: unknown): NativeView {
     locked: boolean(row.locked), insert: boolean(row.insert), sysreq: boolean(row.sysreq),
     error_message: boolean(row.error_message), message_waiting: boolean(row.message_waiting),
     alarm_count: number(row.alarm_count, Number.MAX_SAFE_INTEGER),
+    ...(typeof row.has_mouse_definitions === 'boolean' ? {has_mouse_definitions: row.has_mouse_definitions} : {}),
+    ...(typeof row.cleared === 'boolean' ? {cleared: row.cleared} : {}),
     grid, windows, selections, scrollbars,
   };
 }
@@ -402,7 +409,7 @@ function projectGui(view: NativeView, point: (position: number) => {row: number;
 }
 
 /** Project sanitized native publications into the existing ScreenGrid model. */
-export function screenForVue(sessionId: string, view: NativeView): ScreenSnapshot {
+export function screenForVue(sessionId: string, view: NativeView): NativeScreenSnapshot {
   if (view.cells.some(cell => cell[1] === 4)) {
     throw new NativeRequestError(0, 'UNSUPPORTED_VIEW');
   }
@@ -479,6 +486,8 @@ export function screenForVue(sessionId: string, view: NativeView): ScreenSnapsho
   const cursor = view.cursor === null ? {row: 0, col: 0} : point(view.caret_position);
   return {sessionId, rows: view.rows, cols: view.cols, cursor, keyboardLocked: view.locked, cells, fields,
     home: point(view.home), caKeys: view.command_attention, cursorInputOnly: view.cursor_input_only,
+    hasMouseDefinitions: Boolean(view.has_mouse_definitions),
+    ...(view.cleared ? {lastWrite: {cleared: true, restored: false, cells: 0}} : {}),
     ...(gui ? {gui} : {}),
     ...(systemMessage !== undefined ? {systemMessage, systemMessageSeq: Number(view.version)} : {}),
     ...(systemMessageArea !== undefined ? {systemMessageArea} : {}),

@@ -596,8 +596,9 @@ pub(in crate::application) async fn ifs_write(
             let client = build_client(&target, req.ports.as_ref(), Some(Service::File), timeout)?;
             let credentials = req.credentials.into_credentials(target.stored_password)?;
             let conn = client.connect(Service::File, credentials, None).await?;
+            let ifs_timeout = timeout.min(std::time::Duration::from_secs(30));
             let ifs_opts = IfsOptions::default()
-                .with_timeout(timeout)
+                .with_timeout(ifs_timeout)
                 .map_err(|_| ApiError::BadRequest)?;
             let mut ifs = IfsClient::open(conn, ifs_opts).await?;
             let result = match (req.bytes_base64.as_deref(), req.text.as_deref()) {
@@ -680,8 +681,9 @@ pub(in crate::application) async fn ifs_mkdir(
             let client = build_client(&target, req.ports.as_ref(), Some(Service::File), timeout)?;
             let credentials = req.credentials.into_credentials(target.stored_password)?;
             let conn = client.connect(Service::File, credentials, None).await?;
+            let ifs_timeout = timeout.min(std::time::Duration::from_secs(30));
             let ifs_opts = IfsOptions::default()
-                .with_timeout(timeout)
+                .with_timeout(ifs_timeout)
                 .map_err(|_| ApiError::BadRequest)?;
             let mut ifs = IfsClient::open(conn, ifs_opts).await?;
             let outcome = ifs.create_directory(&path).await;
@@ -747,8 +749,9 @@ pub(in crate::application) async fn ifs_rename(
             let client = build_client(&target, req.ports.as_ref(), Some(Service::File), timeout)?;
             let credentials = req.credentials.into_credentials(target.stored_password)?;
             let conn = client.connect(Service::File, credentials, None).await?;
+            let ifs_timeout = timeout.min(std::time::Duration::from_secs(30));
             let ifs_opts = IfsOptions::default()
-                .with_timeout(timeout)
+                .with_timeout(ifs_timeout)
                 .map_err(|_| ApiError::BadRequest)?;
             let mut ifs = IfsClient::open(conn, ifs_opts).await?;
             let outcome = ifs.rename_with_policy(&source, &destination, policy).await;
@@ -895,8 +898,9 @@ pub(in crate::application) async fn ifs_delete(
             let client = build_client(&target, req.ports.as_ref(), Some(Service::File), timeout)?;
             let credentials = req.credentials.into_credentials(target.stored_password)?;
             let conn = client.connect(Service::File, credentials, None).await?;
+            let ifs_timeout = timeout.min(std::time::Duration::from_secs(30));
             let ifs_opts = IfsOptions::default()
-                .with_timeout(timeout)
+                .with_timeout(ifs_timeout)
                 .map_err(|_| ApiError::BadRequest)?;
             let mut ifs = IfsClient::open(conn, ifs_opts).await?;
             if req.directory && req.recursive {
@@ -3652,8 +3656,9 @@ pub(in crate::application) async fn ifs_zip(
             let client = build_client(&target, req.ports.as_ref(), Some(Service::File), timeout)?;
             let credentials = req.credentials.into_credentials(target.stored_password)?;
             let conn = client.connect(Service::File, credentials, None).await?;
+            let ifs_timeout = timeout.min(std::time::Duration::from_secs(30));
             let ifs_opts = IfsOptions::default()
-                .with_timeout(timeout)
+                .with_timeout(ifs_timeout)
                 .map_err(|_| ApiError::BadRequest)?;
             let mut ifs = IfsClient::open(conn, ifs_opts).await?;
 

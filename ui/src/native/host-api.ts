@@ -1162,11 +1162,40 @@ export class NativeHostApi {
   async spoolAnswer(
     systemRef: string,
     credentials: HostCredentialsInput,
-    targetSpool: HostSpoolTarget & { reply: string },
+    targetSpool: Omit<HostSpoolTarget, "max_bytes" | "ccsid" | "page_size" | "font_size"> & {
+      reply: string;
+    },
     signal?: AbortSignal
   ): Promise<HostMutationOutcomeResponse> {
     const target = parseHostTarget(systemRef);
-    return this.post("/api/host/spool/answer", { ...target, credentials, ...targetSpool }, signal);
+    const {
+      spool_name,
+      spool_number,
+      job_name,
+      job_user,
+      job_number,
+      system_name,
+      created_date,
+      created_time,
+      reply
+    } = targetSpool;
+    return this.post(
+      "/api/host/spool/answer",
+      {
+        ...target,
+        credentials,
+        spool_name,
+        spool_number,
+        job_name,
+        job_user,
+        job_number,
+        system_name,
+        created_date,
+        created_time,
+        reply
+      },
+      signal
+    );
   }
 
   async spoolAttributes(

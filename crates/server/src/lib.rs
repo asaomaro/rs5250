@@ -399,7 +399,7 @@ async fn handle(State(snapshot): State<Snapshot>, method: Method, uri: Uri) -> R
                 header::HeaderValue::from_static("no-cache"),
             );
             let csp = if matches!(path.as_str(), "/" | "/index.html" | "/embed.html") {
-                "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self' vscode-webview: http://127.0.0.1:* http://localhost:*; form-action 'self'"
+                "default-src 'self'; img-src 'self' blob:; frame-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'self' vscode-webview: http://127.0.0.1:* http://localhost:*; form-action 'self'"
             } else {
                 "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
             };

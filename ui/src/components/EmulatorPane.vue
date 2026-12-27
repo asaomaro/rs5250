@@ -1758,7 +1758,8 @@ function onWheel(ev: WheelEvent): void {
   onAid(ev.deltaY > 0 ? "PageDown" : "PageUp");
 }
 
-function onGuiScrollbarClick(barId: number, offset: number): void {
+async function onGuiScrollbarClick(barId: number, offset: number): Promise<void> {
+  if (pendingReset) await pendingReset;
   const view = state.value?.nativeView;
   if (!view) return;
   if (barId < view.scrollbars.length) {
@@ -1768,7 +1769,8 @@ function onGuiScrollbarClick(barId: number, offset: number): void {
   }
 }
 
-function onGuiScrollbarDrag(barId: number, from: number, to: number): void {
+async function onGuiScrollbarDrag(barId: number, from: number, to: number): Promise<void> {
+  if (pendingReset) await pendingReset;
   const view = state.value?.nativeView;
   if (!view) return;
   const attached = barId >= view.scrollbars.length;
@@ -1776,13 +1778,14 @@ function onGuiScrollbarDrag(barId: number, from: number, to: number): void {
   sendNativeScrollbarDrag(props.sessionId, index, attached, from, to);
 }
 
-function onGuiPointer(
+async function onGuiPointer(
   row: number,
   column: number,
   button: "left" | "middle" | "right",
   phase: "press" | "click" | "double_click",
   shifted: boolean,
-): void {
+): Promise<void> {
+  if (pendingReset) await pendingReset;
   sendNativePointer(props.sessionId, row, column, button, phase, shifted);
 }
 
@@ -1824,7 +1827,7 @@ function onOpenAssociatedPrinter(): void {
         :edits="state!.edits"
         :focused="focused"
         :field-sign-keys="is5250"
-        :enhanced-pointer="Boolean(snapshot?.gui)"
+        :enhanced-pointer="Boolean(snapshot?.gui || (snapshot as any)?.hasMouseDefinitions)"
         :busy="busy"
         :message="sysReqOpen ? '' : messageLine"
         :message-area="sysReqOpen ? undefined : messageArea"

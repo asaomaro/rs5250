@@ -1,7 +1,7 @@
 //! Keep rendered artifacts bounded so the registry can evict a whole report at once.
 use super::{
     os_print::{effective_print_timeout, print_pdf_bytes, print_raw_bytes},
-    pdf::{render_scs_pdf, write_auto_pdf},
+    pdf::{PdfOptions, render_scs_pdf_with_options, write_auto_pdf},
 };
 use crate::settings::SCS_LIMITS;
 use axum::body::Bytes;
@@ -67,6 +67,7 @@ pub(super) struct ReportContext {
     pub(super) host: Option<String>,
     pub(super) session_id: String,
     pub(super) ccsid: u32,
+    pub(super) pdf_options: PdfOptions,
 }
 
 fn sbcs_toggle_for_ccsid(ccsid: u32) -> Option<SpoolSbcsToggle> {
@@ -161,6 +162,8 @@ impl Report {
                     sbcs: sbcs_toggle_for_ccsid(context.ccsid),
                     ..SpoolHtmlStyle::default()
                 };
+                let pdf_options_preview = context.pdf_options.clone();
+                let pdf_options_auto = context.pdf_options;
                 let html_fut = async {
                     match rendering.try_acquire_owned() {
                         Ok(permit) => {
@@ -175,9 +178,12 @@ impl Report {
                                 )
                                 .ok()
                                 .map(|html| Bytes::from(html.into_bytes().into_boxed_slice()));
-                                let pdf = render_scs_pdf(&render_pages)
-                                    .ok()
-                                    .map(|bytes| Bytes::from(bytes.into_boxed_slice()));
+                                let pdf = render_scs_pdf_with_options(
+                                    &render_pages,
+                                    &pdf_options_preview,
+                                )
+                                .ok()
+                                .map(|bytes| Bytes::from(bytes.into_boxed_slice()));
                                 (html, pdf)
                             });
                             time::timeout(Duration::from_secs(2), render)
@@ -197,7 +203,9 @@ impl Report {
                     let has_pdf = auto_pdf_target.is_some();
                     let has_print = auto_print_printer.is_some();
                     let result = tokio::task::spawn_blocking(move || {
-                        let Ok(bytes) = render_scs_pdf(&pdf_pages) else {
+                        let Ok(bytes) =
+                            render_scs_pdf_with_options(&pdf_pages, &pdf_options_auto)
+                        else {
                             let pdf_out = has_pdf.then_some(AutoPdfOutcome {
                                 status: "failed",
                                 filename: None,

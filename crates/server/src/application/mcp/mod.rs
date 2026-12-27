@@ -6,7 +6,11 @@ use super::{
     access::{self, Access},
     host, json, printers, settings, terminals, watches,
 };
-use crate::{authority::Principal, settings::Actor, terminal::random_handle};
+use crate::{
+    authority::{GrantId, Principal},
+    settings::Actor,
+    terminal::random_handle,
+};
 use axum::{
     Extension, Router,
     body::{Body, to_bytes},
@@ -31,7 +35,7 @@ use std::{
     convert::Infallible,
     future::Future,
     pin::Pin,
-    sync::{Mutex, OnceLock},
+    sync::Mutex,
     task::{Context, Poll},
     time::Duration,
 };
@@ -46,93 +50,118 @@ const HEADER_MCP_SESSION_ID: HeaderName = HeaderName::from_static("mcp-session-i
 struct StreamableSession {
     id: String,
     owner: Actor,
+    grant: Option<GrantId>,
     closed_tx: watch::Sender<bool>,
 }
 
-static STREAMABLE_SESSIONS: OnceLock<Mutex<VecDeque<StreamableSession>>> = OnceLock::new();
-static STREAMABLE_SHUTDOWN: OnceLock<Mutex<watch::Sender<bool>>> = OnceLock::new();
-
-fn session_store() -> &'static Mutex<VecDeque<StreamableSession>> {
-    STREAMABLE_SESSIONS.get_or_init(|| Mutex::new(VecDeque::with_capacity(MAX_MCP_SESSIONS)))
+/// Per-instance store for active Streamable HTTP MCP sessions and SSE shutdown signaling.
+pub struct StreamableStore {
+    sessions: Mutex<VecDeque<StreamableSession>>,
+    shutdown_tx: Mutex<watch::Sender<bool>>,
 }
 
-fn shutdown_signal() -> &'static Mutex<watch::Sender<bool>> {
-    STREAMABLE_SHUTDOWN.get_or_init(|| {
+impl Default for StreamableStore {
+    fn default() -> Self {
         let (tx, _) = watch::channel(false);
-        Mutex::new(tx)
-    })
-}
-
-fn subscribe_shutdown() -> watch::Receiver<bool> {
-    match shutdown_signal().lock() {
-        Ok(guard) => guard.subscribe(),
-        Err(_) => {
-            let (_, rx) = watch::channel(true);
-            rx
+        Self {
+            sessions: Mutex::new(VecDeque::with_capacity(MAX_MCP_SESSIONS)),
+            shutdown_tx: Mutex::new(tx),
         }
     }
 }
 
-/// Signal closure on all active Streamable HTTP MCP sessions and clear the store.
-pub fn shutdown_streamable_sessions() {
-    if let Ok(mut guard) = session_store().lock() {
-        for session in guard.drain(..) {
-            let _ = session.closed_tx.send(true);
-        }
-    }
-    if let Ok(mut guard) = shutdown_signal().lock() {
-        let _ = guard.send(true);
-        let (next_tx, _) = watch::channel(false);
-        *guard = next_tx;
-    }
-}
-
-fn register_session_id(id: &str, owner: Actor) {
-    if let Ok(mut guard) = session_store().lock() {
-        if guard.iter().any(|existing| existing.id == id) {
-            return;
-        }
-        while guard.len() >= MAX_MCP_SESSIONS {
-            if let Some(evicted) = guard.pop_front() {
-                let _ = evicted.closed_tx.send(true);
+impl StreamableStore {
+    fn subscribe_shutdown(&self) -> watch::Receiver<bool> {
+        match self.shutdown_tx.lock() {
+            Ok(guard) => guard.subscribe(),
+            Err(_) => {
+                let (_, rx) = watch::channel(true);
+                rx
             }
         }
-        let (closed_tx, _) = watch::channel(false);
-        guard.push_back(StreamableSession {
-            id: id.to_owned(),
-            owner,
-            closed_tx,
-        });
     }
-}
 
-fn session_exists(id: &str, owner: &Actor) -> bool {
-    session_store()
-        .lock()
-        .is_ok_and(|guard| guard.iter().any(|existing| existing.id == id && existing.owner == *owner))
-}
-
-fn subscribe_session(id: &str, owner: &Actor) -> Option<watch::Receiver<bool>> {
-    session_store().lock().ok().and_then(|guard| {
-        guard
-            .iter()
-            .find(|existing| existing.id == id && existing.owner == *owner)
-            .map(|existing| existing.closed_tx.subscribe())
-    })
-}
-
-fn remove_session_id(id: &str, owner: &Actor) -> bool {
-    if let Ok(mut guard) = session_store().lock()
-        && let Some(pos) = guard
-            .iter()
-            .position(|existing| existing.id == id && existing.owner == *owner)
-    {
-        if let Some(removed) = guard.remove(pos) {
-            let _ = removed.closed_tx.send(true);
+    /// Signal closure and remove all active Streamable HTTP MCP sessions associated with `ids`.
+    pub fn retire(&self, ids: &[GrantId]) {
+        if ids.is_empty() {
+            return;
         }
-        return true;
+        if let Ok(mut guard) = self.sessions.lock() {
+            guard.retain(|session| {
+                if session.grant.is_some_and(|g| ids.contains(&g)) {
+                    let _ = session.closed_tx.send(true);
+                    false
+                } else {
+                    true
+                }
+            });
+        }
     }
-    false
+
+    /// Signal closure on all active Streamable HTTP MCP sessions and clear the store.
+    pub fn shutdown(&self) {
+        if let Ok(mut guard) = self.sessions.lock() {
+            for session in guard.drain(..) {
+                let _ = session.closed_tx.send(true);
+            }
+        }
+        if let Ok(mut guard) = self.shutdown_tx.lock() {
+            let _ = guard.send(true);
+            let (next_tx, _) = watch::channel(false);
+            *guard = next_tx;
+        }
+    }
+
+    fn register_session_id(&self, id: &str, owner: Actor, grant: Option<GrantId>) {
+        if let Ok(mut guard) = self.sessions.lock() {
+            if guard.iter().any(|existing| existing.id == id) {
+                return;
+            }
+            while guard.len() >= MAX_MCP_SESSIONS {
+                if let Some(evicted) = guard.pop_front() {
+                    let _ = evicted.closed_tx.send(true);
+                }
+            }
+            let (closed_tx, _) = watch::channel(false);
+            guard.push_back(StreamableSession {
+                id: id.to_owned(),
+                owner,
+                grant,
+                closed_tx,
+            });
+        }
+    }
+
+    fn session_exists(&self, id: &str, owner: &Actor) -> bool {
+        self.sessions.lock().is_ok_and(|guard| {
+            guard
+                .iter()
+                .any(|existing| existing.id == id && existing.owner == *owner)
+        })
+    }
+
+    fn subscribe_session(&self, id: &str, owner: &Actor) -> Option<watch::Receiver<bool>> {
+        self.sessions.lock().ok().and_then(|guard| {
+            guard
+                .iter()
+                .find(|existing| existing.id == id && existing.owner == *owner)
+                .map(|existing| existing.closed_tx.subscribe())
+        })
+    }
+
+    fn remove_session_id(&self, id: &str, owner: &Actor) -> bool {
+        if let Ok(mut guard) = self.sessions.lock()
+            && let Some(pos) = guard
+                .iter()
+                .position(|existing| existing.id == id && existing.owner == *owner)
+        {
+            if let Some(removed) = guard.remove(pos) {
+                let _ = removed.closed_tx.send(true);
+            }
+            return true;
+        }
+        false
+    }
 }
 
 fn unknown_session_response() -> Response {
@@ -324,7 +353,7 @@ async fn handle_streamable(
         Err(_) => return api.publish(&principal, ApiError::BadRequest.into_response()),
     };
     if let Some(ref sid) = existing_session
-        && !session_exists(sid, &actor)
+        && !api.mcp_sessions.session_exists(sid, &actor)
     {
         return api.publish(&principal, unknown_session_response());
     }
@@ -377,9 +406,10 @@ async fn handle_streamable(
 
     let session_id = existing_session.or_else(|| {
         if is_initialize {
-            random_handle()
-                .ok()
-                .inspect(|sid| register_session_id(sid, actor.clone()))
+            random_handle().ok().inspect(|sid| {
+                api.mcp_sessions
+                    .register_session_id(sid, actor.clone(), Some(principal.grant()))
+            })
         } else {
             None
         }
@@ -406,14 +436,18 @@ async fn handle_streamable_sse(
         Err(error) => return ApiError::from(error).into_response(),
     };
     let closed_rx = match access::one_header(request.headers(), HEADER_MCP_SESSION_ID) {
-        Ok(Some(sid)) => match subscribe_session(sid, &actor) {
+        Ok(Some(sid)) => match api.mcp_sessions.subscribe_session(sid, &actor) {
             Some(rx) => Some(rx),
             None => return api.publish(&principal, unknown_session_response()),
         },
         Ok(None) => None,
         Err(_) => return api.publish(&principal, ApiError::BadRequest.into_response()),
     };
-    let sse = Sse::new(McpSseStream::new(closed_rx, subscribe_shutdown())).keep_alive(
+    let sse = Sse::new(McpSseStream::new(
+        closed_rx,
+        api.mcp_sessions.subscribe_shutdown(),
+    ))
+    .keep_alive(
         KeepAlive::new()
             .interval(Duration::from_secs(SSE_KEEP_ALIVE_SECS))
             .text("keep-alive"),
@@ -436,7 +470,7 @@ async fn handle_streamable_delete(
     };
     match access::one_header(request.headers(), HEADER_MCP_SESSION_ID) {
         Ok(Some(sid)) => {
-            if !remove_session_id(sid, &actor) {
+            if !api.mcp_sessions.remove_session_id(sid, &actor) {
                 return api.publish(&principal, unknown_session_response());
             }
             api.publish(&principal, StatusCode::NO_CONTENT.into_response())
@@ -1312,28 +1346,30 @@ mod tests {
 
     #[test]
     fn streamable_session_tracking_registers_removes_and_enforces_owner() {
+        let store = StreamableStore::default();
         let id = "test-session-tracking-id";
         let alice = Actor::User(crate::settings::Identifier::new("alice").unwrap());
         let bob = Actor::User(crate::settings::Identifier::new("bob").unwrap());
-        register_session_id(id, alice.clone());
-        assert!(session_exists(id, &alice));
-        assert!(!session_exists(id, &bob));
-        assert!(subscribe_session(id, &alice).is_some());
-        assert!(subscribe_session(id, &bob).is_none());
-        assert!(!remove_session_id(id, &bob));
-        assert!(session_exists(id, &alice));
-        assert!(remove_session_id(id, &alice));
-        assert!(!session_exists(id, &alice));
-        assert!(subscribe_session(id, &alice).is_none());
-        assert!(!remove_session_id(id, &alice));
+        store.register_session_id(id, alice.clone(), None);
+        assert!(store.session_exists(id, &alice));
+        assert!(!store.session_exists(id, &bob));
+        assert!(store.subscribe_session(id, &alice).is_some());
+        assert!(store.subscribe_session(id, &bob).is_none());
+        assert!(!store.remove_session_id(id, &bob));
+        assert!(store.session_exists(id, &alice));
+        assert!(store.remove_session_id(id, &alice));
+        assert!(!store.session_exists(id, &alice));
+        assert!(store.subscribe_session(id, &alice).is_none());
+        assert!(!store.remove_session_id(id, &alice));
     }
 
     #[tokio::test]
     async fn sse_stream_stays_open_until_session_deleted_or_shutdown() {
+        let store = StreamableStore::default();
         let id = "test-sse-session-close";
-        register_session_id(id, Actor::Local);
-        let rx = subscribe_session(id, &Actor::Local).expect("session rx");
-        let mut stream = Box::pin(McpSseStream::new(Some(rx), subscribe_shutdown()));
+        store.register_session_id(id, Actor::Local, None);
+        let rx = store.subscribe_session(id, &Actor::Local).expect("session rx");
+        let mut stream = Box::pin(McpSseStream::new(Some(rx), store.subscribe_shutdown()));
 
         // First poll yields initial connected comment
         let first = std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)).await;
@@ -1348,7 +1384,7 @@ mod tests {
         assert!(pending.is_err(), "SSE stream must remain open while session is active");
 
         // Deleting the session closes the SSE stream cleanly
-        assert!(remove_session_id(id, &Actor::Local));
+        assert!(store.remove_session_id(id, &Actor::Local));
         let ended = tokio::time::timeout(
             Duration::from_millis(200),
             std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)),
@@ -1359,14 +1395,14 @@ mod tests {
 
         // Shutdown closes both sessioned and sessionless SSE streams immediately
         let id2 = "test-sse-session-shutdown";
-        register_session_id(id2, Actor::Local);
-        let rx2 = subscribe_session(id2, &Actor::Local).expect("session rx2");
-        let mut stream2 = Box::pin(McpSseStream::new(Some(rx2), subscribe_shutdown()));
-        let mut sessionless = Box::pin(McpSseStream::new(None, subscribe_shutdown()));
+        store.register_session_id(id2, Actor::Local, None);
+        let rx2 = store.subscribe_session(id2, &Actor::Local).expect("session rx2");
+        let mut stream2 = Box::pin(McpSseStream::new(Some(rx2), store.subscribe_shutdown()));
+        let mut sessionless = Box::pin(McpSseStream::new(None, store.subscribe_shutdown()));
         let _ = std::future::poll_fn(|cx| stream2.as_mut().poll_next(cx)).await;
         let _ = std::future::poll_fn(|cx| sessionless.as_mut().poll_next(cx)).await;
-        shutdown_streamable_sessions();
-        assert!(!session_exists(id2, &Actor::Local));
+        store.shutdown();
+        assert!(!store.session_exists(id2, &Actor::Local));
         let ended2 = tokio::time::timeout(
             Duration::from_millis(200),
             std::future::poll_fn(|cx| stream2.as_mut().poll_next(cx)),

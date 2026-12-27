@@ -489,6 +489,7 @@ pub(super) fn acknowledge(
     frame.restore_grid_region(saved.position..end, &saved.grid, limits, ledger)?;
     frame.controls.error_mode = false;
     frame.controls.error_help = false;
+    frame.controls.error_cols = None;
     frame.controls.home = saved.home;
     if saved.pending_read == 0x42 {
         frame.controls.pending_read = 0x42;
@@ -526,6 +527,7 @@ fn clear_unit(
     }
     frame.controls.error_mode = false;
     frame.controls.error_help = false;
+    frame.controls.error_cols = None;
     super::window::clear(frame, ledger);
     super::selection::clear(frame, ledger);
     frame.mouse = super::mouse::Mouse::default();
@@ -704,15 +706,20 @@ fn write_error(
     let offset = reader.offset();
     let cols = frame.geometry.cols();
     let base = (frame.controls.message_row - 1) * cols;
-    let (mut start, end, count) = if extended {
+    let (mut start, end, count, error_cols) = if extended {
         let first = usize::from(reader.byte(ledger)?);
         let last = usize::from(reader.byte(ledger)?);
         if first == 0 || last < first || last > cols {
             return Err(DisplayError::InvalidAddress { offset });
         }
-        (base + first - 1, base + last - 1, Some(last - first + 1))
+        (
+            base + first - 1,
+            base + last - 1,
+            Some(last - first + 1),
+            Some((first as u16, last as u16)),
+        )
     } else {
-        (base, base + cols, None)
+        (base, base + cols, None, None)
     };
     validate_error_probe(reader, ledger)?;
     let owned = reader.window(reader.remaining())?;
@@ -729,6 +736,7 @@ fn write_error(
     let saved_read = frame.controls.pending_read;
     frame.controls.error_mode = true;
     frame.controls.error_help = false;
+    frame.controls.error_cols = error_cols;
     write::init_keyboard(frame);
     frame.controls.write_address = start;
     frame.controls.row1_col0 = false;
@@ -887,5 +895,47 @@ mod continued_tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn display_meta_exposes_soh_message_row_wecw_cols_and_mouse_definitions() {
+        use crate::screen::limits::ScreenLimits;
+
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: 37,
+                alternate: ScreenSize::Size24x80,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap();
+        let body = [
+            0x04, 0x40, // Clear Unit
+            0x04, 0x11, 0x00, 0x00, // WTD
+            0x01, 0x04, 0x00, 0x00, 0x00, 0x14, // SOH: len=4, data[3]=error_row=20
+            0x04, 0x22, 0x05, 0x07, 0xc5, 0xd9, 0xd9, // WECW first=5, last=7, "ERR"
+        ];
+        let wire = build_record(2, &body, RecordOptions::default()).unwrap();
+        let applied = state.apply_record(&wire).unwrap();
+        let public = applied.screen.snapshot(&ScreenLimits::default()).unwrap();
+        assert_eq!(public.message_row(), 20);
+        assert_eq!(public.error_cols(), Some((5, 7)));
+        assert!(!public.has_mouse_definitions());
+
+        // Acknowledge WECW -> error_cols clears to None, message_row remains 20.
+        let acked = state.acknowledge_message().unwrap();
+        let public = acked.screen.snapshot(&ScreenLimits::default()).unwrap();
+        assert_eq!(public.message_row(), 20);
+        assert_eq!(public.error_cols(), None);
+
+        // Register a programmable mouse definition (WTD + WTD WSF/D9/55 minor).
+        let mouse_body = [
+            0x04, 0x11, 0x00, 0x00, // WTD
+            0x15, 0x00, 0x0b, 0xd9, 0x55, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x70,
+        ];
+        let wire = build_record(2, &mouse_body, RecordOptions::default()).unwrap();
+        let applied = state.apply_record(&wire).unwrap();
+        let public = applied.screen.snapshot(&ScreenLimits::default()).unwrap();
+        assert!(public.has_mouse_definitions());
     }
 }

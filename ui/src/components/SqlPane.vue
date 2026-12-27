@@ -234,6 +234,10 @@ async function explain(mode: CaptureMode): Promise<void> {
   }
   const text = sql.value.trim();
   if (!text) return;
+  planController?.abort();
+  const controller = new AbortController();
+  planController = controller;
+  hostCredentialsStore.trackAbort(controller);
   error.value = "";
   planError.value = "";
   planBusy.value = true;
@@ -245,15 +249,20 @@ async function explain(mode: CaptureMode): Promise<void> {
         source: props.system!,
         sql: text,
         mode,
-        maxRows: pageSize.value
+        maxRows: pageSize.value,
+        signal: controller.signal
       });
+      if (controller.signal.aborted) return;
       plan.value = res.plan;
       plans.value = res.plans ?? [];
       planIndex.value = res.primaryIndex ?? 0;
       pushHistory(res.plan);
     } catch (e) {
+      if (isHostApiCancelled(e)) return;
       planError.value = e instanceof Error ? e.message : String(e);
     } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (planController === controller) planController = undefined;
       planBusy.value = false;
     }
   });
@@ -341,11 +350,14 @@ function recordConnection(info: ConnectionInfo | undefined): void {
  * 失敗しても実行時に開き直せばよいので、**画面には何も出さない**。
  */
 let activeController: AbortController | undefined;
+let planController: AbortController | undefined;
 let execSeq = 0;
 
 function cancelExecute(): void {
   activeController?.abort();
   activeController = undefined;
+  planController?.abort();
+  planController = undefined;
 }
 
 async function releaseResultSets(): Promise<void> {

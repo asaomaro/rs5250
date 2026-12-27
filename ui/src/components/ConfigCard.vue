@@ -643,6 +643,11 @@ async function save(): Promise<void> {
         delete form.model3270;
         delete form.screenSize;
         delete form.enhanced;
+        if (form.sessionType === "display") {
+          delete form.deviceName;
+          delete form.ccsid;
+          delete form.katakanaVariant;
+        }
       } else {
         delete form.terminal;
         delete form.model3270;
@@ -1144,7 +1149,7 @@ const infoRows = computed(() => {
             <option value="euc-jp">EUC-JP</option>
           </select>
         </label>
-        <label class="row"><span class="cap">装置名</span><input v-model="sesForm.deviceName" /></label>
+        <label v-if="!(sesForm.sessionType === 'display' && sesForm.terminal === 'vt')" class="row"><span class="cap">装置名</span><input v-model="sesForm.deviceName" /></label>
         <template v-if="nativeSettingsCapabilities.connectionOptions">
         <label v-if="sesForm.sessionType === 'printer' || (sesForm.sessionType === 'display' && sesForm.terminal === '5250')" class="row">
           <span class="cap">装置名競合回避</span>
@@ -1297,7 +1302,7 @@ const infoRows = computed(() => {
         </template>
         <!-- システム設定と同じ、ACS の「ホスト・コード・ページ」一覧に倣った 1 本の選択肢
              （`20260922-katakana-selector-merge`）。930 の Katakana / Katakana Extended もここのエントリ -->
-        <label class="row">
+        <label v-if="!(sesForm.sessionType === 'display' && sesForm.terminal === 'vt')" class="row">
           <span class="cap">CCSID</span>
           <select v-model="sesCodePageId">
             <option value="inherit">システムの既定（{{ parentSystemCcsid ?? DEFAULT_CCSID }}）</option>

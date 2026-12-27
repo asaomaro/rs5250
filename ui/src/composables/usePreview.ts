@@ -160,6 +160,9 @@ export function usePreview(
     /** 自分より新しい要求が出ていれば、この応答は捨てる */
     const isStale = (): boolean => token !== latest;
 
+    activeController?.abort();
+    activeController = undefined;
+
     const kind = kindOf(path);
     // 表示できない種別は読みに行かない（100KB/s のホストから無駄に転送しない）
     if (kind === "binary") {
@@ -198,7 +201,6 @@ export function usePreview(
     loading.value = true;
     error.value = "";
     const controller = new AbortController();
-    activeController?.abort();
     activeController = controller;
     hostCredentialsStore.trackAbort(controller);
     try {

@@ -30,6 +30,14 @@ const POLL_MS = 25;
 const promptSatisfiedIndex = new Map<string, number>();
 /** promptFields のために自動休止しているステップ index（手動休止と区別する） */
 const promptWaitingIndex = new Map<string, number>();
+/** 再生ループの世代番号（pause/resume/stop/play の競合で古いループが残らないようにする） */
+const runGen = new Map<string, number>();
+
+function bumpGen(sessionId: string): number {
+  const next = (runGen.get(sessionId) ?? 0) + 1;
+  runGen.set(sessionId, next);
+  return next;
+}
 
 /**
  * 記録時と同じ欄が、同じ座標・同じ長さで**入力可能に**存在するか（spec D4）。
@@ -46,15 +54,17 @@ export function screenMatches(snap: ScreenSnapshot, step: PublicMacroStep): bool
 }
 
 function stop(s: SessionState, reason: MacroStopReason, message?: string): void {
+  bumpGen(s.sessionId);
   promptSatisfiedIndex.delete(s.sessionId);
   promptWaitingIndex.delete(s.sessionId);
   s.macro = { mode: "idle", steps: [], index: 0, stopReason: reason, ...(message ? { message } : {}) };
 }
 
 /** `busy` とホストのキーボード施錠が解けるのを待つ。切断・停止・上限で打ち切る */
-async function waitIdle(sessionId: string): Promise<"ok" | "timeout" | "disconnected" | "stopped"> {
+async function waitIdle(sessionId: string, myGen: number): Promise<"ok" | "timeout" | "disconnected" | "stopped"> {
   const deadline = Date.now() + PLAY_WAIT_TIMEOUT_MS;
   for (;;) {
+    if (runGen.get(sessionId) !== myGen) return "stopped";
     const s = sessionsStore.get(sessionId);
     if (!s || !s.connected) return "disconnected";
     if (s.macro?.mode !== "playing") return "stopped";
@@ -75,27 +85,32 @@ export function play(sessionId: string, macroId: string): void {
   if (!s.connected) return stop(s, "disconnected", "切断されています");
   if (s.readOnly) return stop(s, "readonly", "閲覧のみのセッションでは再生できません");
   if (!macrosStore.get(macroId)) return stop(s, "mismatch", "マクロが見つかりません");
+  const myGen = bumpGen(sessionId);
   promptSatisfiedIndex.delete(sessionId);
   promptWaitingIndex.delete(sessionId);
   s.macro = { mode: "playing", macroId, steps: [], index: 0 };
-  void runFrom(sessionId);
+  void runFrom(sessionId, myGen);
 }
 
 export function pausePlay(sessionId: string): void {
   const rt = macroStateOf(sessionId);
-  if (rt?.mode === "playing") rt.mode = "playPaused";
+  if (rt?.mode === "playing") {
+    bumpGen(sessionId);
+    rt.mode = "playPaused";
+  }
 }
 
 export function resumePlay(sessionId: string): void {
   const s = sessionsStore.get(sessionId);
   if (s?.macro?.mode !== "playPaused") return;
+  const myGen = bumpGen(sessionId);
   if (promptWaitingIndex.get(sessionId) === s.macro.index) {
     promptWaitingIndex.delete(sessionId);
     promptSatisfiedIndex.set(sessionId, s.macro.index);
   }
   s.macro.mode = "playing";
   delete s.macro.message;
-  void runFrom(sessionId);
+  void runFrom(sessionId, myGen);
 }
 
 export function stopPlay(sessionId: string): void {
@@ -106,8 +121,9 @@ export function stopPlay(sessionId: string): void {
 }
 
 /** 現在の `index` から順に流す。休止・停止・異常で抜ける */
-async function runFrom(sessionId: string): Promise<void> {
+async function runFrom(sessionId: string, myGen: number): Promise<void> {
   for (;;) {
+    if (runGen.get(sessionId) !== myGen) return;
     const s = sessionsStore.get(sessionId);
     if (!s) return;
     const rt = s.macro;
@@ -118,7 +134,8 @@ async function runFrom(sessionId: string): Promise<void> {
     if (rt.index >= macro.steps.length) return stop(s, "completed");
 
     // 前の送信の応答を待ってから照合する（古い画面と突き合わせない）
-    const waited = await waitIdle(sessionId);
+    const waited = await waitIdle(sessionId, myGen);
+    if (runGen.get(sessionId) !== myGen) return;
     if (waited === "stopped") return;
     if (waited === "timeout") return stop(s, "timeout", "ホストの応答がありません");
     if (waited === "disconnected") return stop(s, "disconnected", "切断されました");

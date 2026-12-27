@@ -103,17 +103,19 @@ export function recordSend(
     cursor: { ...cursor },
     key
   };
-  if (sysReqText !== undefined) step.sysReqText = sysReqText;
-
-  for (const [index, logical] of s.edits) {
-    // 送った値と同じものを積む（J・全角の E は印入りの送る形〔`SessionState.wire`〕。`20260928-je-field-shape`）
-    const value = s.wire?.get(index) ?? logical;
-    const f = snap.fields.find((x) => x.index === index);
-    // 画面から消えた欄は照合材料を作れない。書き込み先が特定できないものは記録しない
-    if (!f) continue;
-    step.screen.targets.push({ field: index, row: f.row, col: f.col, len: f.length });
-    if (f.hidden) step.secrets.push({ field: index, value });
-    else step.fields.push({ field: index, value });
+  if (sysReqText !== undefined) {
+    step.sysReqText = sysReqText;
+  } else {
+    for (const [index, logical] of s.edits) {
+      // 送った値と同じものを積む（J・全角の E は印入りの送る形〔`SessionState.wire`〕。`20260928-je-field-shape`）
+      const value = s.wire?.get(index) ?? logical;
+      const f = snap.fields.find((x) => x.index === index);
+      // 画面から消えた欄は照合材料を作れない。書き込み先が特定できないものは記録しない
+      if (!f) continue;
+      step.screen.targets.push({ field: index, row: f.row, col: f.col, len: f.length });
+      if (f.hidden) step.secrets.push({ field: index, value });
+      else step.fields.push({ field: index, value });
+    }
   }
 
   rt.steps.push(step);

@@ -197,15 +197,18 @@ export class ServiceManager {
       if (Date.now() - st.mtimeMs >= this.exclusiveLockStaleMs) {
         try {
           unlinkSync(this.exclusiveLockPath);
-        } catch {
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+            return false;
+          }
           // Another contender removed it first.
         }
         return true;
       }
       return false;
-    } catch {
+    } catch (err) {
       // Lock disappeared between openSync and statSync.
-      return true;
+      return (err as NodeJS.ErrnoException).code === "ENOENT";
     }
   }
 
@@ -229,11 +232,11 @@ export class ServiceManager {
         acquired = true;
         break;
       }
-      if (this.tryRecoverStaleExclusiveLock()) {
-        continue;
-      }
       if (Date.now() >= deadline) {
         throw new Error(`Timed out waiting for exclusive service lock: ${this.exclusiveLockPath}`);
+      }
+      if (this.tryRecoverStaleExclusiveLock()) {
+        continue;
       }
       await new Promise((r) => setTimeout(r, EXCLUSIVE_LOCK_RETRY_MS));
     }

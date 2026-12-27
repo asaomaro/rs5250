@@ -64,6 +64,7 @@ pub(crate) struct Prepared {
     pub(crate) target: Target,
     pub(crate) auto_pdf_directory: Option<PathBuf>,
     pub(crate) auto_print_printer: Option<String>,
+    pub(crate) pdf_options: pdf::PdfOptions,
 }
 
 #[derive(Clone)]
@@ -107,6 +108,7 @@ pub(crate) struct Entry {
     ccsid: u32,
     auto_pdf_directory: Option<PathBuf>,
     auto_print_printer: Option<String>,
+    pdf_options: pdf::PdfOptions,
     managed: bool,
     device: watch::Sender<DeviceState>,
     state: Mutex<State>,
@@ -206,6 +208,7 @@ impl Registry {
             target,
             auto_pdf_directory,
             auto_print_printer,
+            pdf_options,
         }: Prepared,
         managed: bool,
     ) -> Result<Arc<Entry>, Error> {
@@ -237,6 +240,7 @@ impl Registry {
             ccsid,
             auto_pdf_directory,
             auto_print_printer,
+            pdf_options,
             managed,
             device: watch::channel(DeviceState::Starting).0,
             state: Mutex::new(State {
@@ -353,7 +357,7 @@ impl Registry {
                 continue;
             }
             let current = entry.state.lock().map_err(|_| Error::Unavailable)?;
-            if current.hidden {
+            if current.hidden || current.closing || current.finished_at.is_some() {
                 continue;
             }
             rows.push(entry.summary(&current));
@@ -379,7 +383,7 @@ impl Registry {
             book.entries.get(handle).cloned().ok_or(Error::Missing)?
         };
         let mut current = entry.state.lock().map_err(|_| Error::Unavailable)?;
-        if current.hidden {
+        if current.hidden || current.closing || current.finished_at.is_some() {
             return Err(Error::Missing);
         }
         let proof = authority.admit(actor, Some(entry.creator()))?;
@@ -567,6 +571,10 @@ impl Entry {
         }
         let bytes = report.pdf.clone().ok_or(Error::Missing)?;
         publish(bytes)
+    }
+
+    pub(crate) fn pdf_options(&self) -> &pdf::PdfOptions {
+        &self.pdf_options
     }
 
     pub(crate) fn pdf_pages(
@@ -793,6 +801,7 @@ impl Entry {
                 host: host_label,
                 session_id: self.target.session.as_str().to_owned(),
                 ccsid: self.ccsid,
+                pdf_options: self.pdf_options.clone(),
             };
             let report = tokio::select! {
                 biased;

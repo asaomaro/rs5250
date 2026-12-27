@@ -13,7 +13,7 @@
 import type { IfsEntry, IfsListResult } from "@ts5250/hostserver";
 import type { LineEnding } from "@ts5250/ebcdic/catalog";
 import { hostCredentialsStore } from "./stores/hostCredentials.js";
-import { HostApiError, decodeBase64Bytes, nativeHostApi } from "./native/host-api.js";
+import { HostApiError, decodeBase64Bytes, isHostApiCancelled, nativeHostApi } from "./native/host-api.js";
 
 /** サーバーが返すエラー本文 */
 export interface IfsError {
@@ -292,6 +292,7 @@ export interface WriteTextOptions {
   ccsid?: number;
   newline?: LineEnding;
   bom?: boolean;
+  signal?: AbortSignal;
 }
 
 function requireIfsSystem(source: IfsSource): string {
@@ -314,18 +315,25 @@ export async function writeFile(
   path: string,
   content: string,
   encoding: "utf8" | "base64" = "utf8",
-  opts: WriteTextOptions = {}
+  opts: WriteTextOptions = {},
+  signal?: AbortSignal
 ): Promise<{ bytes: number; substituted?: number }> {
   const system = requireIfsSystem(source);
   const credentials = hostCredentialsStore.requireFor(system);
+  const effectiveSignal = signal ?? opts.signal;
   try {
-    const res = await nativeHostApi.writeIfs(system, credentials, {
-      path,
-      mode: "replace_existing",
-      ...(encoding === "base64"
-        ? { bytes_base64: content }
-        : { text: content, ...(opts.ccsid !== undefined ? { ccsid: opts.ccsid } : {}) })
-    });
+    const res = await nativeHostApi.writeIfs(
+      system,
+      credentials,
+      {
+        path,
+        mode: "replace_existing",
+        ...(encoding === "base64"
+          ? { bytes_base64: content }
+          : { text: content, ...(opts.ccsid !== undefined ? { ccsid: opts.ccsid } : {}) })
+      },
+      effectiveSignal
+    );
     if (res.status === "partial") {
       throw new IfsRequestError(500, {
         code: "PARTIAL_WRITE",
@@ -340,11 +348,15 @@ export async function writeFile(
   }
 }
 
-export async function makeDirectory(source: IfsSource, path: string): Promise<void> {
+export async function makeDirectory(
+  source: IfsSource,
+  path: string,
+  signal?: AbortSignal
+): Promise<void> {
   const system = requireIfsSystem(source);
   const credentials = hostCredentialsStore.requireFor(system);
   try {
-    await nativeHostApi.mkdirIfs(system, credentials, path);
+    await nativeHostApi.mkdirIfs(system, credentials, path, signal);
   } catch (e) {
     wrapIfsError(e);
   }
@@ -370,24 +382,27 @@ function joinIfsPath(base: string, rel: string): string {
 export async function uploadTree(
   source: IfsSource,
   base: string,
-  entries: readonly IfsUploadEntry[]
+  entries: readonly IfsUploadEntry[],
+  signal?: AbortSignal
 ): Promise<IfsUploadResult> {
   let directories = 0;
   let files = 0;
   let bytes = 0;
   const failed: { path: string; error: string; code: string }[] = [];
   for (const entry of entries) {
+    if (signal?.aborted) throw new DOMException("The operation was aborted.", "AbortError");
     const fullPath = joinIfsPath(base, entry.path);
     try {
       if (entry.kind === "directory") {
-        await makeDirectory(source, fullPath);
+        await makeDirectory(source, fullPath, signal);
         directories += 1;
       } else {
-        const res = await writeFile(source, fullPath, entry.content, "base64");
+        const res = await writeFile(source, fullPath, entry.content, "base64", {}, signal);
         files += 1;
         bytes += res.bytes;
       }
     } catch (e) {
+      if (signal?.aborted || isHostApiCancelled(e)) throw e;
       const code = e instanceof IfsRequestError ? (e.body.code ?? "HOST_ERROR") : "HOST_ERROR";
       const error = e instanceof Error ? e.message : String(e);
       failed.push({ path: entry.path, error, code });
@@ -404,14 +419,21 @@ export interface IfsDeleteResult {
 export async function deleteFile(
   source: IfsSource,
   path: string,
-  opts: { recursive?: boolean; directory?: boolean } = {}
+  opts: { recursive?: boolean; directory?: boolean; signal?: AbortSignal } = {},
+  signal?: AbortSignal
 ): Promise<IfsDeleteResult> {
   const system = requireIfsSystem(source);
   const credentials = hostCredentialsStore.requireFor(system);
   const recursive = Boolean(opts.recursive);
   const isDir = Boolean(opts.directory || recursive);
+  const effectiveSignal = signal ?? opts.signal;
   try {
-    await nativeHostApi.deleteIfs(system, credentials, { path, directory: isDir, recursive });
+    await nativeHostApi.deleteIfs(
+      system,
+      credentials,
+      { path, directory: isDir, recursive },
+      effectiveSignal
+    );
     return isDir ? { files: 0, directories: 1 } : { files: 1, directories: 0 };
   } catch (e) {
     wrapIfsError(e);
@@ -427,8 +449,15 @@ export interface IfsDeletePlan {
   code?: string;
 }
 
-export async function deletePlan(source: IfsSource, path: string): Promise<IfsDeletePlan> {
-  const list = await listFiles(source, path, { maxCount: 200 });
+export async function deletePlan(
+  source: IfsSource,
+  path: string,
+  signal?: AbortSignal
+): Promise<IfsDeletePlan> {
+  const list = await listFiles(source, path, {
+    maxCount: 200,
+    ...(signal !== undefined ? { signal } : {})
+  });
   let files = 0;
   let directories = 1;
   for (const entry of list.entries) {
@@ -441,7 +470,8 @@ export async function deletePlan(source: IfsSource, path: string): Promise<IfsDe
 export async function renamePath(
   source: IfsSource,
   path: string,
-  newName: string
+  newName: string,
+  signal?: AbortSignal
 ): Promise<{ path: string }> {
   const trimmed = newName.trim();
   if (!trimmed || trimmed.includes("/")) {
@@ -453,7 +483,12 @@ export async function renamePath(
   const parent = idx <= 0 ? "" : path.slice(0, idx);
   const destination = `${parent}/${trimmed}`;
   try {
-    await nativeHostApi.renameIfs(system, credentials, { source: path, destination, replace: false });
+    await nativeHostApi.renameIfs(
+      system,
+      credentials,
+      { source: path, destination, replace: false },
+      signal
+    );
     return { path: destination };
   } catch (e) {
     wrapIfsError(e);
@@ -489,11 +524,15 @@ export async function download(source: IfsSource, path: string, signal?: AbortSi
   }
 }
 
-export async function zipFolder(source: IfsSource, path: string): Promise<Blob> {
+export async function zipFolder(
+  source: IfsSource,
+  path: string,
+  signal?: AbortSignal
+): Promise<Blob> {
   const system = requireIfsSystem(source);
   const credentials = hostCredentialsStore.requireFor(system);
   try {
-    const res = await nativeHostApi.zipIfs(system, credentials, { path });
+    const res = await nativeHostApi.zipIfs(system, credentials, { path }, signal);
     if (res.truncated) {
       throw new IfsRequestError(413, {
         code: "TOO_LARGE",

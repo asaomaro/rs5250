@@ -48,6 +48,7 @@ pub(super) enum Connection {
     Vt {
         client: Box<vt::Connection>,
         alarm_count: u64,
+        title_rev: u64,
     },
 }
 
@@ -83,6 +84,7 @@ pub(super) async fn connect_vt(
         .map(|client| Connection::Vt {
             client: Box::new(client),
             alarm_count: 0,
+            title_rev: 0,
         })
         .map_err(|error| match error.phase {
             vt::Phase::Tls => FailedConnection::Tls,
@@ -208,6 +210,7 @@ struct VtInputState {
     naws: bool,
     host_echoes: bool,
     vt_alarm: u64,
+    title_rev: u64,
     application_cursor: bool,
     application_keypad: bool,
     new_line: bool,
@@ -217,7 +220,7 @@ struct VtInputState {
 }
 
 impl VtInputState {
-    fn current(client: &vt::Connection, vt_alarm: u64) -> Self {
+    fn current(client: &vt::Connection, vt_alarm: u64, title_rev: u64) -> Self {
         let terminal = client.terminal();
         let modes = terminal.modes();
         Self {
@@ -226,6 +229,7 @@ impl VtInputState {
             naws: client.window_size_negotiated(),
             host_echoes: client.host_echoes(),
             vt_alarm,
+            title_rev,
             application_cursor: modes.application_cursor,
             application_keypad: modes.application_keypad,
             new_line: modes.new_line,
@@ -260,12 +264,13 @@ impl Versions {
             Connection::Vt {
                 client,
                 alarm_count,
+                title_rev,
             } => {
                 if self.alarm_count != *alarm_count {
                     self.alarm_count = *alarm_count;
                     alarm_changed = true;
                 }
-                let state = VtInputState::current(client, *alarm_count);
+                let state = VtInputState::current(client, *alarm_count, *title_rev);
                 let input = match self.vt {
                     Some((before, revision)) if before == state => revision,
                     Some((_, revision)) => revision.saturating_add(1),
@@ -313,6 +318,7 @@ impl Connection {
             Self::Vt {
                 client,
                 alarm_count,
+                ..
             } => Some(Frame::from_vt(
                 client.terminal(),
                 client.host_echoes(),
@@ -349,13 +355,19 @@ impl Connection {
             Self::Vt {
                 client,
                 alarm_count,
+                title_rev,
             } => match client.service_or(interrupt, REPLY_WAIT).await {
                 Ok(ControlFlow::Continue(notices)) => {
                     let bells = notices
                         .iter()
                         .filter(|notice| matches!(notice, Notice::Bell))
                         .count() as u64;
+                    let titles = notices
+                        .iter()
+                        .filter(|notice| matches!(notice, Notice::TitleChanged))
+                        .count() as u64;
                     *alarm_count = alarm_count.saturating_add(bells);
+                    *title_rev = title_rev.saturating_add(titles);
                     Wake::Host
                 }
                 Ok(ControlFlow::Break(wake)) => wake,

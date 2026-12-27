@@ -185,9 +185,10 @@ async fn pdf_file(
         })?);
     }
     let pages = entry.pdf_pages(job_id)?;
+    let saved = entry.pdf_options();
     let options = printer::pdf::PdfOptions {
-        page_size: query.page_size,
-        font_size: query.font_size,
+        page_size: query.page_size.or_else(|| saved.page_size.clone()),
+        font_size: query.font_size.or(saved.font_size),
     };
     let rendered = tokio::time::timeout(
         std::time::Duration::from_secs(2),

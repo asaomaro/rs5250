@@ -223,6 +223,26 @@ impl State {
         }
         released
     }
+
+    /// Force-release any active reservation on `handle` regardless of holder, and clear
+    /// `reserved` flags on any user connections referencing `handle`.
+    pub fn force_release_handle(&self, handle: &str) -> bool {
+        let removed = self
+            .reservations
+            .lock()
+            .ok()
+            .is_some_and(|mut guard| guard.remove(handle).is_some());
+        if let Ok(mut guard) = self.users.lock() {
+            for user in guard.values_mut() {
+                for conn in user.connections.values_mut() {
+                    if conn.handle == handle {
+                        conn.reserved = false;
+                    }
+                }
+            }
+        }
+        removed
+    }
 }
 
 #[derive(Deserialize)]
@@ -777,23 +797,40 @@ async fn dispatch(
             let initial_cursor = current_screen(entry)
                 .map(|s| s.cursor.saturating_add(1))
                 .unwrap_or(1);
-            let Ok(mut guard) = api.hllapi.users.lock() else {
-                return HllapiResponse::code(HRC_SYSTEM_ERROR);
+            let new_handle = entry.handle().to_owned();
+            let stale_handle = {
+                let Ok(mut guard) = api.hllapi.users.lock() else {
+                    return HllapiResponse::code(HRC_SYSTEM_ERROR);
+                };
+                let user = guard.entry(owner_key.to_owned()).or_default();
+                user.had_grant = true;
+                user.grants.insert(actor.grant());
+                let prev = user.connections.insert(
+                    ps,
+                    Connection {
+                        handle: new_handle.clone(),
+                        cursor: initial_cursor,
+                        cursor_dirty: false,
+                        reserved: false,
+                        notify_version: None,
+                    },
+                );
+                user.active = Some(ps);
+                prev.and_then(|old| {
+                    if old.handle != new_handle
+                        && !user.connections.values().any(|c| c.handle == old.handle)
+                    {
+                        Some(old.handle)
+                    } else {
+                        None
+                    }
+                })
             };
-            let user = guard.entry(owner_key.to_owned()).or_default();
-            user.had_grant = true;
-            user.grants.insert(actor.grant());
-            user.connections.insert(
-                ps,
-                Connection {
-                    handle: entry.handle().to_owned(),
-                    cursor: initial_cursor,
-                    cursor_dirty: false,
-                    reserved: false,
-                    notify_version: None,
-                },
-            );
-            user.active = Some(ps);
+            if let Some(handle) = stale_handle
+                && api.hllapi.release(&handle, owner_key)
+            {
+                let _ = api.terminals.set_reserved(&handle, None);
+            }
             HllapiResponse::code(HRC_OK)
         }
         HF_DISCONNECT_PS => {
@@ -1059,9 +1096,7 @@ async fn dispatch(
             let Some((ps, conn)) = active_connection(&api.hllapi, owner_key) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            if api.terminals.find(&api.authority, actor, &conn.handle).is_err() {
-                return HllapiResponse::code(HRC_NOT_CONNECTED);
-            }
+            let found = api.terminals.find(&api.authority, actor, &conn.handle).is_ok();
             if api.hllapi.release(&conn.handle, owner_key) {
                 let _ = api.terminals.set_reserved(&conn.handle, None);
             }
@@ -1070,6 +1105,9 @@ async fn dispatch(
                 && let Some(slot) = user.connections.get_mut(&ps)
             {
                 slot.reserved = false;
+            }
+            if !found {
+                return HllapiResponse::code(HRC_NOT_CONNECTED);
             }
             HllapiResponse::code(HRC_OK)
         }
@@ -2470,6 +2508,26 @@ mod tests {
         // release_all_for clears Bob's reservation and returns released handles
         assert_eq!(state.release_all_for("user:bob"), vec!["term-1".to_owned()]);
         assert!(!state.is_reserved_by_other("term-1", "user:alice"));
+        // force_release_handle removes reservation regardless of holder and clears conn.reserved
+        assert_eq!(state.reserve("term-2", "user:alice"), Ok(()));
+        {
+            let mut users = state.users.lock().unwrap();
+            let user = users.entry("user:alice".to_owned()).or_default();
+            user.connections.insert(
+                'A',
+                Connection {
+                    handle: "term-2".to_owned(),
+                    cursor: 1,
+                    cursor_dirty: false,
+                    reserved: true,
+                    notify_version: None,
+                },
+            );
+        }
+        assert!(state.force_release_handle("term-2"));
+        assert!(!state.force_release_handle("term-2"));
+        assert!(!state.is_reserved_by_other("term-2", "user:bob"));
+        assert!(!state.users.lock().unwrap()["user:alice"].connections[&'A'].reserved);
     }
 
     #[test]

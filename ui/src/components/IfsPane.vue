@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, onUnmounted } from "vue";
 import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
 import { hostCredentialsStore } from "../stores/hostCredentials.js";
+import { isHostApiCancelled } from "../native/host-api.js";
 import { MSG_NATIVE_UNAVAILABLE } from "../composables/opMessages.js";
 import PaneSplitter from "./PaneSplitter.vue";
 import { usePaneSplit } from "../composables/usePaneSplit.js";
@@ -99,6 +100,20 @@ const currentPath = ref(ROOT);
 const selected = ref<IfsEntry | undefined>(undefined);
 const message = ref("");
 const actionError = ref("");
+let opController: AbortController | null = null;
+
+function beginOp(): AbortController {
+  opController?.abort();
+  const controller = new AbortController();
+  opController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  return controller;
+}
+
+function endOp(controller: AbortController): void {
+  hostCredentialsStore.untrackAbort(controller);
+  if (opController === controller) opController = null;
+}
 
 const currentNode = computed(() => tree.nodeAt(currentPath.value));
 
@@ -384,26 +399,40 @@ async function saveText(): Promise<void> {
   if (!entry || !editable.value || !dirty.value) return;
   await withAction("保存", async () => {
     await run(async () => {
-      const st = preview.state.value;
-      const written = await writeFile(source(), joined(entry.name), editText.value, "utf8", {
-        ...(st?.ccsid !== undefined ? { ccsid: st.ccsid } : {}),
-        ...(st?.newline !== undefined ? { newline: st.newline } : {}),
-        ...(st?.bom !== undefined ? { bom: st.bom } : {})
-      });
-      // **置換が起きたことを黙らせない**——選んだ文字コードで表せない文字が SUB に落ちている
-      message.value =
-        written.substituted !== undefined && written.substituted > 0
-          ? `${entry.name} を保存しました（${written.substituted} 文字はこの文字コードで表せないため置換しました）`
-          : `${entry.name} を保存しました`;
-      // 保存後は「これが現在の中身」にする。**手動で選んだ文字コードは保ったまま**読み直す
-      // （自動判定に戻すと、利用者が直した選択が保存のたびに巻き戻る）
-      if (st?.detectedBy === "manual" && st.ccsid !== undefined) {
-        await preview.reload(st.ccsid);
-      } else {
-        await preview.show(joined(entry.name), editText.value.length);
+      const controller = beginOp();
+      try {
+        const st = preview.state.value;
+        const written = await (writeFile as (...args: unknown[]) => ReturnType<typeof writeFile>)(
+          source(),
+          joined(entry.name),
+          editText.value,
+          "utf8",
+          {
+            ...(st?.ccsid !== undefined ? { ccsid: st.ccsid } : {}),
+            ...(st?.newline !== undefined ? { newline: st.newline } : {}),
+            ...(st?.bom !== undefined ? { bom: st.bom } : {}),
+            signal: controller.signal
+          },
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        // **置換が起きたことを黙らせない**——選んだ文字コードで表せない文字が SUB に落ちている
+        message.value =
+          written.substituted !== undefined && written.substituted > 0
+            ? `${entry.name} を保存しました（${written.substituted} 文字はこの文字コードで表せないため置換しました）`
+            : `${entry.name} を保存しました`;
+        // 保存後は「これが現在の中身」にする。**手動で選んだ文字コードは保ったまま**読み直す
+        // （自動判定に戻すと、利用者が直した選択が保存のたびに巻き戻る）
+        if (st?.detectedBy === "manual" && st.ccsid !== undefined) {
+          await preview.reload(st.ccsid);
+        } else {
+          await preview.show(joined(entry.name), editText.value.length);
+        }
+        editText.value = preview.state.value?.text ?? editText.value;
+        await tree.refresh(currentPath.value);
+      } finally {
+        endOp(controller);
       }
-      editText.value = preview.state.value?.text ?? editText.value;
-      await tree.refresh(currentPath.value);
     });
   });
 }
@@ -425,6 +454,7 @@ async function withAction(what: string, run2: () => Promise<void>): Promise<void
   try {
     await run2();
   } catch (e) {
+    if (isHostApiCancelled(e)) return;
     actionError.value =
       e instanceof IfsRequestError ? e.message : e instanceof Error ? e.message : String(e);
     if (!actionError.value) actionError.value = `${what}に失敗しました`;
@@ -436,8 +466,14 @@ async function downloadSelected(): Promise<void> {
   if (!entry) return;
   await withAction("ダウンロード", async () => {
     await run(async () => {
-      const blob = await download(source(), joined(entry.name));
-      saveBlob(blob, entry.name);
+      const controller = beginOp();
+      try {
+        const blob = await download(source(), joined(entry.name), controller.signal);
+        if (controller.signal.aborted) return;
+        saveBlob(blob, entry.name);
+      } finally {
+        endOp(controller);
+      }
     });
   });
 }
@@ -445,9 +481,19 @@ async function downloadSelected(): Promise<void> {
 async function downloadFolder(): Promise<void> {
   await withAction("一括ダウンロード", async () => {
     await run(async () => {
-      const blob = await zipFolder(source(), currentPath.value);
-      const name = currentPath.value.split("/").filter(Boolean).pop() ?? "ifs";
-      saveBlob(blob, `${name}.zip`);
+      const controller = beginOp();
+      try {
+        const blob = await (zipFolder as (...args: unknown[]) => ReturnType<typeof zipFolder>)(
+          source(),
+          currentPath.value,
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        const name = currentPath.value.split("/").filter(Boolean).pop() ?? "ifs";
+        saveBlob(blob, `${name}.zip`);
+      } finally {
+        endOp(controller);
+      }
     });
   });
 }
@@ -456,9 +502,19 @@ async function createFolder(): Promise<void> {
   const name = window.prompt("新しいフォルダの名前");
   if (!name) return;
   await withAction("フォルダの作成", async () => {
-    await makeDirectory(source(), joined(name));
-    message.value = `${name} を作成しました`;
-    await tree.refresh(currentPath.value);
+    const controller = beginOp();
+    try {
+      await (makeDirectory as (...args: unknown[]) => ReturnType<typeof makeDirectory>)(
+        source(),
+        joined(name),
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
+      message.value = `${name} を作成しました`;
+      await tree.refresh(currentPath.value);
+    } finally {
+      endOp(controller);
+    }
   });
 }
 
@@ -491,20 +547,42 @@ async function removeSelected(): Promise<void> {
   if (!entry.isDirectory) {
     if (!askOn(`${entry.name} を削除します。よろしいですか？`)) return;
     await withAction("削除", async () => {
-      await deleteFile(source(), path);
-      await afterDelete(entry.name);
+      const controller = beginOp();
+      try {
+        await (deleteFile as (...args: unknown[]) => ReturnType<typeof deleteFile>)(
+          source(),
+          path,
+          { signal: controller.signal },
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        await afterDelete(entry.name);
+      } finally {
+        endOp(controller);
+      }
     });
     return;
   }
 
   // フォルダ: まず数える（この呼び出しでは何も消えない）
   let plan;
+  const planController = beginOp();
   try {
-    plan = await run(async () => await deletePlan(source(), path));
+    plan = await run(async () =>
+      await (deletePlan as (...args: unknown[]) => ReturnType<typeof deletePlan>)(
+        source(),
+        path,
+        planController.signal
+      )
+    );
   } catch (e) {
+    if (isHostApiCancelled(e)) return;
     actionError.value = e instanceof IfsRequestError ? e.message : `削除に失敗しました: ${String(e)}`;
     return;
+  } finally {
+    endOp(planController);
   }
+  if (planController.signal.aborted) return;
   if (plan.blocked !== undefined) {
     actionError.value =
       plan.blocked === "too-many"
@@ -519,8 +597,19 @@ async function removeSelected(): Promise<void> {
       : `${entry.name} を中身ごと削除します。ファイル ${plan.files ?? 0} 件・フォルダ ${Math.max((plan.directories ?? 1) - 1, 0)} 件が消えます。よろしいですか？`;
   if (!askOn(ask)) return;
   await withAction("削除", async () => {
-    const done = await deleteFile(source(), path, { directory: true, recursive: inside > 0 });
-    await afterDelete(entry.name, done);
+    const controller = beginOp();
+    try {
+      const done = await (deleteFile as (...args: unknown[]) => ReturnType<typeof deleteFile>)(
+        source(),
+        path,
+        { directory: true, recursive: inside > 0, signal: controller.signal },
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
+      await afterDelete(entry.name, done);
+    } finally {
+      endOp(controller);
+    }
   });
 }
 
@@ -554,12 +643,23 @@ async function renameSelected(): Promise<void> {
     return;
   }
   await withAction("名前の変更", async () => {
-    await renamePath(source(), joined(entry.name), newName);
-    message.value = `${entry.name} を ${newName} に変更しました`;
-    // 表示中のものが指す先を新しい名前に付け替える（古い名前を選んだままにしない）
-    selected.value = undefined;
-    preview.clear();
-    await tree.refresh(currentPath.value);
+    const controller = beginOp();
+    try {
+      await (renamePath as (...args: unknown[]) => ReturnType<typeof renamePath>)(
+        source(),
+        joined(entry.name),
+        newName,
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
+      message.value = `${entry.name} を ${newName} に変更しました`;
+      // 表示中のものが指す先を新しい名前に付け替える（古い名前を選んだままにしない）
+      selected.value = undefined;
+      preview.clear();
+      await tree.refresh(currentPath.value);
+    } finally {
+      endOp(controller);
+    }
   });
 }
 
@@ -701,7 +801,19 @@ async function uploadPicked(picked: readonly PickedFile[], dirs: readonly string
       entries.push({ kind: "file", path: p.path, content: toBase64(buf) });
     }
 
-    const result = await uploadTree(src, dir, entries);
+    const controller = beginOp();
+    let result;
+    try {
+      result = await (uploadTree as (...args: unknown[]) => ReturnType<typeof uploadTree>)(
+        src,
+        dir,
+        entries,
+        controller.signal
+      );
+    } finally {
+      endOp(controller);
+    }
+    if (controller.signal.aborted) return;
     // 切り替えられていたら、その旨を伝えて今の画面は触らない
     if (source().system !== src.system) {
       actionError.value = "システムを切り替えたため、アップロードの結果は反映していません";
@@ -721,6 +833,7 @@ async function uploadPicked(picked: readonly PickedFile[], dirs: readonly string
     }
     await tree.refresh(dir);
   } catch (e) {
+    if (isHostApiCancelled(e)) return;
     actionError.value =
       e instanceof IfsRequestError ? e.message : `アップロードに失敗しました: ${String(e)}`;
   } finally {
@@ -820,7 +933,13 @@ defineExpose({ uploadFiles, uploadPicked });
 function cancelIfs(): void {
   tree.cancel();
   preview.cancel();
+  opController?.abort();
+  opController = null;
 }
+
+onUnmounted(() => {
+  cancelIfs();
+});
 
 void (async () => {
   if (!hostCredentialsStore.isReady(props.system)) return;
@@ -831,7 +950,7 @@ void (async () => {
 
 <template>
   <div class="ifs admin" @dragover="onDragOver" @dragleave="dragging = false" @drop="onDrop">
-    <HostCredentialBar :system="props.system" :busy="busy || preview.loading.value" @cancel="cancelIfs" />
+    <HostCredentialBar :system="props.system" :busy="busy || preview.loading.value || uploading" @cancel="cancelIfs" />
     <header>
       <h2>IFS</h2>
       <nav class="crumbs">

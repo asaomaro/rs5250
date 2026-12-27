@@ -11,7 +11,7 @@
  * **並べる欄はサーバーの組み立てと同じ規則**で決める（構造体は入れ子、配列は件数ぶん）。
  * ただし**組むのはサーバー**——ここは見せるだけで、正しさの判断は 1 か所に置く。
  */
-import { ref, computed, onUnmounted } from "vue";
+import { ref, computed, watch, onUnmounted } from "vue";
 import LoadingBar from "./LoadingBar.vue";
 import HostCredentialBar from "./HostCredentialBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
@@ -135,6 +135,11 @@ function hintOf(f: Field): string {
   }
 }
 
+/** PCML `count="0"` はスカラー扱い（Rust `extended.rs` に揃える）。正の整数または動的参照のみ配列 */
+function isArrayField(f: Field): boolean {
+  return typeof f.count === "string" || (typeof f.count === "number" && f.count > 0);
+}
+
 /**
  * `count` を件数に解く。決まらなければ `undefined`（並べようがない）。
  *
@@ -143,9 +148,9 @@ function hintOf(f: Field): string {
  * 呼んだあとは並べられる。
  */
 function countOf(f: Field): number | undefined {
-  if (f.count === undefined) return 1;
+  if (!isArrayField(f)) return 1;
   if (typeof f.count === "number") return f.count;
-  const raw = result.value?.values?.[f.count] ?? values.value[f.count] ?? initOf(f.count);
+  const raw = result.value?.values?.[f.count!] ?? values.value[f.count!] ?? initOf(f.count!);
   if (raw === undefined || !/^\d+$/u.test(raw.trim())) return undefined;
   return Number.parseInt(raw.trim(), 10);
 }
@@ -211,10 +216,11 @@ function rowsOf(
       });
       continue;
     }
+    const isArr = isArrayField(f);
     for (let i = 0; i < n; i++) {
-      const here = !mine || f.count === undefined ? base : `${base}(${i + 1})`;
-      const shown = f.count === undefined ? label : `${label}(${i + 1})`;
-      const rowKey = f.count === undefined ? key : `${key}#${i}`;
+      const here = !mine || !isArr ? base : `${base}(${i + 1})`;
+      const shown = !isArr ? label : `${label}(${i + 1})`;
+      const rowKey = !isArr ? key : `${key}#${i}`;
       if (f.type === "struct") {
         out.push({
           path: here,
@@ -312,7 +318,7 @@ function coerceScalarInput(f: Field, raw: string): unknown {
 
 function buildPcmlInputForField(f: Field, prefix: string): unknown {
   const base = prefix === "" ? f.path : `${prefix}.${f.name}`;
-  if (f.count !== undefined) {
+  if (isArrayField(f)) {
     const n = countOf(f) ?? 0;
     const arr: unknown[] = [];
     for (let i = 0; i < n; i++) {
@@ -438,6 +444,21 @@ function buildServiceParameters(fields: readonly Field[]): Record<string, unknow
   });
 }
 
+function resetProgramValues(): void {
+  result.value = undefined;
+  values.value = {};
+  const next: Record<string, string> = {};
+  for (const r of rows.value) {
+    if (!editable(r)) continue;
+    next[r.path] = initOf(r.path) ?? "";
+  }
+  values.value = next;
+}
+
+watch(chosen, () => {
+  resetProgramValues();
+});
+
 async function load(): Promise<void> {
   if (!canLoad.value || busy.value) return;
   error.value = "";
@@ -482,11 +503,7 @@ async function load(): Promise<void> {
         })
       };
       chosen.value = doc.value.programs[0]?.name ?? "";
-      values.value = {};
-      for (const r of rows.value) {
-        if (!editable(r)) continue;
-        values.value[r.path] = initOf(r.path) ?? "";
-      }
+      resetProgramValues();
     } catch (e) {
       if (isHostApiCancelled(e)) return;
       error.value = e instanceof Error ? e.message : String(e);

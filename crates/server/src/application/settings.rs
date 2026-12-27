@@ -250,6 +250,14 @@ impl SettingsApi {
         } else {
             (None, None)
         };
+        let pdf_options = session
+            .printer_options
+            .as_ref()
+            .map(|opts| printer::pdf::PdfOptions {
+                page_size: opts.page_size.clone(),
+                font_size: opts.font_size,
+            })
+            .unwrap_or_default();
         Ok(printer::Prepared {
             label: session.label.clone(),
             target: printer::Target {
@@ -260,6 +268,7 @@ impl SettingsApi {
             plan,
             auto_pdf_directory,
             auto_print_printer,
+            pdf_options,
         })
     }
 

@@ -50,6 +50,7 @@ pub(super) struct Api {
     hllapi: Arc<hllapi::State>,
     audit: Arc<admin::AuditLog>,
     watches: Arc<watches::Registry>,
+    pub(crate) mcp_sessions: Arc<mcp::StreamableStore>,
 }
 
 impl Api {
@@ -71,6 +72,7 @@ impl Api {
             hllapi: Arc::new(hllapi::State::default()),
             audit: Arc::new(admin::AuditLog::default()),
             watches: Arc::new(watches::Registry::default()),
+            mcp_sessions: Arc::new(mcp::StreamableStore::default()),
         }
     }
 
@@ -121,7 +123,7 @@ impl Api {
     }
 
     pub(super) async fn shutdown(&self) {
-        crate::application::mcp::shutdown_streamable_sessions();
+        self.mcp_sessions.shutdown();
         self.hllapi.clear_all();
         self.watches.shutdown();
         tokio::join!(
@@ -136,6 +138,7 @@ impl Api {
         self.printers.retire(ids);
         self.host.cancel(ids);
         self.watches.retire(ids);
+        self.mcp_sessions.retire(ids);
         for handle in self.hllapi.retire_grants(ids) {
             let _ = self.terminals.set_reserved(&handle, None);
         }
@@ -150,6 +153,7 @@ impl Api {
         self.printers.retire(ids);
         self.host.cancel(ids);
         self.watches.retire(ids);
+        self.mcp_sessions.retire(ids);
         for handle in self.hllapi.retire_grants(ids) {
             let _ = self.terminals.set_reserved(&handle, None);
         }

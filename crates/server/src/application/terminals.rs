@@ -17,7 +17,7 @@ use axum::{
     extract::{Path, Request, State, rejection::PathRejection},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use serde::Deserialize;
 use std::sync::Arc;
@@ -44,6 +44,7 @@ pub(super) fn routes(api: Api) -> Router {
         .route("/terminals/{handle}/printer", get(associated_printer))
         .route("/terminals/{handle}/input", post(input))
         .route("/terminals/{handle}/macro-step", post(macro_step))
+        .route("/terminals/{handle}/reserve", delete(release_reservation))
         .with_state(api)
 }
 
@@ -419,6 +420,22 @@ async fn hold_body(reply: Response, permit: OwnedSemaphorePermit) -> Response {
     }
     let frame = leased_bytes(bytes, permit);
     Response::from_parts(parts, Body::from(frame))
+}
+
+async fn release_reservation(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    handle: Handle,
+) -> Response {
+    let (actor, entry) = match find(&api, access, handle) {
+        Ok(found) => found,
+        Err(error) => return error.into_response(),
+    };
+    let handle_id = entry.handle();
+    api.hllapi.force_release_handle(handle_id);
+    let _ = api.terminals.set_reserved(handle_id, None);
+    let reply = json(StatusCode::OK, serde_json::json!({ "released": true }));
+    publish_entry(&api, &actor, &entry, reply)
 }
 
 async fn disconnect(

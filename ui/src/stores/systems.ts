@@ -41,6 +41,28 @@ function selectedRef(reference: string) {
   return result;
 }
 
+/** Client-side pre-validation matching Rust PrinterPolicy::validate() so invalid values never persist into printer_options. */
+function validatePrinterPolicyInput(autoPdfDir: string | undefined, autoPrintPrinter: string | undefined): void {
+  if (autoPdfDir !== undefined) {
+    if (
+      autoPdfDir.length > 1024 ||
+      !/^(\/|[A-Za-z]:[\\/])/.test(autoPdfDir) ||
+      /[\u0000-\u001f\u007f-\u009f]/.test(autoPdfDir)
+    ) {
+      throw new NativeRequestError(400, 'INVALID_TRUSTED_SETTING', '自動PDF保存先は絶対パスで指定してください');
+    }
+  }
+  if (autoPrintPrinter !== undefined) {
+    if (
+      autoPrintPrinter.length > 128 ||
+      autoPrintPrinter.startsWith('-') ||
+      !/^[A-Za-z0-9._@-]+$/.test(autoPrintPrinter)
+    ) {
+      throw new NativeRequestError(400, 'INVALID_TRUSTED_SETTING', '自動印刷プリンター名が不正です');
+    }
+  }
+}
+
 /**
  * システムとセッション設定（サーバー保存・単一の真実）。
  *
@@ -331,13 +353,20 @@ export const systemsStore = reactive({
 
   async createSession(form: SessionConfigForm): Promise<PublicSession> {
     const {scope, id: parent} = selectedRef(form.system), id = crypto.randomUUID();
+    const autoPdfDir = scope === 'shared' && form.sessionType === 'printer'
+      ? form.printer?.autoPdfDir?.trim() || undefined
+      : undefined;
+    const autoPrintPrinter = scope === 'shared' && form.sessionType === 'printer'
+      ? (form.printer?.autoPrintPrinter ?? form.printer?.autoPrint)?.trim() || undefined
+      : undefined;
+    if (scope === 'shared' && form.sessionType === 'printer') {
+      validatePrinterPolicyInput(autoPdfDir, autoPrintPrinter);
+    }
     await changeSettings(scope, config => {
       if (!config.systems.some(row => row.id === parent)) throw new NativeRequestError(0, 'STALE_SETTINGS');
       config.sessions.push(sessionToNative(id, parent, scope, form));
     });
     if (scope === 'shared' && form.sessionType === 'printer') {
-      const autoPdfDir = form.printer?.autoPdfDir?.trim() || undefined;
-      const autoPrintPrinter = (form.printer?.autoPrintPrinter ?? form.printer?.autoPrint)?.trim() || undefined;
       if (autoPdfDir || autoPrintPrinter) {
         await api.setPrinterPolicy(id, {
           auto_pdf_directory: autoPdfDir ?? null,
@@ -354,14 +383,21 @@ export const systemsStore = reactive({
   async updateSession(ref: string, form: SessionConfigForm): Promise<PublicSession> {
     const {scope, id} = selectedRef(ref), parent = selectedRef(form.system);
     if (parent.scope !== scope) throw new NativeRequestError(0, 'INVALID_SETTINGS_REFERENCE');
+    const autoPdfDir = scope === 'shared' && form.sessionType === 'printer'
+      ? form.printer?.autoPdfDir?.trim() || undefined
+      : undefined;
+    const autoPrintPrinter = scope === 'shared' && form.sessionType === 'printer'
+      ? (form.printer?.autoPrintPrinter ?? form.printer?.autoPrint)?.trim() || undefined
+      : undefined;
+    if (scope === 'shared' && form.sessionType === 'printer') {
+      validatePrinterPolicyInput(autoPdfDir, autoPrintPrinter);
+    }
     await changeSettings(scope, config => {
       const index = config.sessions.findIndex(row => row.id === id);
       if (index < 0 || !config.systems.some(row => row.id === parent.id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
       config.sessions[index] = sessionToNative(id, parent.id, scope, form, config.sessions[index]);
     });
-    if (scope === 'shared' && form.sessionType === 'printer' && form.printer !== undefined) {
-      const autoPdfDir = form.printer.autoPdfDir?.trim() || undefined;
-      const autoPrintPrinter = (form.printer.autoPrintPrinter ?? form.printer.autoPrint)?.trim() || undefined;
+    if (scope === 'shared' && form.sessionType === 'printer') {
       if (autoPdfDir || autoPrintPrinter) {
         await api.setPrinterPolicy(id, {
           auto_pdf_directory: autoPdfDir ?? null,
@@ -389,6 +425,17 @@ export const systemsStore = reactive({
     const existing = base.configuration.sessions.find(row => row.id === id);
     if (!existing) throw new NativeRequestError(0, 'STALE_SETTINGS');
     if (scope === 'shared' && existing.kind === 'printer') {
+      const referencedByDisplay = base.configuration.sessions.some(row => {
+        if (row.kind !== 'display') return false;
+        const assoc = row.display_options?.associated_printer;
+        return (
+          typeof assoc === 'object' &&
+          assoc !== null &&
+          (assoc as Record<string, unknown>).kind === 'session' &&
+          (assoc as Record<string, unknown>).session === id
+        );
+      });
+      if (referencedByDisplay) throw new NativeRequestError(409, 'SESSION_IN_USE');
       await api.removePrinterPolicy(id).catch((err) => {
         if (err instanceof NativeRequestError && err.status === 404) return;
         throw err;

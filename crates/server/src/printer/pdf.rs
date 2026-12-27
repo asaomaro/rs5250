@@ -123,6 +123,7 @@ fn write_rule_style(stream: &mut String, style: RuleStyle) {
 }
 
 /// Render decoded SCS `LogicalPage`s into a bounded, valid PDF 1.4 byte vector using default options.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn render_scs_pdf(pages: &[LogicalPage]) -> Result<Vec<u8>, PdfError> {
     render_scs_pdf_with_options(pages, &PdfOptions::default())
 }
