@@ -407,6 +407,7 @@ impl Buffer {
 
     pub fn erase_chars(&mut self, count: u16, style: Style) {
         let screen = self.active_mut();
+        screen.wrap_pending = false;
         let start = usize::from(screen.cursor.column);
         let end = (start + usize::from(count)).min(usize::from(screen.size.columns()));
         if start < end {
@@ -416,6 +417,7 @@ impl Buffer {
 
     pub fn insert_chars(&mut self, count: u16, style: Style) {
         let screen = self.active_mut();
+        screen.wrap_pending = false;
         let start = usize::from(screen.cursor.column);
         let line = screen.line();
         let count = usize::from(count).min(line.len() - start);
@@ -430,6 +432,7 @@ impl Buffer {
 
     pub fn delete_chars(&mut self, count: u16, style: Style) {
         let screen = self.active_mut();
+        screen.wrap_pending = false;
         let start = usize::from(screen.cursor.column);
         let line = screen.line();
         let count = usize::from(count).min(line.len() - start);
@@ -470,8 +473,6 @@ impl Buffer {
         if self.alternate.is_none() {
             let mut alternate = Surface::new(self.size(), style);
             alternate.cursor = self.primary.cursor;
-            alternate.top = self.primary.top;
-            alternate.bottom = self.primary.bottom;
             self.alternate = Some(alternate);
         }
     }

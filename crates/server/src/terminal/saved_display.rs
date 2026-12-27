@@ -14,7 +14,7 @@ use ts5250_tn3270::{
 use ts5250_tn5250::session::{config::DisplayOptions, transport::TransportConfig};
 use ts5250_vt::{
     client as vt,
-    screen::{CellView, Color, Terminal, Width},
+    screen::{CellView, Color, MouseMode, Terminal, Width},
     session::Config as VtConfig,
 };
 
@@ -106,13 +106,19 @@ pub(super) struct Frame {
     #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    alarm_count: Option<u64>,
+    pub(super) alarm_count: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     host_echoes: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mouse_mode: Option<bool>,
+    #[serde(skip_serializing)]
+    pub reserved_by: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     scrollback: Option<Vec<Vec<Cell>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     scrollback_dropped: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scrollback_total: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -133,6 +139,8 @@ pub(crate) struct VersionedFrame {
     pub(super) display: u64,
     pub(super) input: Option<u64>,
     pub(super) frame: Arc<Frame>,
+    pub(super) reserved_by: Option<String>,
+    pub(super) reserved_rev: u64,
 }
 
 impl Serialize for VersionedFrame {
@@ -142,12 +150,18 @@ impl Serialize for VersionedFrame {
             version: String,
             #[serde(skip_serializing_if = "Option::is_none")]
             input_version: Option<String>,
+            reserved_by: Option<&'a str>,
             #[serde(flatten)]
             frame: &'a Frame,
         }
         Public {
             version: self.display.to_string(),
             input_version: self.input.map(input_token),
+            reserved_by: self
+                .frame
+                .reserved_by
+                .as_deref()
+                .or(self.reserved_by.as_deref()),
             frame: &self.frame,
         }
         .serialize(serializer)
@@ -288,8 +302,11 @@ impl Frame {
             title: None,
             alarm_count: None,
             host_echoes: None,
+            mouse_mode: None,
+            reserved_by: None,
             scrollback: None,
             scrollback_dropped: None,
+            scrollback_total: None,
         }
     }
 
@@ -306,11 +323,12 @@ impl Frame {
             .map(|cell| vt_cell(cell, modes.reverse_video))
             .collect();
         let history_len = screen.history_len();
+        let history_total = screen.history_total();
         let scrollback = (0..history_len)
             .filter_map(|index| screen.history_row(index))
             .map(|row| row.map(|cell| vt_cell(cell, modes.reverse_video)).collect())
             .collect();
-        let scrollback_dropped = screen.history_total().saturating_sub(history_len as u64);
+        let scrollback_dropped = history_total.saturating_sub(history_len as u64);
         let title = (!terminal.title().is_empty()).then(|| terminal.title().to_owned());
         Self {
             rows: size.rows(),
@@ -328,8 +346,11 @@ impl Frame {
             title,
             alarm_count: Some(alarm_count),
             host_echoes: Some(host_echoes),
+            mouse_mode: Some(modes.mouse != MouseMode::Off),
+            reserved_by: None,
             scrollback: Some(scrollback),
             scrollback_dropped: Some(scrollback_dropped),
+            scrollback_total: Some(history_total),
         }
     }
 }

@@ -18,9 +18,21 @@ use ts5250_tn5250::{
 };
 
 #[derive(Serialize)]
+pub(super) struct ErrorArea {
+    pub row: u16,
+    pub start_col: u16,
+    pub width: u16,
+}
+
+#[derive(Serialize)]
 pub(super) struct View {
     version: String,
     ccsid: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub katakana_variant: Option<String>,
+    pub reserved_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_area: Option<ErrorArea>,
     rows: usize,
     cols: usize,
     cells: Vec<Cell>,
@@ -186,6 +198,7 @@ fn raw_byte(ccsid: u32, cell: &PublicCell) -> Option<u8> {
     match cell.content {
         PublicContent::Blank => None,
         PublicContent::Null => Some(0x00),
+        PublicContent::Attribute => Some(cell.attribute.raw()),
         PublicContent::ShiftOut => Some(0x0e),
         PublicContent::ShiftIn => Some(0x0f),
         PublicContent::Control(byte) => Some(byte),
@@ -193,7 +206,7 @@ fn raw_byte(ccsid: u32, cell: &PublicCell) -> Option<u8> {
             ch,
             columns: Columns::One,
         } => encode_sbcs(ccsid, ch),
-        PublicContent::Glyph { .. } | PublicContent::Trail | PublicContent::Attribute => None,
+        PublicContent::Glyph { .. } | PublicContent::Trail => None,
     }
 }
 
@@ -228,8 +241,12 @@ fn encode_sbcs(ccsid: u32, ch: char) -> Option<u8> {
 #[derive(Serialize)]
 struct Edge(usize, &'static str, Option<(u8, u8)>);
 
+/// Matches `DEFAULT_BORDER` in `ts5250_tn5250::datastream::window`.
+const DEFAULT_WINDOW_BORDER: [u16; 10] = [58, 3147, 4939, 2891, 4730, 4218, 2682, 4427, 3450, 32];
+
 #[derive(Serialize)]
 struct WindowBorder {
+    cba: u8,
     outer_attr: u16,
     inner_attr: u16,
     chars: [u16; 8],
@@ -399,7 +416,8 @@ impl View {
                     active: screen.active_window() == Some(i),
                     cursor_restricted: w.cursor_restricted,
                     pull_down: w.pull_down,
-                    border: Some(WindowBorder {
+                    border: (w.border != DEFAULT_WINDOW_BORDER).then(|| WindowBorder {
+                        cba: w.border[0] as u8,
                         outer_attr: w.border[0],
                         inner_attr: w.border[9],
                         chars: [
@@ -475,9 +493,17 @@ impl View {
             })
             .collect();
         let status = display.status;
+        let error_area = indicators.error_message.then(|| ErrorArea {
+            row: geometry.rows().saturating_sub(1) as u16,
+            start_col: 0,
+            width: geometry.cols() as u16,
+        });
         Ok(Self {
             version,
             ccsid: display.ccsid,
+            katakana_variant: None,
+            reserved_by: None,
+            error_area,
             rows: geometry.rows(),
             cols: geometry.cols(),
             cells,

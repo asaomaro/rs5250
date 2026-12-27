@@ -11,7 +11,12 @@
 import { ref, computed, onUnmounted } from "vue";
 import { hostCredentialsStore } from "../stores/hostCredentials.js";
 import { MSG_SYSTEM_GONE } from "../composables/opMessages.js";
-import { isHostApiCancelled, nativeHostApi } from "../native/host-api.js";
+import {
+  decodeBase64Utf8,
+  isHostApiCancelled,
+  nativeHostApi,
+  type HostCommandMessage
+} from "../native/host-api.js";
 import HostCredentialBar from "./HostCredentialBar.vue";
 import LoadingBar from "./LoadingBar.vue";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
@@ -24,6 +29,7 @@ interface Param {
   required: boolean;
   maxValues: number;
   length?: number;
+  position?: number;
   restricted: boolean;
   default?: string;
   prompt?: string;
@@ -142,19 +148,32 @@ async function fetchTemplate(): Promise<void> {
         controller.signal
       );
       if (seq !== runSeq) return;
+      const extRes = res as typeof res & { prompt?: string; max_positional?: number };
       tpl.value = {
         name: res.command,
         library: res.library,
-        maxPositional: 0,
-        parameters: res.parameters.map((p) => ({
-          keyword: p.keyword,
-          type: p.value_type,
-          required: (p.min ?? 0) > 0,
-          maxValues: p.max ?? 1,
-          restricted: (p.choices?.length ?? 0) > 0,
-          ...(p.default_value !== undefined ? { default: p.default_value } : {}),
-          specialValues: p.choices ?? []
-        }))
+        ...(extRes.prompt !== undefined ? { prompt: extRes.prompt } : {}),
+        maxPositional: extRes.max_positional ?? 0,
+        parameters: res.parameters.map((p) => {
+          const extP = p as typeof p & {
+            prompt?: string;
+            length?: number;
+            position?: number;
+            restricted?: boolean;
+          };
+          return {
+            keyword: p.keyword,
+            type: p.value_type,
+            required: (p.min ?? 0) > 0,
+            maxValues: p.max ?? 1,
+            ...(extP.length !== undefined ? { length: extP.length } : {}),
+            ...(extP.position !== undefined ? { position: extP.position } : {}),
+            ...(extP.prompt !== undefined ? { prompt: extP.prompt } : {}),
+            restricted: Boolean(extP.restricted),
+            ...(p.default_value !== undefined ? { default: p.default_value } : {}),
+            specialValues: p.choices ?? []
+          };
+        })
       };
       values.value = {};
     } catch (e) {
@@ -167,16 +186,87 @@ async function fetchTemplate(): Promise<void> {
   });
 }
 
+function formatCommandMessages(messages: HostCommandMessage[]) {
+  return messages.map((m) => {
+    const decoded = m.fields_base64
+      .map((b64) => decodeBase64Utf8(b64).replace(/[\u0000-\u001f]+/g, " ").trim())
+      .filter(Boolean);
+    const text = decoded.length > 0 ? decoded.join(" / ") : `fields=${m.field_count}`;
+    return {
+      id: `0x${m.code_point.toString(16).toUpperCase()}`,
+      ...(m.severity !== null ? { severity: m.severity } : {}),
+      text
+    };
+  });
+}
+
 async function build(): Promise<void> {
   if (!tpl.value) return;
   built.value = preview.value;
 }
 
 async function run(): Promise<void> {
-  const cmdText = (built.value || preview.value).trim();
-  if (!cmdText) return;
-  directCommand.value = cmdText;
-  await runDirect();
+  if (!props.system) {
+    error.value = MSG_SYSTEM_GONE;
+    return;
+  }
+  if (!tpl.value) return;
+  let credentials;
+  try {
+    credentials = hostCredentialsStore.requireFor(props.system);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  const cmdArgs: { keyword: string; value: unknown }[] = [];
+  for (const p of shown.value) {
+    const raw = (values.value[p.keyword] ?? "").trim();
+    if (raw === "") continue;
+    if (p.maxValues > 1) {
+      cmdArgs.push({ keyword: p.keyword, value: raw.split(/\s+/) });
+    } else if (/^u?int[24]$/.test(p.type) && /^-?\d+$/.test(raw)) {
+      cmdArgs.push({ keyword: p.keyword, value: Number.parseInt(raw, 10) });
+    } else {
+      cmdArgs.push({ keyword: p.keyword, value: raw });
+    }
+  }
+  const cmdPreview = (built.value || preview.value).trim();
+  cancelRun();
+  const controller = new AbortController();
+  activeController = controller;
+  hostCredentialsStore.trackAbort(controller);
+  const seq = ++runSeq;
+  error.value = "";
+  result.value = undefined;
+  await withBusy(async () => {
+    try {
+      const lib = tpl.value!.library.trim().toUpperCase();
+      const res = await nativeHostApi.commandRun(
+        props.system!,
+        credentials,
+        {
+          command: tpl.value!.name,
+          ...(lib ? { library: lib } : {}),
+          arguments: cmdArgs,
+          message_option: "all"
+        },
+        controller.signal
+      );
+      if (seq !== runSeq) return;
+      result.value = {
+        command: cmdPreview,
+        success: res.return_code === 0,
+        returnCode: res.return_code,
+        messages: formatCommandMessages(res.messages)
+      };
+    } catch (e) {
+      if (seq !== runSeq || isHostApiCancelled(e)) return;
+      error.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      hostCredentialsStore.untrackAbort(controller);
+      if (activeController === controller) activeController = undefined;
+    }
+  });
 }
 
 /** 現行 Rust `/api/host/command` へ直接 CL コマンド文字列を送って実行する。 */
@@ -214,11 +304,7 @@ async function runDirect(): Promise<void> {
         command: cmdText,
         success: res.return_code === 0,
         returnCode: res.return_code,
-        messages: res.messages.map((m) => ({
-          id: `0x${m.code_point.toString(16).toUpperCase()}`,
-          ...(m.severity !== null ? { severity: m.severity } : {}),
-          text: `fields=${m.field_count}`
-        }))
+        messages: formatCommandMessages(res.messages)
       };
     } catch (e) {
       if (seq !== runSeq || isHostApiCancelled(e)) return;
@@ -287,15 +373,20 @@ async function runDirect(): Promise<void> {
                 <option value="">（既定）</option>
                 <option v-for="v in p.specialValues" :key="v" :value="v">{{ v }}</option>
               </select>
-              <input
-                v-else
-                v-model="values[p.keyword]"
-                :data-kwd="p.keyword"
-                :maxlength="p.maxValues > 1 ? undefined : p.length"
-                size="24"
-                :placeholder="p.maxValues > 1 ? '空白区切りで複数' : ''"
-                @input="touched"
-              />
+              <template v-else>
+                <input
+                  v-model="values[p.keyword]"
+                  :data-kwd="p.keyword"
+                  :list="p.specialValues.length > 0 ? `cmd-choices-${p.keyword}` : undefined"
+                  :maxlength="p.maxValues > 1 ? undefined : p.length"
+                  size="24"
+                  :placeholder="p.maxValues > 1 ? '空白区切りで複数' : ''"
+                  @input="touched"
+                />
+                <datalist v-if="p.specialValues.length > 0" :id="`cmd-choices-${p.keyword}`">
+                  <option v-for="v in p.specialValues" :key="v" :value="v" />
+                </datalist>
+              </template>
             </td>
             <td class="note">
               <span v-if="p.default">既定 {{ p.default }}</span>

@@ -54,15 +54,19 @@ export function buildNativeFieldDraft(
       else if (byte === 30) { value = {kind: 'field_mark'}; width = wideControl ? 2 : 1; }
       else throw new NativeRequestError(0, 'UNSUPPORTED_EDIT');
     } else if (isAttrSentinel(ch)) {
-      throw new NativeRequestError(0, 'UNSUPPORTED_EDIT');
+      if (view.cell_kinds[start + offset] === 'attribute') {
+        value = {kind: 'retain', source: offset, length: 1};
+      } else {
+        throw new NativeRequestError(0, 'UNSUPPORTED_EDIT');
+      }
     } else {
       width = wideCapable && isWideForDbcs(ch) ? 2 : 1;
       const kind = view.cell_kinds[start + offset];
       const sameCell = width === 1
-        ? kind === 'glyph' && view.cells[start + offset]?.[0] === ch
+        ? (kind === 'glyph' && view.cells[start + offset]?.[0] === ch) || (kind === 'attribute' && ch === ' ')
         : kind === 'wide' && view.cell_kinds[start + offset + 1] === 'trail' && view.cells[start + offset]?.[0] === ch;
       if (sameCell) {
-        // A host edit mask may contain literals that are not valid newly typed characters.
+        // A host edit mask may contain literals or embedded attributes that are not valid newly typed characters.
         value = {kind: 'retain', source: offset, length: width};
       } else {
         value = {kind: 'character', character: ch};
@@ -101,7 +105,13 @@ export function nativeDraft(state: Pick<SessionState, 'nativeView' | 'snapshot' 
     }));
   }
   fields.sort((a, b) => a.start - b.start);
-  const position = (cursor.row - 1) * view.cols + cursor.col - 1;
-  if (cursor.row < 1 || cursor.row > view.rows || cursor.col < 1 || cursor.col > view.cols) throw new NativeRequestError(0, 'INVALID_CURSOR');
+  const effectiveCursor =
+    cursor.row < 1 || cursor.col < 1
+      ? {row: Math.floor(view.caret_position / view.cols) + 1, col: (view.caret_position % view.cols) + 1}
+      : cursor;
+  if (effectiveCursor.row < 1 || effectiveCursor.row > view.rows || effectiveCursor.col < 1 || effectiveCursor.col > view.cols) {
+    throw new NativeRequestError(0, 'INVALID_CURSOR');
+  }
+  const position = (effectiveCursor.row - 1) * view.cols + effectiveCursor.col - 1;
   return {type: 'commit_draft', fields, cursor: position, aid};
 }

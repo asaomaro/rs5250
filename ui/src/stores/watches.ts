@@ -250,7 +250,8 @@ export const watchesStore = reactive({
           system: parsedSys.id,
           library: saved.dtaqWatch.library,
           name: saved.dtaqWatch.name,
-          label: saved.name
+          label: saved.name,
+          ref
         };
       } else if (saved?.msgWatch && parsedSys) {
         payload = {
@@ -258,10 +259,12 @@ export const watchesStore = reactive({
           system: parsedSys.id,
           library: saved.msgWatch.library,
           name: saved.msgWatch.name,
-          label: saved.name
+          label: saved.name,
+          ref
         };
       } else {
-        payload = { session: ref };
+        state.error = "監視の定義情報が見つかりません";
+        return;
       }
       await fetchJson("/api/watches", {
         method: "POST",

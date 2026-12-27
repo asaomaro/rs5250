@@ -172,6 +172,9 @@ fn make_tn5250_session(id: &str, system_id: &str) -> Session {
         auto_start: None,
         associated_printer_timeout: None,
         close_associated_printer_with_last_session: None,
+        device_name_retry: None,
+        keep_alive_options: None,
+        pc_command: None,
     }
 }
 
@@ -496,9 +499,9 @@ fn mcp_stdio_jsonrpc_boundaries_pipelining_and_lifecycle() {
     // Unknown tool
     assert_eq!(replies[7]["id"], 3);
     assert_eq!(replies[7]["error"]["code"], -32602);
-    // tools/list returns all 56 tools
+    // tools/list returns all 62 tools
     assert_eq!(replies[8]["id"], 4);
-    assert_eq!(replies[8]["result"]["tools"].as_array().unwrap().len(), 56);
+    assert_eq!(replies[8]["result"]["tools"].as_array().unwrap().len(), 62);
     // Final line without trailing newline processed cleanly
     assert_eq!(replies[9]["id"], 5);
     assert_eq!(replies[9]["result"], json!({}));

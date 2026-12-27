@@ -185,10 +185,6 @@ fn enhanced_rejection_and_invalid_function_agreement_retire_the_engine() {
     for (body, expected) in [
         (&[2, 6, 5, 1][..], TelnetError::DeviceRejected(1)),
         (
-            b"\x02\x04IBM-3278-3-E\x01LU1".as_slice(),
-            TelnetError::InvalidSubnegotiation,
-        ),
-        (
             b"\x02\x04IBM-3278-2-E\x01".as_slice(),
             TelnetError::InvalidSubnegotiation,
         ),

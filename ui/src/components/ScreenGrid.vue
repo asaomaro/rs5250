@@ -485,8 +485,8 @@ const cursorCell = computed<CursorCell>(() => {
   return nativeCaretCell() ?? box;
 });
 
-/** カーソルを出すか。IME の変換中は native キャレットに任せる（入力中の字にかぶるため） */
-const cursorShown = computed(() => !composing.value);
+/** カーソルを出すか。IME の変換中は native キャレットに任せる（入力中の字にかぶるため）。FCW 0x89 の非表示カーソル（row/col < 1）も隠す */
+const cursorShown = computed(() => !composing.value && cursorCell.value.row >= 1 && cursorCell.value.col >= 1);
 
 interface GuiChoiceLike {
   index: number;
@@ -531,12 +531,17 @@ function scrollbarStyle(bar: { row: number; col: number; horizontal: boolean; si
 }
 
 /** スクロールバーつまみ位置（総数に対する割合） */
-function thumbStyle(bar: { horizontal: boolean; total: number; sliderPos: number }): Record<string, string> {
+function thumbStyle(bar: { horizontal: boolean; total: number; sliderPos: number; size?: number; thumbLength?: number }): Record<string, string> {
   const pct = (bar.total ? (bar.sliderPos / bar.total) * 100 : 0) + "%";
-  return bar.horizontal ? { left: pct } : { top: pct };
+  const style: Record<string, string> = bar.horizontal ? { left: pct } : { top: pct };
+  if (typeof bar.thumbLength === "number" && bar.thumbLength > 0) {
+    if (bar.horizontal) style.width = `${bar.thumbLength}ch`;
+    else style.height = `${bar.thumbLength * 1.25}em`;
+  }
+  return style;
 }
 
-type GuiScrollBarLike = { id: number; horizontal: boolean; total: number; size: number };
+type GuiScrollBarLike = { id: number; horizontal: boolean; total: number; size: number; thumbLength?: number };
 let activeScrollbarDrag: {
   barId: number;
   pointerId: number;
@@ -549,11 +554,11 @@ let activeScrollbarDrag: {
 
 function scrollbarOffset(bar: GuiScrollBarLike, el: HTMLElement, ev: MouseEvent): number {
   const rect = el.getBoundingClientRect();
-  const total = Math.max(1, bar.total);
+  const span = Math.max(1, bar.size || bar.total || 1);
   const ratio = bar.horizontal
     ? (rect.width > 0 ? (ev.clientX - rect.left) / rect.width : 0)
     : (rect.height > 0 ? (ev.clientY - rect.top) / rect.height : 0);
-  return Math.max(0, Math.min(total - 1, Math.floor(ratio * total)));
+  return Math.max(0, Math.min(span - 1, Math.floor(ratio * span)));
 }
 
 function onScrollbarPointerDown(bar: GuiScrollBarLike, ev: PointerEvent): void {
@@ -598,7 +603,8 @@ function onScrollbarWheel(bar: GuiScrollBarLike, ev: WheelEvent): void {
   if (props.snapshot.keyboardLocked || ev.deltaY === 0) return;
   ev.preventDefault();
   ev.stopPropagation();
-  const offset = ev.deltaY < 0 ? 0 : Math.max(0, bar.total - 1);
+  const span = Math.max(1, bar.size || bar.total || 1);
+  const offset = ev.deltaY < 0 ? 0 : Math.max(0, span - 1);
   emit("gui-scrollbar-click", bar.id, offset);
 }
 
@@ -3110,7 +3116,7 @@ function fieldExitKey(): void {
   edit = isDbcsEdit(t.f) ? eraseToEndDbcs(t.f, edit) : fieldExit(base, t.f);
   if (erases) fillFollowingSegments(t.f, " "); // 継続欄は続く区間も消える（ACS `eraseToEOF_Work`）。右寄せはカーソルの区間だけ（上の `fieldExit`）
   sync(t.el, t.f); // 値が変わるか、消す操作をしたら emit("edit") が出る＝MDT が立つ
-  if (!isDbcsEdit(t.f)) emit("field-completion", t.f.index, beforeCompletion, editValue(edit).replace(/ +$/, ""), base.cursor, "exit");
+  emit("field-completion", t.f.index, beforeCompletion, editValue(edit).replace(/ +$/, ""), base.cursor, "exit");
   // AUTO_ENTER 欄は**次欄へ移らず Enter を送る**（原典は Field Exit / Field± / Dup の
   // すべてで同じ形。GNU tn5250 `display.c:1637`）。FER 欄でも Field Exit なら出られるので、
   // ここは advanceIfFull と違って FER を見ない。
@@ -3157,7 +3163,7 @@ function fieldSignKey(negative: boolean): void {
   edit = isDbcsEdit(t.f) ? eraseToEndDbcs(t.f, edit) : fieldSign(base, { ...t.f, numericOnly }, negative);
   if (erases) fillFollowingSegments(t.f, " "); // 継続欄は続く区間も消える（Field+。Field− は継続欄では上で拒否する）
   sync(t.el, t.f);
-  if (!isDbcsEdit(t.f)) emit("field-completion", t.f.index, beforeCompletion, editValue(edit).replace(/ +$/, ""), base.cursor, negative ? "minus" : "plus");
+  emit("field-completion", t.f.index, beforeCompletion, editValue(edit).replace(/ +$/, ""), base.cursor, negative ? "minus" : "plus");
   if (t.f.autoEnter) {
     emit("aid", "Enter");
     return;
@@ -5104,8 +5110,7 @@ function onGridClick(ev: MouseEvent): void {
   if (!pos) return;
   const button = ev.button === 1 ? "middle" : ev.button === 2 ? "right" : "left";
   if ((ev.target as HTMLElement).tagName === "INPUT") {
-    // 入力欄は native focus で扱うが、拡張 5250 のライトペン／ポインター AID は入力欄内でも送る
-    emitPointerIfEnabled(ev, pos, button);
+    // 入力欄は native focus で扱う（ここで gui-pointer を送ると編集バッファやマクロ記録を壊す）
     return;
   }
   // 非入力セルへのクリック = free モード。フォーカス中の入力欄を外してオーバーレイを出す

@@ -30,8 +30,8 @@ const MIN_WINDOW_WIDTH: f64 = 640.0;
 const MIN_WINDOW_HEIGHT: f64 = 480.0;
 const MAX_WINDOW_WIDTH: f64 = 7680.0;
 const MAX_WINDOW_HEIGHT: f64 = 4320.0;
-const MIN_WINDOW_POS: f64 = -16384.0;
-const MAX_WINDOW_POS: f64 = 16384.0;
+const MIN_WINDOW_POS: f64 = -16000.0;
+const MAX_WINDOW_POS: f64 = 16000.0;
 const MIN_ZOOM: f64 = 0.5;
 const MAX_ZOOM: f64 = 2.0;
 const ZOOM_STEP: f64 = 0.1;
@@ -69,6 +69,19 @@ impl Default for WindowState {
     }
 }
 
+/// 有効範囲外の座標（Windows 最小化時の `-32000` など）をクランプせず拒否する。
+fn sanitize_window_position(x: f64, y: f64) -> Option<(f64, f64)> {
+    if x.is_finite()
+        && y.is_finite()
+        && (MIN_WINDOW_POS..=MAX_WINDOW_POS).contains(&x)
+        && (MIN_WINDOW_POS..=MAX_WINDOW_POS).contains(&y)
+    {
+        Some((x, y))
+    } else {
+        None
+    }
+}
+
 impl WindowState {
     fn sanitized(self) -> Self {
         let width = if self.width.is_finite() {
@@ -82,14 +95,10 @@ impl WindowState {
             DEFAULT_WINDOW_HEIGHT
         };
         let (x, y) = match (self.x, self.y) {
-            (Some(x), Some(y))
-                if x.is_finite()
-                    && y.is_finite()
-                    && (MIN_WINDOW_POS..=MAX_WINDOW_POS).contains(&x)
-                    && (MIN_WINDOW_POS..=MAX_WINDOW_POS).contains(&y) =>
-            {
-                (Some(x), Some(y))
-            }
+            (Some(x), Some(y)) => match sanitize_window_position(x, y) {
+                Some((sx, sy)) => (Some(sx), Some(sy)),
+                None => (None, None),
+            },
             _ => (None, None),
         };
         Self {
@@ -214,8 +223,8 @@ fn open_external_url(url: &tauri::Url) {
     }
     #[cfg(target_os = "windows")]
     {
-        let _ = Command::new("cmd")
-            .args(["/C", "start", "", url.as_str()])
+        let _ = Command::new("rundll32.exe")
+            .args(["url.dll,FileProtocolHandler", url.as_str()])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -232,6 +241,8 @@ const ZOOM_SHORTCUT_SCRIPT: &str = r#"(() => {
   if (window.__rs5250ZoomInit) return;
   window.__rs5250ZoomInit = true;
   let seq = 0;
+  let restoreTimer = null;
+  let savedTitle = 'rs5250';
   window.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     let action = null;
@@ -241,12 +252,19 @@ const ZOOM_SHORTCUT_SCRIPT: &str = r#"(() => {
     if (!action) return;
     e.preventDefault();
     e.stopPropagation();
-    const prev = document.title;
+    if (!document.title.startsWith('RS5250_ZOOM:') && !document.title.startsWith('TS5250_PROBE:')) {
+      savedTitle = document.title || 'rs5250';
+    }
+    if (restoreTimer !== null) {
+      clearTimeout(restoreTimer);
+      restoreTimer = null;
+    }
     seq += 1;
     document.title = 'RS5250_ZOOM:' + action + ':' + seq;
-    setTimeout(() => {
+    restoreTimer = setTimeout(() => {
+      restoreTimer = null;
       if (document.title.startsWith('RS5250_ZOOM:')) {
-        document.title = prev || 'rs5250';
+        document.title = savedTitle || 'rs5250';
       }
     }, 50);
   }, true);
@@ -772,6 +790,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let win_handle = window.clone();
                 window.on_window_event(move |event| match event {
                     WindowEvent::Resized(size) => {
+                        if win_handle.is_minimized().unwrap_or(false) {
+                            return;
+                        }
                         let scale = win_handle
                             .scale_factor()
                             .ok()
@@ -792,6 +813,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         save_window_state(&state_path, &snapshot);
                     }
                     WindowEvent::Moved(pos) => {
+                        if win_handle.is_minimized().unwrap_or(false) {
+                            return;
+                        }
                         let scale = win_handle
                             .scale_factor()
                             .ok()
@@ -801,19 +825,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         let snapshot = {
                             let mut st = tracked_state.lock().unwrap();
                             st.maximized = maximized;
-                            if !maximized {
-                                st.x = Some(
-                                    (pos.x as f64 / scale).clamp(MIN_WINDOW_POS, MAX_WINDOW_POS),
-                                );
-                                st.y = Some(
-                                    (pos.y as f64 / scale).clamp(MIN_WINDOW_POS, MAX_WINDOW_POS),
-                                );
+                            if !maximized
+                                && let Some((sx, sy)) = sanitize_window_position(
+                                    pos.x as f64 / scale,
+                                    pos.y as f64 / scale,
+                                )
+                            {
+                                st.x = Some(sx);
+                                st.y = Some(sy);
                             }
                             st.clone()
                         };
                         save_window_state(&state_path, &snapshot);
                     }
                     WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => {
+                        if win_handle.is_minimized().unwrap_or(false) {
+                            return;
+                        }
                         let scale = win_handle
                             .scale_factor()
                             .ok()
@@ -833,15 +861,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                     st.height = (size.height as f64 / scale)
                                         .clamp(MIN_WINDOW_HEIGHT, MAX_WINDOW_HEIGHT);
                                 }
-                                if let Ok(pos) = win_handle.outer_position() {
-                                    st.x = Some(
-                                        (pos.x as f64 / scale)
-                                            .clamp(MIN_WINDOW_POS, MAX_WINDOW_POS),
-                                    );
-                                    st.y = Some(
-                                        (pos.y as f64 / scale)
-                                            .clamp(MIN_WINDOW_POS, MAX_WINDOW_POS),
-                                    );
+                                if let Ok(pos) = win_handle.outer_position()
+                                    && let Some((sx, sy)) = sanitize_window_position(
+                                        pos.x as f64 / scale,
+                                        pos.y as f64 / scale,
+                                    )
+                                {
+                                    st.x = Some(sx);
+                                    st.y = Some(sy);
                                 }
                             }
                             st.clone()
@@ -973,5 +1000,28 @@ mod tests {
         assert_eq!(load_window_state(&path), WindowState::default());
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn window_position_rejects_minimized_offscreen_coordinates() {
+        assert_eq!(sanitize_window_position(-32000.0, -32000.0), None);
+        assert_eq!(sanitize_window_position(-16001.0, 0.0), None);
+        assert_eq!(sanitize_window_position(0.0, 16001.0), None);
+        assert_eq!(sanitize_window_position(f64::NAN, 0.0), None);
+        assert_eq!(
+            sanitize_window_position(-16000.0, 16000.0),
+            Some((-16000.0, 16000.0))
+        );
+
+        let minimized = WindowState {
+            width: 1100.0,
+            height: 760.0,
+            x: Some(-32000.0),
+            y: Some(-32000.0),
+            maximized: false,
+        }
+        .sanitized();
+        assert_eq!(minimized.x, None);
+        assert_eq!(minimized.y, None);
     }
 }

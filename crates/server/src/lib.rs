@@ -262,12 +262,26 @@ fn reject_state_inside_assets(root: &Path, web_root: &Path) -> Result<(), Server
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             let absolute = std::path::absolute(root)
                 .map_err(|_| ServerError::Settings(SettingsError::InvalidStorage))?;
-            let (Some(parent), Some(name)) = (absolute.parent(), absolute.file_name()) else {
-                return Err(invalid);
-            };
-            fs::canonicalize(parent)
-                .map_err(|_| ServerError::Settings(SettingsError::StorageUnavailable))?
-                .join(name)
+            let mut cur = absolute.as_path();
+            let mut tail = Vec::new();
+            loop {
+                match fs::canonicalize(cur) {
+                    Ok(mut base) => {
+                        for segment in tail.into_iter().rev() {
+                            base.push(segment);
+                        }
+                        break base;
+                    }
+                    Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                        let (Some(parent), Some(name)) = (cur.parent(), cur.file_name()) else {
+                            return Err(invalid);
+                        };
+                        tail.push(name.to_os_string());
+                        cur = parent;
+                    }
+                    Err(_) => return Err(ServerError::Settings(SettingsError::StorageUnavailable)),
+                }
+            }
         }
         Err(_) => return Err(invalid),
     };
@@ -384,11 +398,14 @@ async fn handle(State(snapshot): State<Snapshot>, method: Method, uri: Uri) -> R
                 header::CACHE_CONTROL,
                 header::HeaderValue::from_static("no-cache"),
             );
+            let csp = if path == "/embed.html" {
+                "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self' vscode-webview: http://127.0.0.1:* http://localhost:*; form-action 'self'"
+            } else {
+                "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+            };
             response.headers_mut().insert(
                 header::CONTENT_SECURITY_POLICY,
-                header::HeaderValue::from_static(
-                    "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
-                ),
+                header::HeaderValue::from_static(csp),
             );
         }
         response

@@ -34,6 +34,8 @@ export interface VtViewState {
   scrollback: VtRunView[][];
   /** ホストが ECHO を握ったか＝文字モードが成立しているか */
   hostEchoes: boolean;
+  /** ホストがマウス報告モードを有効にしているか */
+  mouseMode?: boolean;
   ibmI: boolean;
   encoding: string;
   connected: boolean;
@@ -47,6 +49,11 @@ export interface VtViewState {
   followTail: boolean;
 }
 
+export type VtFrameInput = WsVtFrame & {
+  scrollbackReplace?: boolean;
+  mouseMode?: boolean;
+};
+
 const byId = reactive(new Map<string, VtViewState>());
 
 export const vtStore = {
@@ -57,7 +64,7 @@ export const vtStore = {
   /** `vt-opened` から作る（フレームには全行が入っている） */
   create(
     id: string,
-    frame: WsVtFrame,
+    frame: VtFrameInput,
     info: { encoding: string; ibmI: boolean; hostEchoes: boolean }
   ): VtViewState {
     const state: VtViewState = reactive({
@@ -81,7 +88,7 @@ export const vtStore = {
   },
 
   /** 差分を重ねる */
-  apply(id: string, frame: WsVtFrame): void {
+  apply(id: string, frame: VtFrameInput): void {
     const s = byId.get(id);
     if (s === undefined) return;
     applyFrame(s, frame);
@@ -185,7 +192,7 @@ function resolve(runs: readonly WsVtRun[], styles: readonly WsVtStyle[]): VtRunV
   }));
 }
 
-function applyFrame(s: VtViewState, frame: WsVtFrame): void {
+function applyFrame(s: VtViewState, frame: VtFrameInput): void {
   // **行数が変わったら器を作り直す**（差分の行番号が指す先が変わっている）
   if (frame.rows !== s.rows || s.lines.length !== frame.rows) {
     s.lines = blankLines(frame.rows);
@@ -197,10 +204,18 @@ function applyFrame(s: VtViewState, frame: WsVtFrame): void {
   s.title = frame.title;
   // **交渉は開いたあとに終わることがある**ので、載ってきたら更新する
   if (frame.hostEchoes !== undefined) s.hostEchoes = frame.hostEchoes;
+  if (frame.mouseMode !== undefined) s.mouseMode = frame.mouseMode;
 
   for (const line of frame.lines) {
     if (line.row < 0 || line.row >= s.lines.length) continue;
     s.lines[line.row] = resolve(line.runs, frame.styles);
+  }
+
+  if (frame.scrollbackReplace) {
+    if (frame.scrollback !== undefined) {
+      s.scrollback = frame.scrollback.map((runs) => resolve(runs, frame.styles));
+    }
+    return;
   }
 
   // **頭から落ちたぶんを先に削る**（順番を逆にすると、足した行まで削ってしまう）

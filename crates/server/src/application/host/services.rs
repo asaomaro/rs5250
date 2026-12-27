@@ -700,21 +700,21 @@ fn parse_spool_status_filter(value: Option<&str>) -> Result<Option<SpoolStatus>,
     let Some(raw) = value.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(None);
     };
-    let lower = raw.to_ascii_lowercase();
-    match lower.as_str() {
-        "*all" | "all" => Ok(None),
-        "ready" | "rdy" | "*rdy" => Ok(Some(SpoolStatus::Ready)),
-        "open" | "opn" | "*opn" => Ok(Some(SpoolStatus::Open)),
-        "closed" | "clo" | "*clo" => Ok(Some(SpoolStatus::Closed)),
-        "saved" | "sav" | "*sav" => Ok(Some(SpoolStatus::Saved)),
-        "writing" | "wtr" | "*wtr" => Ok(Some(SpoolStatus::Writing)),
-        "held" | "hld" | "*hld" => Ok(Some(SpoolStatus::Held)),
-        "message_waiting" | "msgw" | "*msgw" => Ok(Some(SpoolStatus::MessageWaiting)),
-        "pending" | "pnd" | "*pnd" => Ok(Some(SpoolStatus::Pending)),
-        "printing" | "prt" | "*prt" => Ok(Some(SpoolStatus::Printing)),
-        "finished" | "fin" | "*fin" => Ok(Some(SpoolStatus::Finished)),
-        "sending" | "snd" | "*snd" => Ok(Some(SpoolStatus::Sending)),
-        "deferred" | "dfr" | "*dfr" => Ok(Some(SpoolStatus::Deferred)),
+    let normalized = raw.strip_prefix('*').unwrap_or(raw).to_ascii_lowercase();
+    match normalized.as_str() {
+        "all" => Ok(None),
+        "ready" | "rdy" => Ok(Some(SpoolStatus::Ready)),
+        "open" | "opn" => Ok(Some(SpoolStatus::Open)),
+        "closed" | "clo" => Ok(Some(SpoolStatus::Closed)),
+        "saved" | "sav" => Ok(Some(SpoolStatus::Saved)),
+        "writing" | "wtr" => Ok(Some(SpoolStatus::Writing)),
+        "held" | "hld" => Ok(Some(SpoolStatus::Held)),
+        "message" | "message_waiting" | "msgw" => Ok(Some(SpoolStatus::MessageWaiting)),
+        "pending" | "pnd" => Ok(Some(SpoolStatus::Pending)),
+        "printer" | "printing" | "prt" => Ok(Some(SpoolStatus::Printing)),
+        "finished" | "fin" => Ok(Some(SpoolStatus::Finished)),
+        "sending" | "snd" => Ok(Some(SpoolStatus::Sending)),
+        "deferred" | "dfr" => Ok(Some(SpoolStatus::Deferred)),
         _ => Err(ApiError::BadRequest.into()),
     }
 }
@@ -860,6 +860,8 @@ struct SqlQueryRequest {
     offset: Option<usize>,
     #[serde(default)]
     ccsid: Option<u16>,
+    #[serde(default)]
+    pub fetch_lob: bool,
 }
 
 #[derive(Serialize)]
@@ -876,6 +878,7 @@ struct SqlQueryResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     next_offset: Option<usize>,
     update_count: Option<u64>,
+    pub statement_kind: &'static str,
 }
 
 fn cell_to_json(cell: ResultCell<'_>) -> Value {
@@ -1230,7 +1233,11 @@ pub(in crate::application) async fn sql_query(
                         for c in 0..width {
                             let val = match batch.cell(r, c) {
                                 Some(ResultCell::Lob(token)) => {
-                                    read_lob_cell_to_json(&mut db, token, deadline).await
+                                    if req.fetch_lob {
+                                        read_lob_cell_to_json(&mut db, token, deadline).await
+                                    } else {
+                                        Value::String("[LOB]".to_owned())
+                                    }
                                 }
                                 Some(cell) => cell_to_json(cell),
                                 None => Value::Null,
@@ -1256,12 +1263,18 @@ pub(in crate::application) async fn sql_query(
             } else {
                 None
             };
+            let statement_kind = match stmt_kind {
+                StatementKind::Query => "query",
+                StatementKind::Call => "call",
+                StatementKind::Change => "change",
+            };
             Ok(SqlQueryResponse {
                 columns,
                 rows,
                 truncated,
                 next_offset,
                 update_count,
+                statement_kind,
             })
         },
     )
@@ -2002,6 +2015,8 @@ struct DtaqReceiveResponse {
     key_base64: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     sender_id_base64: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sender_id: Option<String>,
 }
 
 pub(in crate::application) async fn dtaq_receive(
@@ -2095,22 +2110,110 @@ pub(in crate::application) async fn dtaq_receive(
                     text: None,
                     key_base64: None,
                     sender_id_base64: None,
+                    sender_id: None,
                 }),
                 DataQueueRead::Entry(entry) => {
                     let body = entry.expose_body();
                     let text = req
                         .decode_ccsid
                         .and_then(|ccsid| decode_ebcdic_text(body, ccsid));
+                    let sender_ccsid = req
+                        .decode_ccsid
+                        .or(req.ccsid)
+                        .unwrap_or(DEFAULT_DTAQ_CCSID);
+                    let sender_id = entry.expose_sender().and_then(|raw| {
+                        decode_ebcdic_text(raw, sender_ccsid)
+                            .or_else(|| {
+                                (sender_ccsid != DEFAULT_DTAQ_CCSID)
+                                    .then(|| decode_ebcdic_text(raw, DEFAULT_DTAQ_CCSID))
+                                    .flatten()
+                            })
+                            .map(|s| s.trim().to_owned())
+                    });
                     Ok(DtaqReceiveResponse {
                         status: "entry",
                         data_base64: Some(base64::encode(body)),
                         text,
                         key_base64: entry.expose_key().map(base64::encode),
                         sender_id_base64: entry.expose_sender().map(|s| base64::encode(s)),
+                        sender_id,
                     })
                 }
             }
         },
     )
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_spool_status_filter_accepts_ibmi_and_ui_values() {
+        assert_eq!(parse_spool_status_filter(None).ok(), Some(None));
+        assert_eq!(parse_spool_status_filter(Some("*ALL")).ok(), Some(None));
+        assert_eq!(parse_spool_status_filter(Some("all")).ok(), Some(None));
+        assert_eq!(
+            parse_spool_status_filter(Some("*PRINTER")).ok(),
+            Some(Some(SpoolStatus::Printing))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("printing")).ok(),
+            Some(Some(SpoolStatus::Printing))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*PRT")).ok(),
+            Some(Some(SpoolStatus::Printing))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*MESSAGE")).ok(),
+            Some(Some(SpoolStatus::MessageWaiting))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("msgw")).ok(),
+            Some(Some(SpoolStatus::MessageWaiting))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("message_waiting")).ok(),
+            Some(Some(SpoolStatus::MessageWaiting))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*READY")).ok(),
+            Some(Some(SpoolStatus::Ready))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*HELD")).ok(),
+            Some(Some(SpoolStatus::Held))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*SAVED")).ok(),
+            Some(Some(SpoolStatus::Saved))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*OPEN")).ok(),
+            Some(Some(SpoolStatus::Open))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*CLOSED")).ok(),
+            Some(Some(SpoolStatus::Closed))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*PENDING")).ok(),
+            Some(Some(SpoolStatus::Pending))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*DEFERRED")).ok(),
+            Some(Some(SpoolStatus::Deferred))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*SENDING")).ok(),
+            Some(Some(SpoolStatus::Sending))
+        );
+        assert_eq!(
+            parse_spool_status_filter(Some("*WRITING")).ok(),
+            Some(Some(SpoolStatus::Writing))
+        );
+        assert!(parse_spool_status_filter(Some("*INVALID")).is_err());
+    }
 }

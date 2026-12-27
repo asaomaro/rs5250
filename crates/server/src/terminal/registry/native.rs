@@ -57,10 +57,13 @@ pub(super) async fn connect_3270(
     let is_ibm_i = options.profile() == HostProfile::IbmI;
     tn3270::Connection::connect(&config, options, Instant::now() + START_WAIT)
         .await
-        .map(|client| Connection::Tn3270 {
-            client: Box::new(client),
-            is_ibm_i,
-            assigned_device: None,
+        .map(|client| {
+            let assigned_device = client.assigned_device().map(str::to_owned);
+            Connection::Tn3270 {
+                client: Box::new(client),
+                is_ibm_i,
+                assigned_device,
+            }
         })
         .map_err(|failure| match failure.error.phase {
             tn3270::Phase::Tls => FailedConnection::Tls,
@@ -201,6 +204,8 @@ struct VtInputState {
     size: Size,
     binary: bool,
     naws: bool,
+    host_echoes: bool,
+    vt_alarm: u64,
     application_cursor: bool,
     application_keypad: bool,
     new_line: bool,
@@ -210,13 +215,15 @@ struct VtInputState {
 }
 
 impl VtInputState {
-    fn current(client: &vt::Connection) -> Self {
+    fn current(client: &vt::Connection, vt_alarm: u64) -> Self {
         let terminal = client.terminal();
         let modes = terminal.modes();
         Self {
             size: terminal.buffer().size(),
             binary: client.binary_mode().1,
             naws: client.window_size_negotiated(),
+            host_echoes: client.host_echoes(),
+            vt_alarm,
             application_cursor: modes.application_cursor,
             application_keypad: modes.application_keypad,
             new_line: modes.new_line,
@@ -248,7 +255,7 @@ impl Versions {
                     self.vt_alarm = *alarm_count;
                     alarm_changed = true;
                 }
-                let state = VtInputState::current(client);
+                let state = VtInputState::current(client, *alarm_count);
                 let input = match self.vt {
                     Some((before, revision)) if before == state => revision,
                     Some((_, revision)) => revision.saturating_add(1),
@@ -286,9 +293,12 @@ impl Connection {
                 client,
                 is_ibm_i,
                 assigned_device,
-            } => client
-                .view()
-                .map(|view| Frame::from_3270(view, *is_ibm_i, assigned_device.clone())),
+            } => client.view().map(|view| {
+                let device = assigned_device
+                    .clone()
+                    .or_else(|| client.assigned_device().map(str::to_owned));
+                Frame::from_3270(view, *is_ibm_i, device)
+            }),
             Self::Vt {
                 client,
                 alarm_count,
@@ -457,12 +467,9 @@ async fn apply_3270(
                 8
             })
             .expect("PF7/PF8 is valid");
-            let sent = if is_ibm_i {
-                client.send_function(pf, IBM_I_FUNCTION_WAIT, deadline).await
-            } else {
-                client.send_aid(Aid::Pf(pf), deadline).await
-            };
-            return match sent {
+            // On IBM i TN3270, plain PF7/PF8 AID maps to PageUp/PageDown (Roll Down/Up),
+            // whereas send_function sends PA1+PF7/PF8 which means F7/F8.
+            return match client.send_aid(Aid::Pf(pf), deadline).await {
                 Ok(()) => accepted(1, true),
                 Err(error) => tn3270_failure(error),
             };

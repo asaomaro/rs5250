@@ -150,7 +150,7 @@ fn sbcs_movement_does_not_modify_and_acs_deletion_shapes_are_distinct() {
         assert_eq!(characters(&session, 1..5), expected);
         assert_eq!(
             session.field_at(1).unwrap().attributes.is_modified(),
-            key != EditKey::Left
+            !matches!(key, EditKey::Left | EditKey::EraseInput)
         );
         assert_eq!(characters(&session, 6..7), [Some('X')]);
     }
@@ -793,4 +793,58 @@ fn tiny_nvt_events_are_charged_for_the_owned_record_allocation() {
         .sum();
     assert!(stored_bytes > 1_000_000 && stored_bytes <= 2 * 1024 * 1024);
     assert_eq!(session.mode(), Mode::Closed);
+}
+
+#[test]
+fn erase_input_clears_data_preserves_extended_attributes_resets_mdt_and_omits_sba() {
+    let now = Instant::now();
+    let mut session = basic(Model::Two, 37, HostProfile::Generic, now);
+    // Field 1 (pos 0, unprotected + MDT=1): "AB" with character-level color (0x42=0xF2 red)
+    // Field 2 (pos 3, protected + MDT=1): "P"
+    // Field 3 (pos 5, unprotected + MDT=1, already empty): 2 null cells
+    // Field 4 (pos 8, protected): remainder
+    deliver(
+        &mut session,
+        &[
+            0xf5, 0xc2, // EW, WCC reset+unlock
+            0x1d, 0xc1, // SF unprotected + MDT
+            0x28, 0x42, 0xf2, // SA color = red (0xF2)
+            0xc1, 0xc2, // 'A', 'B'
+            0x28, 0x00, 0x00, // SA reset
+            0x1d, 0xe1, // SF protected + MDT
+            0xd7, // 'P'
+            0x1d, 0xc1, // SF unprotected + MDT (empty)
+            0x00, 0x00, // 2 nulls
+            0x1d, 0xe0, // SF protected
+        ],
+        now,
+    );
+    assert!(session.field_at(1).unwrap().attributes.is_modified());
+    assert!(session.field_at(4).unwrap().attributes.is_modified());
+    assert!(session.field_at(6).unwrap().attributes.is_modified());
+    assert_eq!(characters(&session, 1..3), [Some('A'), Some('B')]);
+    let before_color = session.view().screen.cells[1].attributes.foreground;
+    assert_eq!(before_color, 0xf2);
+
+    session.edit(EditKey::EraseInput).unwrap();
+
+    // Unprotected data cleared, protected data untouched
+    assert_eq!(characters(&session, 1..3), [None, None]);
+    assert_eq!(characters(&session, 4..5), [Some('P')]);
+    // Character-level extended attributes preserved on erased cells
+    assert_eq!(session.view().screen.cells[1].attributes.foreground, 0xf2);
+    assert_eq!(session.view().screen.cells[2].attributes.foreground, 0xf2);
+    // MDT reset to false on both populated and pre-modified empty unprotected fields
+    assert!(!session.field_at(1).unwrap().attributes.is_modified());
+    assert!(!session.field_at(6).unwrap().attributes.is_modified());
+    // Protected field keeps its MDT
+    assert!(session.field_at(4).unwrap().attributes.is_modified());
+
+    // Subsequent Enter sends SBA only for the protected field (pos 4), not for the erased unprotected fields
+    let aid = session.send_aid(Aid::Enter).unwrap();
+    // 0x7d (Enter), cursor pos 1 (0x40, 0xc1), SBA pos 4 (0x11, 0x40, 0xc4), 'P' (0xd7), IAC EOR
+    assert_eq!(
+        aid.expose(),
+        &[0x7d, 0x40, 0xc1, 0x11, 0x40, 0xc4, 0xd7, 0xff, 0xef]
+    );
 }

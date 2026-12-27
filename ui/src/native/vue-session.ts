@@ -103,12 +103,22 @@ export async function openNativeSession(reference: string, label: string, meta?:
           else delete state.snapshot.messageWaiting;
           if (view.error_message) {
             state.snapshot.systemMessage = publicText(view, (view.rows - 1) * view.cols, view.cols);
+            if (view.error_area) {
+              state.snapshot.systemMessageArea = {
+                row: view.error_area.row + 1,
+                col: view.error_area.start_col + 1,
+                width: view.error_area.width,
+              };
+            } else {
+              delete state.snapshot.systemMessageArea;
+            }
             if (!prevError || state.snapshot.systemMessageSeq === undefined) {
               state.snapshot.systemMessageSeq = (state.snapshot.systemMessageSeq ?? Number(view.version)) + 1;
             }
           } else {
             delete state.snapshot.systemMessage;
             delete state.snapshot.systemMessageSeq;
+            delete state.snapshot.systemMessageArea;
           }
         }
         return;
@@ -216,11 +226,22 @@ export async function openNativeSession(reference: string, label: string, meta?:
 export async function openNativePrinter(reference: string, label: string, meta?: SessionMeta, systemRef?: string): Promise<string> {
   const selected = parseSettingsRef(reference);
   if (!selected) throw new NativeRequestError(0, 'INVALID_SESSION');
+  const seenJobIds = new Set<number>();
   const client = new NativePrinterClient({
     summary(summary) {
       const handle = client.connection;
       const state = handle ? sessionsStore.get(handle) : undefined;
       if (!state || state.client !== client) return;
+      let unseen = 0;
+      for (const job of summary.jobs) {
+        if (!seenJobIds.has(job.id)) {
+          seenJobIds.add(job.id);
+          unseen++;
+        }
+      }
+      if (unseen > 0) {
+        state.unread = (state.unread ?? 0) + unseen;
+      }
       state.nativePrinter = {
         handle: summary.handle,
         state: summary.state,
@@ -250,6 +271,7 @@ export async function openNativePrinter(reference: string, label: string, meta?:
   openingPrinters.add(client);
   try {
     const summary = await client.connect(selected.id, selected.scope);
+    for (const job of summary.jobs) seenJobIds.add(job.id);
     const handle = client.connection;
     if (!handle) throw new NativeRequestError(0, 'CLOSED');
     sessionsStore.add({
@@ -295,10 +317,21 @@ export async function openAssociatedPrinter(displaySessionId: string): Promise<s
   if (attachingAssociated.has(handle)) return undefined;
   attachingAssociated.add(handle);
   const parentClient = display.client;
+  const seenJobIds = new Set<number>();
   const client = new NativePrinterClient({
     summary(summary) {
       const state = sessionsStore.get(handle);
       if (!state || state.client !== client) return;
+      let unseen = 0;
+      for (const job of summary.jobs) {
+        if (!seenJobIds.has(job.id)) {
+          seenJobIds.add(job.id);
+          unseen++;
+        }
+      }
+      if (unseen > 0) {
+        state.unread = (state.unread ?? 0) + unseen;
+      }
       state.nativePrinter = {
         handle: summary.handle, state: summary.state, failure: summary.failure,
         jobs: summary.jobs, evictedJobs: summary.evicted_jobs, lastDecision: summary.last_decision,
@@ -324,6 +357,7 @@ export async function openAssociatedPrinter(displaySessionId: string): Promise<s
   openingPrinters.add(client);
   try {
     const summary = await client.attach(handle);
+    for (const job of summary.jobs) seenJobIds.add(job.id);
     const currentDisplay = sessionsStore.get(displaySessionId);
     if (!currentDisplay || currentDisplay.client !== parentClient
         || currentDisplay.link?.state !== 'connected'

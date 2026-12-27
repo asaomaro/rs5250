@@ -23,7 +23,7 @@ pub(super) async fn receive(peer: &mut TcpStream, corr: u32, id: u16, width: usi
 }
 
 async fn expected_open(peer: &mut TcpStream, level: u16, corr: u32) {
-    let width = if level < 16 { 36 } else { 44 };
+    let width = if level < 16 || level == 0xf4f4 { 36 } else { 44 };
     let body = receive(peer, corr, 2, width).await;
     assert_eq!(
         body[..18],
@@ -40,9 +40,9 @@ async fn expected_open(peer: &mut TcpStream, level: u16, corr: u32) {
 }
 
 pub(super) async fn opened(peer: &mut TcpStream, level: u16, corr: u32) {
-    let mut reply = vec![0; if level < 16 { 46 } else { 77 }];
+    let mut reply = vec![0; if level < 16 || level == 0xf4f4 { 46 } else { 77 }];
     reply[2..6].copy_from_slice(&HANDLE);
-    if level < 16 {
+    if level < 16 || level == 0xf4f4 {
         reply[42..46].copy_from_slice(&0xf000_0001_u32.to_be_bytes());
     } else {
         reply[69..77].copy_from_slice(&0x1_f000_0001_u64.to_be_bytes());
@@ -51,13 +51,13 @@ pub(super) async fn opened(peer: &mut TcpStream, level: u16, corr: u32) {
 }
 
 async fn expected_read(peer: &mut TcpStream, level: u16, corr: u32, offset: u64, size: u32) {
-    let width = if level < 16 { 22 } else { 38 };
+    let width = if level < 16 || level == 0xf4f4 { 22 } else { 38 };
     let body = receive(peer, corr, 3, width).await;
     assert_eq!(body.len(), width);
     assert_eq!(body[..2], [0, 0]);
     assert_eq!(body[2..6], HANDLE);
     assert_eq!(body[14..18], size.to_be_bytes());
-    if level < 16 {
+    if level < 16 || level == 0xf4f4 {
         assert_eq!(body[10..14], (offset as u32).to_be_bytes());
     } else {
         assert_eq!(body[10..14], [0; 4]);

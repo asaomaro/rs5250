@@ -163,11 +163,11 @@ Commands:
   admin logs                                     GET /api/admin/logs
 
   host <subcommand> [--json <json>]              POST/GET /api/host/... (reads stdin if --json omitted)
-    subcommands: attributes, signon-verify, command, command-template, sql, sql-explain, plans,
-                 upload, objects, jobs, users, spools, members, action, program, pcml-parse, pcml-call,
+    subcommands: attributes, signon-verify, command, command-run, command-template, sql, sql-explain, plans,
+                 upload, objects, jobs, users, spools, members, action, program, service-program, pcml-parse, pcml-call,
                  dtaq-attributes, dtaq-send, dtaq-receive, dtaq-create, dtaq-clear, dtaq-delete,
                  ifs-limits, ifs-list, ifs-read, ifs-write, ifs-mkdir, ifs-rename, ifs-delete, ifs-zip,
-                 spool-read, spool-html, spool-pdf, spool-delete,
+                 spool-read, spool-html, spool-pdf, spool-delete, spool-message, spool-answer, spool-attributes,
                  messages-list, messages-send, messages-reply, messages-remove, messages-clear"
 }
 
@@ -362,7 +362,7 @@ fn parse_terminal_args(args: &[String]) -> Result<TerminalCmd, CliError> {
 fn parse_printer_args(args: &[String]) -> Result<PrinterCmd, CliError> {
     let Some(sub) = args.first().map(String::as_str) else {
         return Err(CliError(
-            "printer requires a subcommand (list|open|jobs|decision|close)".to_owned(),
+            "printer requires a subcommand (list|open|jobs|decision|pdf|file|close)".to_owned(),
         ));
     };
     match sub {
@@ -561,6 +561,7 @@ fn parse_host_args(args: &[String]) -> Result<HostCmd, CliError> {
         "attributes" => ("POST", "/api/host/attributes"),
         "signon-verify" => ("POST", "/api/host/signon/verify"),
         "command" => ("POST", "/api/host/command"),
+        "command-run" => ("POST", "/api/host/command/run"),
         "command-template" => ("POST", "/api/host/command/template"),
         "sql" => ("POST", "/api/host/sql/query"),
         "sql-explain" => ("POST", "/api/host/sql/explain"),
@@ -573,6 +574,7 @@ fn parse_host_args(args: &[String]) -> Result<HostCmd, CliError> {
         "members" => ("POST", "/api/host/lists/members"),
         "action" => ("POST", "/api/host/action"),
         "program" => ("POST", "/api/host/program"),
+        "service-program" => ("POST", "/api/host/service-program"),
         "pcml-parse" => ("POST", "/api/host/pcml/parse"),
         "pcml-call" => ("POST", "/api/host/pcml/call"),
         "dtaq-attributes" => ("POST", "/api/host/dtaq/attributes"),
@@ -593,6 +595,9 @@ fn parse_host_args(args: &[String]) -> Result<HostCmd, CliError> {
         "spool-html" => ("POST", "/api/host/spool/html"),
         "spool-pdf" => ("POST", "/api/host/spool/pdf"),
         "spool-delete" => ("POST", "/api/host/spool/delete"),
+        "spool-message" => ("POST", "/api/host/spool/message"),
+        "spool-answer" => ("POST", "/api/host/spool/answer"),
+        "spool-attributes" => ("POST", "/api/host/spool/attributes"),
         "messages-list" => ("POST", "/api/host/messages/list"),
         "messages-send" => ("POST", "/api/host/messages/send"),
         "messages-reply" => ("POST", "/api/host/messages/reply"),
@@ -1132,6 +1137,8 @@ mod tests {
                 handle: "h1".to_owned(),
             })
         );
+        let missing_err = parse_args(&s(&["printer"]), None, None).unwrap_err();
+        assert!(missing_err.to_string().contains("pdf|file"));
     }
 
     #[test]
@@ -1140,6 +1147,7 @@ mod tests {
             ("attributes", "/api/host/attributes"),
             ("signon-verify", "/api/host/signon/verify"),
             ("command", "/api/host/command"),
+            ("command-run", "/api/host/command/run"),
             ("sql", "/api/host/sql/query"),
             ("sql-explain", "/api/host/sql/explain"),
             ("plans", "/api/host/plans"),
@@ -1150,6 +1158,7 @@ mod tests {
             ("members", "/api/host/lists/members"),
             ("action", "/api/host/action"),
             ("program", "/api/host/program"),
+            ("service-program", "/api/host/service-program"),
             ("pcml-parse", "/api/host/pcml/parse"),
             ("pcml-call", "/api/host/pcml/call"),
             ("dtaq-attributes", "/api/host/dtaq/attributes"),
@@ -1168,6 +1177,9 @@ mod tests {
             ("spool-html", "/api/host/spool/html"),
             ("spool-pdf", "/api/host/spool/pdf"),
             ("spool-delete", "/api/host/spool/delete"),
+            ("spool-message", "/api/host/spool/message"),
+            ("spool-answer", "/api/host/spool/answer"),
+            ("spool-attributes", "/api/host/spool/attributes"),
         ];
         for (sub, expected_path) in post_cases {
             let cfg = parse_args(&s(&["host", sub, "--json", "{}"]), None, None).unwrap();

@@ -149,6 +149,10 @@ impl Session {
         self.engine.as_ref().map_or(Mode::Closed, Engine::mode)
     }
 
+    pub fn assigned_device(&self) -> Option<&str> {
+        self.engine.as_ref().and_then(Engine::expose_assigned_device)
+    }
+
     pub const fn generation(&self) -> u64 {
         self.generation
     }

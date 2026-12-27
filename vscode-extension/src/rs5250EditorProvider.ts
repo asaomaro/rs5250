@@ -7,15 +7,19 @@ import {
   NativeHttpError,
   NativeServerClient,
   type SettingsConfiguration,
+  type SettingsSession,
   type SettingsSystem,
 } from "./nativeClient.js";
 import { parseDocument, serializeDocument, type Rs5250Document } from "./schema.js";
 import type { ExtensionSecretCrypto } from "./secretCrypto.js";
 import { buildErrorWebviewHtml, buildWebviewHtml } from "./webviewHtml.js";
 
+export type SettingsScope = "personal" | "shared";
+
 export interface SyncDocumentResult {
   systemId: string;
   sessionId?: string;
+  scope?: SettingsScope;
 }
 
 export interface DisposableLike {
@@ -53,17 +57,6 @@ export interface EditorProviderDeps {
     doc: Rs5250Document,
     decryptedPassword?: string
   ) => Promise<SyncDocumentResult | void>;
-}
-
-interface NativeSettingsSession {
-  id: string;
-  label: string;
-  system: string;
-  kind: "display" | "tn3270" | "vt" | "printer";
-  ccsid: number | null;
-  device: string | null;
-  display_options?: Record<string, unknown>;
-  printer_options?: Record<string, unknown>;
 }
 
 /** Pure reference-counted wrapper ensuring failed acquire never leaks count and unmatched release is ignored. */
@@ -133,7 +126,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function asSession(value: unknown): NativeSettingsSession | null {
+function asSession(value: unknown): SettingsSession | null {
   if (!isRecord(value)) return null;
   if (
     typeof value.id !== "string" ||
@@ -143,12 +136,21 @@ function asSession(value: unknown): NativeSettingsSession | null {
   ) {
     return null;
   }
-  return value as unknown as NativeSettingsSession;
+  return value as unknown as SettingsSession;
 }
 
-function upsertSystemAndSession(
+export interface UpsertOptions {
+  autoSignon?: boolean;
+}
+
+/**
+ * Idempotently upsert a `.rs5250*` document's system and session into a settings configuration
+ * while preserving all unrelated optional fields on existing systems and sessions.
+ */
+export function upsertSystemAndSession(
   config: SettingsConfiguration,
-  doc: Rs5250Document
+  doc: Rs5250Document,
+  options?: UpsertOptions
 ): {
   configuration: SettingsConfiguration;
   system: SettingsSystem;
@@ -156,8 +158,7 @@ function upsertSystemAndSession(
   changed: boolean;
 } {
   const systems: SettingsSystem[] = config.systems.map((s) => ({
-    id: s.id,
-    label: s.label,
+    ...s,
     endpoint: { ...s.endpoint },
   }));
   const sessions: unknown[] = [...config.sessions];
@@ -181,19 +182,29 @@ function upsertSystemAndSession(
   if (systemIndex >= 0) {
     const existing = systems[systemIndex]!;
     const updated: SettingsSystem = {
+      ...existing,
       id: existing.id,
       label: doc.label,
       endpoint: {
+        ...existing.endpoint,
         host: doc.host,
         port: doc.port,
         security: doc.security,
       },
     };
+    if (doc.user !== undefined) {
+      updated.signon_user = doc.user;
+    }
+    if (options?.autoSignon === true) {
+      updated.auto_signon = true;
+    }
     if (
       existing.label !== updated.label ||
       existing.endpoint.host !== updated.endpoint.host ||
       existing.endpoint.port !== updated.endpoint.port ||
-      existing.endpoint.security !== updated.endpoint.security
+      existing.endpoint.security !== updated.endpoint.security ||
+      existing.signon_user !== updated.signon_user ||
+      existing.auto_signon !== updated.auto_signon
     ) {
       systems[systemIndex] = updated;
       changed = true;
@@ -211,6 +222,8 @@ function upsertSystemAndSession(
         port: doc.port,
         security: doc.security,
       },
+      ...(doc.user !== undefined ? { signon_user: doc.user } : {}),
+      ...(options?.autoSignon === true ? { auto_signon: true } : {}),
     };
     systems.push(system);
     changed = true;
@@ -240,19 +253,14 @@ function upsertSystemAndSession(
 
     if (sessionIndex >= 0) {
       const existing = parsedSessions[sessionIndex]!;
-      const updated: NativeSettingsSession = {
+      const updated: SettingsSession = {
+        ...existing,
         id: existing.id,
         label: doc.label,
         system: system.id,
         kind: sessionKind,
         ccsid: targetCcsid,
         device: targetDevice,
-        ...(existing.display_options !== undefined
-          ? { display_options: existing.display_options }
-          : {}),
-        ...(existing.printer_options !== undefined
-          ? { printer_options: existing.printer_options }
-          : {}),
       };
       if (
         existing.label !== updated.label ||
@@ -267,7 +275,7 @@ function upsertSystemAndSession(
       sessionId = updated.id;
     } else {
       const usedSessionIds = new Set(
-        parsedSessions.filter((s): s is NativeSettingsSession => s !== null).map((s) => s.id)
+        parsedSessions.filter((s): s is SettingsSession => s !== null).map((s) => s.id)
       );
       const id =
         doc.sessionId ??
@@ -276,7 +284,7 @@ function upsertSystemAndSession(
           [system.id, sessionKind, doc.deviceName ?? "", doc.ccsid ? String(doc.ccsid) : ""],
           usedSessionIds
         );
-      const created: NativeSettingsSession = {
+      const created: SettingsSession = {
         id,
         label: doc.label,
         system: system.id,
@@ -291,92 +299,21 @@ function upsertSystemAndSession(
   }
 
   return {
-    configuration: { systems, sessions },
+    configuration: { ...config, systems, sessions },
     system,
     sessionId,
     changed,
   };
 }
 
-async function syncSharedCredential(
-  port: number,
-  system: SettingsSystem,
-  decryptedPassword: string,
-  log?: (message: string) => void
-): Promise<void> {
-  const origin = `http://127.0.0.1:${port}`;
-  const jsonHeaders = {
-    Origin: origin,
-    "Content-Type": "application/json",
-  };
-
-  // Shared credentials require the system to exist in the shared settings scope.
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const getRes = await fetch(`${origin}/api/settings?scope=shared`, {
-      method: "GET",
-      headers: { Origin: origin },
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!getRes.ok) {
-      log?.(`Skipping shared credential sync: GET /api/settings?scope=shared returned HTTP ${getRes.status}`);
-      return;
-    }
-    const snapshot = (await getRes.json()) as {
-      version: string;
-      configuration: SettingsConfiguration;
-    };
-    const existing = snapshot.configuration.systems.find((s) => s.id === system.id);
-    const needsPut =
-      !existing ||
-      existing.label !== system.label ||
-      existing.endpoint.host !== system.endpoint.host ||
-      existing.endpoint.port !== system.endpoint.port ||
-      existing.endpoint.security !== system.endpoint.security;
-    if (!needsPut) break;
-
-    const systems = snapshot.configuration.systems.filter((s) => s.id !== system.id);
-    systems.push(system);
-    const putRes = await fetch(`${origin}/api/settings?scope=shared`, {
-      method: "PUT",
-      headers: jsonHeaders,
-      body: JSON.stringify({
-        version: snapshot.version,
-        configuration: {
-          systems,
-          sessions: snapshot.configuration.sessions,
-        },
-      }),
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (putRes.status === 409 && attempt === 0) {
-      continue;
-    }
-    if (!putRes.ok) {
-      log?.(`Skipping shared credential sync: PUT /api/settings?scope=shared returned HTTP ${putRes.status}`);
-      return;
-    }
-    break;
-  }
-
-  const credRes = await fetch(
-    `${origin}/api/settings/credentials/${encodeURIComponent(system.id)}`,
-    {
-      method: "PUT",
-      headers: jsonHeaders,
-      body: JSON.stringify({ kind: "password", password: decryptedPassword }),
-      signal: AbortSignal.timeout(5_000),
-    }
-  );
-  if (!credRes.ok) {
-    log?.(
-      `Could not store decrypted credential for system ${system.id} (HTTP ${credRes.status})`
-    );
-  }
-}
-
 /**
- * Idempotently sync a `.rs5250*` document's system/session into `rs5250-server` personal settings,
- * and persist decrypted credentials when available. Never logs plaintext secrets.
+ * Idempotently sync a `.rs5250*` document's system/session into `rs5250-server`.
+ * - When `decryptedPassword` is present: upserts both system and session in `shared` scope
+ *   (with `signon_user` and `auto_signon: true`) and stores the credential via
+ *   `PUT /api/settings/credentials/{id}`, without duplicating into `personal` scope.
+ * - When `encryptedPassword` is absent: upserts in `personal` scope and deletes any previously
+ *   stored credential via `DELETE /api/settings/credentials/{id}` (ignoring 404).
+ * Never logs plaintext secrets.
  */
 export async function syncDocumentToServer(
   port: number,
@@ -385,14 +322,18 @@ export async function syncDocumentToServer(
   log?: (message: string) => void
 ): Promise<SyncDocumentResult> {
   const client = new NativeServerClient(port, 5_000);
+  const hasPassword = Boolean(decryptedPassword);
+  const scope: SettingsScope = hasPassword ? "shared" : "personal";
   let result: { system: SettingsSystem; sessionId?: string } | undefined;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const current = await client.getSettings();
-    const merged = upsertSystemAndSession(current.configuration, doc);
+    const current = await client.getSettings(scope);
+    const merged = upsertSystemAndSession(current.configuration, doc, {
+      autoSignon: hasPassword,
+    });
     if (merged.changed) {
       try {
-        await client.putSettings(current.version, merged.configuration);
+        await client.putSettings(current.version, merged.configuration, scope);
       } catch (err) {
         if (err instanceof NativeHttpError && err.status === 409 && attempt === 0) {
           continue;
@@ -405,12 +346,32 @@ export async function syncDocumentToServer(
   }
 
   const synced = result!;
-  if (decryptedPassword) {
-    await syncSharedCredential(port, synced.system, decryptedPassword, log);
+  if (hasPassword) {
+    try {
+      await client.putCredential(synced.system.id, decryptedPassword!);
+    } catch (err) {
+      const status = err instanceof NativeHttpError ? `HTTP ${err.status}` : String(err);
+      log?.(
+        `Could not store decrypted credential for system ${synced.system.id} (${status})`
+      );
+    }
+  } else if (!doc.encryptedPassword) {
+    try {
+      await client.deleteCredential(synced.system.id);
+    } catch (err) {
+      if (!(err instanceof NativeHttpError && err.status === 404)) {
+        const status = err instanceof NativeHttpError ? `HTTP ${err.status}` : String(err);
+        log?.(
+          `Could not delete stored credential for system ${synced.system.id} (${status})`
+        );
+      }
+    }
   }
+
   return {
     systemId: synced.system.id,
     sessionId: synced.sessionId,
+    scope,
   };
 }
 
@@ -418,7 +379,7 @@ export async function syncDocumentToServer(
  * Build the loopback iframe initial path with parsed `.rs5250*` document parameters.
  * Raw or encrypted passwords are NEVER placed in the URL query string.
  */
-export function buildInitialPath(doc: Rs5250Document): string {
+export function buildInitialPath(doc: Rs5250Document, scope?: SettingsScope): string {
   const params = new URLSearchParams();
   params.set("kind", doc.kind);
   if (doc.systemId !== undefined) params.set("systemId", doc.systemId);
@@ -432,6 +393,7 @@ export function buildInitialPath(doc: Rs5250Document): string {
   if (doc.deviceName !== undefined) params.set("deviceName", doc.deviceName);
   if (doc.ccsid !== undefined) params.set("ccsid", String(doc.ccsid));
   if (doc.user !== undefined) params.set("user", doc.user);
+  if (scope === "shared") params.set("scope", "shared");
   return `/?${params.toString()}`;
 }
 
@@ -538,7 +500,9 @@ export class Rs5250EditorProvider {
         systemId: parsed.systemId ?? synced?.systemId,
         sessionId: parsed.sessionId ?? synced?.sessionId,
       };
-      const initialPath = buildInitialPath(effectiveDoc);
+      const effectiveScope: SettingsScope | undefined =
+        synced?.scope ?? (decryptedPassword ? "shared" : undefined);
+      const initialPath = buildInitialPath(effectiveDoc, effectiveScope);
       const localUrl = `http://127.0.0.1:${port}${initialPath}`;
       let externalUrl: string | undefined;
       if (this.deps.asExternalUri) {

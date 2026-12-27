@@ -1,12 +1,21 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { kindFromFilename, parseDocument, serializeDocument, type Rs5250Document } from "../src/schema.js";
 import { ExtensionSecretCrypto, type SecretStorageLike } from "../src/secretCrypto.js";
 import { buildWebviewHtml } from "../src/webviewHtml.js";
-import { buildInitialPath, createRefCountedService, Rs5250EditorProvider } from "../src/rs5250EditorProvider.js";
+import {
+  buildInitialPath,
+  createRefCountedService,
+  Rs5250EditorProvider,
+  syncDocumentToServer,
+  upsertSystemAndSession,
+} from "../src/rs5250EditorProvider.js";
+import type { SettingsConfiguration } from "../src/nativeClient.js";
 import { ServiceManager } from "../src/serviceManager.js";
 import { EXTENSION_MODE_PRODUCTION, resolveNativePaths } from "../src/paths.js";
 
@@ -194,7 +203,7 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     assert.equal(syncedCalls[0]?.password, "TopSecret99");
     assert.equal(panel.webview.html.includes("TopSecret99"), false);
     assert.equal(logs.join("\n").includes("TopSecret99"), false);
-    assert.ok(panel.webview.html.includes("http://127.0.0.1:41234/?kind=sql&amp;systemId=sys-1&amp;sessionId=sess-2&amp;host=127.0.0.1&amp;port=8471&amp;security=plaintext&amp;label=SQL+Session&amp;protocol=tn5250&amp;deviceName=DEV01&amp;ccsid=939&amp;user=QUSER"));
+    assert.ok(panel.webview.html.includes("http://127.0.0.1:41234/?kind=sql&amp;systemId=sys-1&amp;sessionId=sess-2&amp;host=127.0.0.1&amp;port=8471&amp;security=plaintext&amp;label=SQL+Session&amp;protocol=tn5250&amp;deviceName=DEV01&amp;ccsid=939&amp;user=QUSER&amp;scope=shared"));
     const updated = provider.updateEncryptedPassword(parsed, "AnotherSecret!");
     assert.equal(updated.includes("AnotherSecret!"), false);
     assert.equal(crypto.decrypt(parseDocument(updated).encryptedPassword!), "AnotherSecret!");
@@ -364,15 +373,247 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     assert.ok(panel.webview.html.includes("Invalid rs5250 Document"));
     assert.ok(panel.webview.html.includes("Invalid JSON document"));
   });
+
+  test("upsertSystemAndSession preserves unrelated optional fields on existing systems and sessions and sets signon_user", () => {
+    const existingConfig: SettingsConfiguration = {
+      systems: [
+        {
+          id: "sys-keep",
+          label: "Other System",
+          endpoint: { host: "other.local", port: 992, security: "tls", tls_verify: true },
+          ccsid: 939,
+          spool_ccsid: 5035,
+          katakana_variant: "halfwidth",
+          ifs_path: "/home/other",
+          sql_initial: "SET SCHEMA MYLIB",
+          color: "#22aa88",
+          signon_user: "OTHERUSR",
+          auto_signon: true,
+          watermark: "CONFIDENTIAL",
+          keep_alive: 60,
+          idle_timeout: 300,
+        },
+        {
+          id: "sys-target",
+          label: "Old Label",
+          endpoint: { host: "ibmi.local", port: 992, security: "tls", tls_verify: true },
+          ccsid: 939,
+          spool_ccsid: 5035,
+          katakana_variant: "fullwidth",
+          ifs_path: "/home/dev",
+          sql_initial: "SELECT 1 FROM SYSIBM.SYSDUMMY1",
+          color: "#3366cc",
+          signon_user: "OLDUSER",
+          auto_signon: false,
+          watermark: "PROD",
+          keep_alive: 30,
+          idle_timeout: 600,
+        },
+      ],
+      sessions: [
+        {
+          id: "sess-target",
+          label: "Old Session Label",
+          system: "sys-target",
+          kind: "display",
+          ccsid: 939,
+          device: "DSP01",
+          display_options: { size: "wide", profile: "enhanced" },
+          watermark: "SESSION-WM",
+          keep_alive: 45,
+          idle_timeout: 120,
+          katakana_variant: "fullwidth",
+          color: "#ff9900",
+        },
+      ],
+    };
+
+    const doc: Rs5250Document = {
+      version: 1,
+      kind: "display",
+      label: "Updated Label",
+      host: "ibmi.local",
+      port: 992,
+      security: "tls",
+      protocol: "tn5250",
+      deviceName: "DSP01",
+      ccsid: 939,
+      user: "NEWUSER",
+      systemId: "sys-target",
+      sessionId: "sess-target",
+    };
+
+    const merged = upsertSystemAndSession(existingConfig, doc, { autoSignon: true });
+    assert.equal(merged.changed, true);
+
+    const untouched = merged.configuration.systems.find((s) => s.id === "sys-keep")!;
+    assert.equal(untouched.ccsid, 939);
+    assert.equal(untouched.spool_ccsid, 5035);
+    assert.equal(untouched.katakana_variant, "halfwidth");
+    assert.equal(untouched.ifs_path, "/home/other");
+    assert.equal(untouched.sql_initial, "SET SCHEMA MYLIB");
+    assert.equal(untouched.color, "#22aa88");
+    assert.equal(untouched.signon_user, "OTHERUSR");
+    assert.equal(untouched.auto_signon, true);
+    assert.equal(untouched.watermark, "CONFIDENTIAL");
+    assert.equal(untouched.keep_alive, 60);
+    assert.equal(untouched.idle_timeout, 300);
+
+    const updatedSystem = merged.configuration.systems.find((s) => s.id === "sys-target")!;
+    assert.equal(updatedSystem.label, "Updated Label");
+    assert.equal(updatedSystem.signon_user, "NEWUSER");
+    assert.equal(updatedSystem.auto_signon, true);
+    assert.equal(updatedSystem.endpoint.tls_verify, true);
+    assert.equal(updatedSystem.ccsid, 939);
+    assert.equal(updatedSystem.spool_ccsid, 5035);
+    assert.equal(updatedSystem.katakana_variant, "fullwidth");
+    assert.equal(updatedSystem.ifs_path, "/home/dev");
+    assert.equal(updatedSystem.sql_initial, "SELECT 1 FROM SYSIBM.SYSDUMMY1");
+    assert.equal(updatedSystem.color, "#3366cc");
+    assert.equal(updatedSystem.watermark, "PROD");
+    assert.equal(updatedSystem.keep_alive, 30);
+    assert.equal(updatedSystem.idle_timeout, 600);
+
+    const updatedSession = merged.configuration.sessions[0] as Record<string, unknown>;
+    assert.equal(updatedSession.label, "Updated Label");
+    assert.deepEqual(updatedSession.display_options, { size: "wide", profile: "enhanced" });
+    assert.equal(updatedSession.watermark, "SESSION-WM");
+    assert.equal(updatedSession.keep_alive, 45);
+    assert.equal(updatedSession.idle_timeout, 120);
+    assert.equal(updatedSession.katakana_variant, "fullwidth");
+    assert.equal(updatedSession.color, "#ff9900");
+  });
+
+  test("syncDocumentToServer uses shared scope with auto_signon when password is set and deletes credential when removed", async () => {
+    const store: Record<"personal" | "shared", { version: number; configuration: SettingsConfiguration }> = {
+      personal: { version: 1, configuration: { systems: [], sessions: [] } },
+      shared: { version: 1, configuration: { systems: [], sessions: [] } },
+    };
+    const credentials = new Map<string, string>();
+    const calls: string[] = [];
+
+    const server = createHttpServer((req: IncomingMessage, res: ServerResponse) => {
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        const rawBody = Buffer.concat(chunks).toString("utf8");
+        calls.push(`${req.method} ${url.pathname}${url.search}`);
+
+        if (url.pathname === "/api/settings") {
+          const scope = url.searchParams.get("scope") === "shared" ? "shared" : "personal";
+          if (req.method === "GET") {
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(
+              JSON.stringify({
+                version: String(store[scope].version),
+                configuration: store[scope].configuration,
+              })
+            );
+            return;
+          }
+          if (req.method === "PUT") {
+            const parsed = JSON.parse(rawBody) as {
+              version: string;
+              configuration: SettingsConfiguration;
+            };
+            store[scope].version += 1;
+            store[scope].configuration = parsed.configuration;
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ version: String(store[scope].version) }));
+            return;
+          }
+        }
+
+        if (url.pathname.startsWith("/api/settings/credentials/")) {
+          const id = decodeURIComponent(url.pathname.slice("/api/settings/credentials/".length));
+          if (req.method === "PUT") {
+            const parsed = JSON.parse(rawBody) as { password: string };
+            credentials.set(id, parsed.password);
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ present: true }));
+            return;
+          }
+          if (req.method === "DELETE") {
+            if (!credentials.has(id)) {
+              res.writeHead(404, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "not_found" }));
+              return;
+            }
+            credentials.delete(id);
+            res.writeHead(204);
+            res.end();
+            return;
+          }
+        }
+
+        res.writeHead(404);
+        res.end();
+      });
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    const logs: string[] = [];
+
+    try {
+      const baseDoc: Rs5250Document = {
+        version: 1,
+        kind: "display",
+        label: "Shared Host",
+        host: "ibmi.local",
+        port: 992,
+        security: "tls",
+        protocol: "tn5250",
+        user: "QUSER",
+        systemId: "sys-shared-1",
+      };
+
+      // 1. With decryptedPassword -> shared scope only (system + session), auto_signon=true, credential stored.
+      const resWithPw = await syncDocumentToServer(
+        port,
+        { ...baseDoc, encryptedPassword: "enc:v1:stub" },
+        "SecretPass!",
+        (m) => logs.push(m)
+      );
+      assert.equal(resWithPw.scope, "shared");
+      assert.equal(resWithPw.systemId, "sys-shared-1");
+      assert.equal(store.personal.configuration.systems.length, 0);
+      assert.equal(store.personal.configuration.sessions.length, 0);
+      assert.equal(store.shared.configuration.systems.length, 1);
+      assert.equal(store.shared.configuration.sessions.length, 1);
+      assert.equal(store.shared.configuration.systems[0]?.signon_user, "QUSER");
+      assert.equal(store.shared.configuration.systems[0]?.auto_signon, true);
+      assert.equal(credentials.get("sys-shared-1"), "SecretPass!");
+      const sharedPath = buildInitialPath(baseDoc, resWithPw.scope);
+      assert.ok(sharedPath.includes("scope=shared"));
+
+      // 2. When encryptedPassword is removed -> personal scope, DELETE credential succeeds.
+      const resNoPw = await syncDocumentToServer(port, baseDoc, undefined, (m) => logs.push(m));
+      assert.equal(resNoPw.scope, "personal");
+      assert.equal(store.personal.configuration.systems.length, 1);
+      assert.equal(credentials.has("sys-shared-1"), false);
+      assert.ok(calls.includes("DELETE /api/settings/credentials/sys-shared-1"));
+      const personalPath = buildInitialPath(baseDoc, resNoPw.scope);
+      assert.equal(personalPath.includes("scope=shared"), false);
+
+      // 3. Second sync without password -> DELETE returns 404 and is silently ignored.
+      await syncDocumentToServer(port, baseDoc, undefined, (m) => logs.push(m));
+      assert.equal(logs.length, 0);
+    } finally {
+      server.close();
+    }
+  });
 });
 
 describe("serviceManager.ts validation", () => {
-  test("rejects with clear error when serverBinaryPath does not exist", async () => {
+  test("rejects with clear error when serverBinaryPath does not exist and cleans up exclusive lock", async () => {
     const scratch = mkdtempSync(join(tmpdir(), "rs5250-sm-unit-"));
     try {
+      const lockFilePath = join(scratch, "service.json");
       const missingBin = join(scratch, "does-not-exist", "rs5250-server");
       const sm = new ServiceManager({
-        lockFilePath: join(scratch, "service.json"),
+        lockFilePath,
         serverBinaryPath: missingBin,
         webRootPath: join(scratch, "ui-dist"),
         stateDirPath: join(scratch, "state"),
@@ -382,6 +623,65 @@ describe("serviceManager.ts validation", () => {
         () => sm.acquire(),
         new RegExp(`rs5250-server binary not found: ${missingBin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`)
       );
+      assert.equal(existsSync(`${lockFilePath}.lock`), false);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  test("recovers stale service.json.lock, waits for active lock release, and cleans up lock file", async () => {
+    const scratch = mkdtempSync(join(tmpdir(), "rs5250-sm-lock-"));
+    try {
+      const lockFilePath = join(scratch, "service.json");
+      const exclusiveLockPath = `${lockFilePath}.lock`;
+      const initialTs = Date.now() - 5_000;
+      writeFileSync(
+        lockFilePath,
+        JSON.stringify({
+          pid: 999_999_999,
+          port: 41234,
+          windows: { "win-lock": initialTs, "win-other": Date.now() },
+        }),
+        "utf8"
+      );
+
+      // Place a stale exclusive lock file (> exclusiveLockStaleMs old).
+      writeFileSync(exclusiveLockPath, "999999\n", "utf8");
+      const past = new Date(Date.now() - 20_000);
+      utimesSync(exclusiveLockPath, past, past);
+
+      const sm = new ServiceManager({
+        lockFilePath,
+        serverBinaryPath: join(scratch, "rs5250-server"),
+        webRootPath: join(scratch, "ui-dist"),
+        stateDirPath: join(scratch, "state"),
+        windowId: "win-lock",
+        exclusiveLockStaleMs: 1_000,
+        exclusiveLockTimeoutMs: 2_000,
+      });
+
+      // heartbeat() recovers stale lock, updates timestamp, and deletes service.json.lock.
+      sm.heartbeat();
+      assert.equal(existsSync(exclusiveLockPath), false);
+      const afterHeartbeat = JSON.parse(readFileSync(lockFilePath, "utf8")) as {
+        windows: Record<string, number>;
+      };
+      assert.ok(afterHeartbeat.windows["win-lock"]! > initialTs);
+
+      // Active lock held by another window -> release() waits briefly until removed, then completes & cleans up.
+      writeFileSync(exclusiveLockPath, "12345\n", "utf8");
+      setTimeout(() => {
+        rmSync(exclusiveLockPath, { force: true });
+      }, 60);
+
+      const rel = await sm.release();
+      assert.equal(rel.stopped, false);
+      assert.equal(existsSync(exclusiveLockPath), false);
+      const afterRelease = JSON.parse(readFileSync(lockFilePath, "utf8")) as {
+        windows: Record<string, number>;
+      };
+      assert.equal("win-lock" in afterRelease.windows, false);
+      assert.equal("win-other" in afterRelease.windows, true);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }

@@ -98,7 +98,9 @@ async function changePassword(): Promise<void> {
       throw new Error(body.error ?? body.code ?? `HTTP ${res.status}`);
     }
     newPassword.value = "";
+    issued.value = "";
     pwSuccess.value = "パスワードを変更しました";
+    await authStore.refresh();
   } catch (e) {
     pwError.value = e instanceof Error ? e.message : String(e);
   } finally {

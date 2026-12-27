@@ -297,36 +297,53 @@ async function applyInitialQueryParams(): Promise<void> {
   if (typeof window === "undefined" || !window.location.search) return;
   const params = new URLSearchParams(window.location.search);
   const kind = params.get("kind")?.trim().toLowerCase() ?? "";
+  const scope = params.get("scope")?.trim().toLowerCase() ?? "";
   const systemId = params.get("systemId")?.trim() ?? "";
   const sessionId = params.get("sessionId")?.trim() ?? "";
   const host = params.get("host")?.trim() ?? "";
   const portRaw = params.get("port")?.trim() ?? "";
   const port = portRaw ? Number(portRaw) : undefined;
+  const security = params.get("security")?.trim().toLowerCase() ?? "";
   const protocol = params.get("protocol")?.trim().toLowerCase() ?? "";
   const deviceName = params.get("deviceName")?.trim() ?? "";
   const ccsidRaw = params.get("ccsid")?.trim() ?? "";
   const ccsid = ccsidRaw ? Number(ccsidRaw) : undefined;
+  const user = params.get("user")?.trim() ?? "";
 
   if (!kind && !systemId && !sessionId && !host) return;
 
+  const preferredScope = scope === "shared" ? "shared" : scope === "personal" ? "personal" : undefined;
+  const matchRef = (ref: string, id: string): boolean =>
+    ref === id || parseSettingsRef(ref)?.id === id;
+  const findPreferred = <T extends { ref: string }>(
+    items: readonly T[],
+    id: string,
+    extra?: (item: T) => boolean
+  ): T | undefined => {
+    if (preferredScope) {
+      const exact = items.find((item) => item.ref === `${preferredScope}:${id}` && (!extra || extra(item)));
+      if (exact) return exact;
+    }
+    return items.find((item) => matchRef(item.ref, id) && (!extra || extra(item)));
+  };
+
+  const matchHost = (s: (typeof systemsStore.systems)[number]): boolean =>
+    s.host.toLowerCase() === host.toLowerCase() &&
+    (port === undefined || Number.isNaN(port) || s.port === port) &&
+    (!security || s.tls === (security === "tls"));
+
   const matchedSystem =
-    (systemId
-      ? systemsStore.systems.find((s) => s.ref === systemId || parseSettingsRef(s.ref)?.id === systemId)
-      : undefined) ??
+    (systemId ? findPreferred(systemsStore.systems, systemId) : undefined) ??
     (host
-      ? systemsStore.systems.find(
-          (s) => s.host.toLowerCase() === host.toLowerCase() && (port === undefined || Number.isNaN(port) || s.port === port)
-        )
+      ? (user
+          ? systemsStore.systems.find((s) => matchHost(s) && (s.signonUser ?? "").toLowerCase() === user.toLowerCase())
+          : undefined) ?? systemsStore.systems.find(matchHost)
       : undefined);
 
   if (sessionId) {
     const matchedSession =
-      systemsStore.sessions.find(
-        (s) =>
-          (s.ref === sessionId || parseSettingsRef(s.ref)?.id === sessionId) &&
-          (!matchedSystem || s.system === matchedSystem.ref)
-      ) ??
-      systemsStore.sessions.find((s) => s.ref === sessionId || parseSettingsRef(s.ref)?.id === sessionId);
+      findPreferred(systemsStore.sessions, sessionId, (s) => !matchedSystem || s.system === matchedSystem.ref) ??
+      findPreferred(systemsStore.sessions, sessionId);
     if (matchedSession) {
       systemsStore.select(matchedSession.system);
       workspaceStore.showSystemPicker = false;
@@ -361,6 +378,7 @@ async function applyInitialQueryParams(): Promise<void> {
         if (deviceName && s.deviceName !== deviceName) return false;
         if (ccsid !== undefined && !Number.isNaN(ccsid) && s.ccsid !== ccsid) return false;
         if (effectiveProtocol === "printer" && s.sessionType !== "printer") return false;
+        if (effectiveProtocol === "tn5250" && (s.sessionType !== "display" || s.terminal !== "5250")) return false;
         if (effectiveProtocol === "tn3270" && s.terminal !== "3270") return false;
         if (effectiveProtocol === "vt" && s.terminal !== "vt") return false;
         return true;

@@ -192,7 +192,7 @@ fn alternate_save_survives_repeated_enable_and_local_save() {
     run(&mut screen, b"\x1b[?1047h\r\x1b[?1048h\x1b[3;6H\x1b[?1048l");
     assert_cursor(&screen, 0, 0);
     run(&mut screen, b"\x1b[?1047l");
-    assert_cursor(&screen, 0, 5);
+    assert_cursor(&screen, 0, 0);
 }
 
 #[test]

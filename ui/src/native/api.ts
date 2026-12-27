@@ -19,9 +19,14 @@ export interface NativeSystem {
   katakana_variant?: 'katakana' | 'katakana-ex' | null;
   ifs_path?: string | null;
   sql_initial?: string | null;
-  color?: number | null;
+  color?: number | string | null;
   signon_user?: string | null;
   auto_signon?: boolean;
+}
+export interface NativePrinterPolicy {
+  auto_pdf_directory: string | null;
+  auto_print: boolean;
+  auto_print_printer?: string | null;
 }
 export interface NativeSession {
   id: string;
@@ -35,9 +40,13 @@ export interface NativeSession {
   device_name_retry?: boolean;
   keep_alive?: boolean;
   keep_alive_options?: Record<string, unknown>;
-  idle_timeout?: number | 'never';
-  connection_hold?: number | 'never';
+  idle_timeout?: number | string;
+  connection_hold?: number | string;
   watermark?: Record<string, unknown>;
+  rescue_action?: string;
+  associated_printer_timeout?: number;
+  close_associated_printer_with_last_session?: boolean;
+  pc_command?: Record<string, unknown>;
   auto_start?: boolean;
 }
 export type NativeAction =
@@ -45,6 +54,7 @@ export type NativeAction =
   | {type: 'text'; text: string; alt?: boolean}
   | {type: 'paste'; text: string}
   | {type: 'key'; key: string; modifiers?: {shift: boolean; alt: boolean; control: boolean}}
+  | {type: 'mouse'; button: number; row: number; column: number; pressed: boolean; shift?: boolean; alt?: boolean; ctrl?: boolean}
   | {type: 'aid'; key: string}
   | {type: 'cursor'; row: number; column: number}
   | {type: 'resize'; rows: number; columns: number}
@@ -154,7 +164,7 @@ function system(value: unknown): NativeSystem {
   if (row.katakana_variant === 'katakana' || row.katakana_variant === 'katakana-ex') out.katakana_variant = row.katakana_variant;
   if (typeof row.ifs_path === 'string') out.ifs_path = row.ifs_path;
   if (typeof row.sql_initial === 'string') out.sql_initial = row.sql_initial;
-  if (typeof row.color === 'number' && Number.isInteger(row.color)) out.color = row.color;
+  if ((typeof row.color === 'number' && Number.isInteger(row.color)) || typeof row.color === 'string') out.color = row.color;
   if (typeof row.signon_user === 'string') out.signon_user = row.signon_user;
   if (typeof row.auto_signon === 'boolean') out.auto_signon = row.auto_signon;
   return out;
@@ -173,14 +183,24 @@ function session(value: unknown): NativeSession {
   if (row.keep_alive_options && typeof row.keep_alive_options === 'object' && !Array.isArray(row.keep_alive_options)) {
     out.keep_alive_options = row.keep_alive_options as Record<string, unknown>;
   }
-  if (row.idle_timeout === 'never' || (typeof row.idle_timeout === 'number' && Number.isInteger(row.idle_timeout))) {
+  if (typeof row.idle_timeout === 'string' || (typeof row.idle_timeout === 'number' && Number.isInteger(row.idle_timeout))) {
     out.idle_timeout = row.idle_timeout;
   }
-  if (row.connection_hold === 'never' || (typeof row.connection_hold === 'number' && Number.isInteger(row.connection_hold))) {
+  if (typeof row.connection_hold === 'string' || (typeof row.connection_hold === 'number' && Number.isInteger(row.connection_hold))) {
     out.connection_hold = row.connection_hold;
   }
   if (row.watermark && typeof row.watermark === 'object' && !Array.isArray(row.watermark)) {
     out.watermark = row.watermark as Record<string, unknown>;
+  }
+  if (typeof row.rescue_action === 'string') out.rescue_action = row.rescue_action;
+  if (typeof row.associated_printer_timeout === 'number' && Number.isInteger(row.associated_printer_timeout)) {
+    out.associated_printer_timeout = row.associated_printer_timeout;
+  }
+  if (typeof row.close_associated_printer_with_last_session === 'boolean') {
+    out.close_associated_printer_with_last_session = row.close_associated_printer_with_last_session;
+  }
+  if (row.pc_command && typeof row.pc_command === 'object' && !Array.isArray(row.pc_command)) {
+    out.pc_command = row.pc_command as Record<string, unknown>;
   }
   if (typeof row.auto_start === 'boolean') out.auto_start = row.auto_start;
   return out;
@@ -253,6 +273,12 @@ export class NativeApi {
   }
   async removeCredential(id: string, signal?: AbortSignal): Promise<void> {
     await this.request('DELETE', '/settings/credentials/' + identifier(id), undefined, signal);
+  }
+  async setPrinterPolicy(id: string, policy: NativePrinterPolicy, signal?: AbortSignal): Promise<void> {
+    await this.request('PUT', '/settings/printer-policy/' + identifier(id), policy, signal);
+  }
+  async removePrinterPolicy(id: string, signal?: AbortSignal): Promise<void> {
+    await this.request('DELETE', '/settings/printer-policy/' + identifier(id), undefined, signal);
   }
   async settings(scope: NativeScope, signal?: AbortSignal): Promise<NativeSettings> {
     const value = object(await this.request('GET', '/settings?scope=' + scope, undefined, signal));

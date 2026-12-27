@@ -5,6 +5,18 @@ import {NativeRequestError} from './api.js';
 
 export type NativeInk = number | [number, number, number] | null;
 export type NativeFrameCell = [string | null, number, NativeInk, NativeInk, number];
+export interface NativeFrameField {
+  row: number;
+  column: number;
+  length: number;
+  protected: boolean;
+  numeric: boolean;
+  hidden: boolean;
+  intensified: boolean;
+  mdt: boolean;
+  auto_skip: boolean;
+  dbcs: boolean;
+}
 export interface NativeFrame {
   version: string;
   input_version?: string;
@@ -18,6 +30,7 @@ export interface NativeFrame {
   alternate: boolean;
   // TN3270 optional metadata
   unformatted?: boolean;
+  fields?: NativeFrameField[];
   assigned_device?: string | null;
   is_ibm_i?: boolean;
   reserved_by?: string | null;
@@ -26,6 +39,7 @@ export interface NativeFrame {
   scrollback?: NativeFrameCell[][];
   scrollback_dropped?: number;
   host_echoes?: boolean;
+  mouse_mode?: boolean;
   alarm_count?: number;
 }
 
@@ -86,6 +100,25 @@ export function nativeFrame(value: unknown): NativeFrame {
   const cells: NativeFrameCell[] = row.cells.map(parseCell);
   const cursor = row.cursor === null ? null : integer(row.cursor, 0, size - 1);
 
+  let fields: NativeFrameField[] | undefined;
+  if (Array.isArray(row.fields)) {
+    fields = row.fields.map(entry => {
+      const f = object(entry);
+      return {
+        row: integer(f.row, 0, rows - 1),
+        column: integer(f.column, 0, cols - 1),
+        length: integer(f.length, 0, size),
+        protected: boolean(f.protected),
+        numeric: boolean(f.numeric),
+        hidden: boolean(f.hidden),
+        intensified: boolean(f.intensified),
+        mdt: boolean(f.mdt),
+        auto_skip: boolean(f.auto_skip),
+        dbcs: boolean(f.dbcs),
+      };
+    });
+  }
+
   let scrollback: NativeFrameCell[][] | undefined;
   if (Array.isArray(row.scrollback)) {
     scrollback = row.scrollback.map(line => {
@@ -103,6 +136,7 @@ export function nativeFrame(value: unknown): NativeFrame {
     insert: boolean(row.insert),
     alternate: boolean(row.alternate),
     ...(typeof row.unformatted === 'boolean' ? {unformatted: row.unformatted} : {}),
+    ...(fields !== undefined ? {fields} : {}),
     ...(typeof row.assigned_device === 'string' || row.assigned_device === null ? {assigned_device: row.assigned_device} : {}),
     ...(typeof row.is_ibm_i === 'boolean' ? {is_ibm_i: row.is_ibm_i} : {}),
     ...(typeof row.reserved_by === 'string' || row.reserved_by === null ? {reserved_by: row.reserved_by} : {}),
@@ -112,6 +146,7 @@ export function nativeFrame(value: unknown): NativeFrame {
       ? {scrollback_dropped: row.scrollback_dropped}
       : {}),
     ...(typeof row.host_echoes === 'boolean' ? {host_echoes: row.host_echoes} : {}),
+    ...(typeof row.mouse_mode === 'boolean' ? {mouse_mode: row.mouse_mode} : {}),
     ...(typeof row.alarm_count === 'number' && Number.isSafeInteger(row.alarm_count) && row.alarm_count >= 0
       ? {alarm_count: row.alarm_count}
       : {}),
@@ -164,40 +199,71 @@ export function screenFor3270(sessionId: string, frame: NativeFrame): ScreenSnap
       };
     })
   );
-  const attrPositions: number[] = [];
-  for (let i = 0; i < size; i++) {
-    if ((frame.cells[i]![4] & FIELD) !== 0) attrPositions.push(i);
-  }
   const fields: Field[] = [];
-  for (let idx = 0; idx < attrPositions.length; idx++) {
-    const attrPos = attrPositions[idx]!;
-    const start = (attrPos + 1) % size;
-    const nextAttr = attrPositions[(idx + 1) % attrPositions.length]!;
-    const length = nextAttr > attrPos ? nextAttr - attrPos - 1 : (size - attrPos - 1) + nextAttr;
-    if (length <= 0) continue;
-    const attrFlags = frame.cells[attrPos]![4];
-    let isProtected = (attrFlags & PROTECTED) !== 0;
-    let hidden = (attrFlags & HIDDEN) !== 0;
-    const numeric = (attrFlags & NUMERIC) !== 0;
-    const mdt = (attrFlags & MDT) !== 0;
-    let value = '';
-    for (let k = 0; k < length; k++) {
-      const c = frame.cells[(start + k) % size]!;
-      if ((c[4] & PROTECTED) !== 0) isProtected = true;
-      if ((c[4] & HIDDEN) !== 0) hidden = true;
-      if (c[1] === 0) continue;
-      value += c[0] ?? ' ';
+  if (frame.fields && frame.fields.length > 0) {
+    for (const f of frame.fields) {
+      if (f.length <= 0) continue;
+      const start = f.row * frame.cols + f.column;
+      let isProtected = f.protected;
+      let hidden = f.hidden;
+      let value = '';
+      for (let k = 0; k < f.length; k++) {
+        const c = frame.cells[(start + k) % size]!;
+        if ((c[4] & PROTECTED) !== 0) isProtected = true;
+        if ((c[4] & HIDDEN) !== 0) hidden = true;
+        if (c[1] === 0) continue;
+        value += c[0] ?? ' ';
+      }
+      fields.push({
+        index: fields.length + 1,
+        row: f.row + 1,
+        col: f.column + 1,
+        length: f.length,
+        protected: isProtected,
+        hidden,
+        numeric: f.numeric,
+        mdt: f.mdt,
+        ...(f.intensified ? {intensified: true} : {}),
+        ...(f.auto_skip ? {autoSkip: true} : {}),
+        ...(f.dbcs ? {dbcsType: 'only' as const, dbcs: true} : {}),
+        value: hidden ? '' : value.replace(/ +$/, ''),
+      } as Field);
     }
-    fields.push({
-      index: fields.length + 1,
-      ...point(start),
-      length,
-      protected: isProtected,
-      hidden,
-      numeric,
-      mdt,
-      value: hidden ? '' : value.replace(/ +$/, ''),
-    });
+  } else {
+    const attrPositions: number[] = [];
+    for (let i = 0; i < size; i++) {
+      if ((frame.cells[i]![4] & FIELD) !== 0) attrPositions.push(i);
+    }
+    for (let idx = 0; idx < attrPositions.length; idx++) {
+      const attrPos = attrPositions[idx]!;
+      const start = (attrPos + 1) % size;
+      const nextAttr = attrPositions[(idx + 1) % attrPositions.length]!;
+      const length = nextAttr > attrPos ? nextAttr - attrPos - 1 : (size - attrPos - 1) + nextAttr;
+      if (length <= 0) continue;
+      const attrFlags = frame.cells[attrPos]![4];
+      let isProtected = (attrFlags & PROTECTED) !== 0;
+      let hidden = (attrFlags & HIDDEN) !== 0;
+      const numeric = (attrFlags & NUMERIC) !== 0;
+      const mdt = (attrFlags & MDT) !== 0;
+      let value = '';
+      for (let k = 0; k < length; k++) {
+        const c = frame.cells[(start + k) % size]!;
+        if ((c[4] & PROTECTED) !== 0) isProtected = true;
+        if ((c[4] & HIDDEN) !== 0) hidden = true;
+        if (c[1] === 0) continue;
+        value += c[0] ?? ' ';
+      }
+      fields.push({
+        index: fields.length + 1,
+        ...point(start),
+        length,
+        protected: isProtected,
+        hidden,
+        numeric,
+        mdt,
+        value: hidden ? '' : value.replace(/ +$/, ''),
+      });
+    }
   }
   const isUnformatted = frame.unformatted === true && fields.length === 0;
   if (isUnformatted) {
@@ -285,7 +351,7 @@ function encodeVtRow(
 }
 
 /** Project a sanitized VT VersionedFrame into VtPane's WsVtFrame runs, masking HIDDEN cells. */
-export function vtFrameForVue(frame: NativeFrame): WsVtFrame {
+export function vtFrameForVue(frame: NativeFrame): WsVtFrame & {mouseMode: boolean; scrollbackReplace: true} {
   const styles: WsVtStyle[] = [];
   const styleMap = new Map<string, number>();
   const intern = (style: WsVtStyle | undefined): number | undefined => {
@@ -316,6 +382,8 @@ export function vtFrameForVue(frame: NativeFrame): WsVtFrame {
     title: frame.title ?? '',
     styles,
     lines,
+    mouseMode: Boolean(frame.mouse_mode),
+    scrollbackReplace: true,
     ...(scrollback !== undefined ? {scrollback} : {}),
     ...(frame.scrollback_dropped !== undefined ? {scrollbackDropped: frame.scrollback_dropped} : {}),
     ...(frame.host_echoes !== undefined ? {hostEchoes: frame.host_echoes} : {}),

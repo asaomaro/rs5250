@@ -121,6 +121,7 @@ impl Api {
     }
 
     pub(super) async fn shutdown(&self) {
+        crate::application::mcp::shutdown_streamable_sessions();
         self.hllapi.clear_all();
         self.watches.shutdown();
         tokio::join!(
@@ -134,6 +135,8 @@ impl Api {
         self.terminals.retire(ids);
         self.printers.retire(ids);
         self.host.cancel(ids);
+        self.watches.retire(ids);
+        self.hllapi.retire_grants(ids);
     }
 
     async fn drain<F: Future<Output = Result<(), Error>>>(
@@ -144,6 +147,8 @@ impl Api {
         self.terminals.cancel_startups(ids);
         self.printers.retire(ids);
         self.host.cancel(ids);
+        self.watches.retire(ids);
+        self.hllapi.retire_grants(ids);
         let first = tokio::time::Instant::now() + EFFECT_WAIT;
         match wait(first).await {
             Err(Error::Busy) => {

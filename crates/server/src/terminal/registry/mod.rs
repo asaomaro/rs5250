@@ -4,8 +4,8 @@ mod native;
 mod runner;
 
 use super::{
-    ConnectPlan, DisplayProtocol, DisplayVersion, Error, INPUT_WAIT, Publication, SavedAction,
-    SessionState, mark_version, random_handle,
+    ConnectPlan, DisplayProtocol, DisplayVersion, Error, INPUT_WAIT, OpenMeta, Publication,
+    SavedAction, SessionState, mark_version, random_handle,
     saved_display::{FailedConnection, Frame, VersionedFrame, input_token},
 };
 use crate::{
@@ -73,6 +73,7 @@ struct EntryState {
     busy: Option<GrantId>,
     finished_at: Option<Instant>,
     reserved_by: Option<String>,
+    reserved_rev: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -255,6 +256,7 @@ impl Registry {
                 busy: None,
                 finished_at: None,
                 reserved_by: None,
+                reserved_rev: 0,
             }),
             input,
             stop,
@@ -377,7 +379,10 @@ impl Registry {
         if state.closing {
             return Err(Error::Missing);
         }
-        state.reserved_by = by;
+        if state.reserved_by != by {
+            state.reserved_by = by;
+            state.reserved_rev = state.reserved_rev.wrapping_add(1);
+        }
         Ok(())
     }
 
@@ -720,6 +725,8 @@ impl RegisteredTerminal {
                             display,
                             input: version.input(),
                             frame,
+                            reserved_by: state.reserved_by.clone(),
+                            reserved_rev: state.reserved_rev,
                         })
                     }
                     _ if wanted.is_some() => return Ok(None),
@@ -749,7 +756,15 @@ impl RegisteredTerminal {
             _ if wanted.is_some() => return Ok(None),
             _ => None,
         };
-        Ok(Some(Publication::Open(presentation, current, indicators)))
+        Ok(Some(Publication::Open(
+            presentation,
+            current,
+            OpenMeta {
+                indicators,
+                reserved_by: state.reserved_by.clone(),
+                reserved_rev: state.reserved_rev,
+            },
+        )))
     }
 
     fn install_saved(&self, frame: Option<(NativeVersion, Arc<Frame>)>) {

@@ -193,11 +193,11 @@ export async function fetchLimits(): Promise<IfsLimits> {
     const res = await nativeHostApi.ifsLimits();
     return {
       readMaxBytes: res.max_read_bytes,
-      zipMaxBytes: 2 * 1024 * 1024,
-      zipMaxFiles: 100,
-      zipMaxDirectories: 100,
-      deleteMaxEntries: 256,
-      deleteMaxDirectories: 100
+      zipMaxBytes: res.zip_max_bytes ?? 2 * 1024 * 1024,
+      zipMaxFiles: res.zip_max_files ?? 100,
+      zipMaxDirectories: res.zip_max_directories ?? 100,
+      deleteMaxEntries: res.delete_max_entries ?? 256,
+      deleteMaxDirectories: res.delete_max_directories ?? 100
     };
   } catch {
     return {
@@ -326,6 +326,14 @@ export async function writeFile(
         ? { bytes_base64: content }
         : { text: content, ...(opts.ccsid !== undefined ? { ccsid: opts.ccsid } : {}) })
     });
+    if (res.status === "partial") {
+      throw new IfsRequestError(500, {
+        code: "PARTIAL_WRITE",
+        partial: true,
+        bytes: res.acknowledged_bytes,
+        error: "書き込みが途中で中断されました"
+      });
+    }
     return { bytes: res.acknowledged_bytes };
   } catch (e) {
     wrapIfsError(e);
@@ -461,6 +469,14 @@ export async function download(source: IfsSource, path: string): Promise<Blob> {
       mode: "bytes",
       max_bytes: DEFAULT_IFS_READ_MAX_BYTES
     });
+    if (!res.eof) {
+      throw new IfsRequestError(413, {
+        code: "TOO_LARGE",
+        bytes: res.bytes_read,
+        maxBytes: DEFAULT_IFS_READ_MAX_BYTES,
+        error: "ファイルが大きすぎます"
+      });
+    }
     const bytes = decodeBase64Bytes(res.bytes_base64 ?? "") ?? new Uint8Array(0);
     return new Blob([bytes as BlobPart], { type: "application/octet-stream" });
   } catch (e) {
@@ -473,6 +489,14 @@ export async function zipFolder(source: IfsSource, path: string): Promise<Blob> 
   const credentials = hostCredentialsStore.requireFor(system);
   try {
     const res = await nativeHostApi.zipIfs(system, credentials, { path });
+    if (res.truncated) {
+      throw new IfsRequestError(413, {
+        code: "TOO_LARGE",
+        files: res.file_count,
+        bytes: res.total_bytes,
+        error: "対象が大きすぎます"
+      });
+    }
     const bytes = decodeBase64Bytes(res.zip_base64) ?? new Uint8Array(0);
     return new Blob([bytes as BlobPart], { type: "application/zip" });
   } catch (e) {

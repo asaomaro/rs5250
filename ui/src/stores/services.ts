@@ -282,35 +282,21 @@ export const servicesStore = reactive({
     });
   },
 
-  /** 停止中の監視を再開する（`POST /api/watches`）。 */
+  /** 停止中の監視を再開する（`POST /api/watches/{id}/resume`）。 */
   async startWatch(row: WatchRow): Promise<void> {
-    const meta = watchMeta.get(row.ref);
-    if (!meta) {
-      state.error = "監視の定義情報が見つかりません";
-      return;
-    }
+    if (row.id === undefined) return;
+    const id = encodeURIComponent(row.id);
     await this.operate(row.ref, async () => {
-      await fetchJson("/api/watches", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          kind: meta.kind,
-          system: meta.system,
-          library: meta.library,
-          name: meta.name,
-          ...(meta.label ? { label: meta.label } : {}),
-          interval_ms: meta.interval_ms
-        })
-      });
+      await fetchJson(`/api/watches/${id}/resume`, { method: "POST" });
     });
   },
 
-  /** 稼働中の監視を停止する（`DELETE /api/watches/{id}`）。 */
+  /** 稼働中の監視を停止する（`POST /api/watches/{id}/stop`）。 */
   async stopWatch(row: WatchRow): Promise<void> {
     if (row.id === undefined) return;
     const id = encodeURIComponent(row.id);
     await this.operate(row.ref, async () => {
-      await fetchJson(`/api/watches/${id}`, { method: "DELETE" });
+      await fetchJson(`/api/watches/${id}/stop`, { method: "POST" });
     });
   },
 

@@ -149,8 +149,9 @@ enum Phase {
 
 #[derive(Serialize)]
 pub(crate) struct Summary {
-    handle: String,
-    label: Label,
+    pub(crate) handle: String,
+    pub(crate) label: Label,
+    pub(crate) owner: String,
     state: Phase,
     failure: Option<&'static str>,
     jobs: Vec<ReportSummary>,
@@ -330,6 +331,62 @@ impl Registry {
             held.push(current);
         }
         Ok(handoff(rows, &grants))
+    }
+
+    pub(crate) fn list_all<T>(
+        &self,
+        authority: &Authority,
+        principal: &Principal,
+        handoff: impl FnOnce(Vec<Summary>, &[GrantId]) -> T,
+    ) -> Result<T, Error> {
+        let actor = authority.actor(principal)?;
+        if !matches!(actor, Actor::Administrator(_) | Actor::Local) {
+            return Err(AccessError::Forbidden.into());
+        }
+        let mut book = self.book.lock().map_err(|_| Error::Unavailable)?;
+        book.prune();
+        let mut held = Vec::new();
+        let mut rows = Vec::new();
+        let mut grants = Vec::new();
+        for entry in book.entries.values() {
+            if authority.actor(&entry.creator).is_err() {
+                continue;
+            }
+            let current = entry.state.lock().map_err(|_| Error::Unavailable)?;
+            if current.hidden {
+                continue;
+            }
+            rows.push(entry.summary(&current));
+            grants.push(entry.creator());
+            held.push(current);
+        }
+        Ok(handoff(rows, &grants))
+    }
+
+    pub(crate) fn disconnect_admin(
+        &self,
+        authority: &Authority,
+        actor: &Principal,
+        handle: &str,
+    ) -> Result<(Arc<Entry>, OperationPermit), Error> {
+        let caller = authority.actor(actor)?;
+        if !matches!(caller, Actor::Administrator(_) | Actor::Local) {
+            return Err(AccessError::Forbidden.into());
+        }
+        let entry = {
+            let mut book = self.book.lock().map_err(|_| Error::Unavailable)?;
+            book.prune();
+            book.entries.get(handle).cloned().ok_or(Error::Missing)?
+        };
+        let mut current = entry.state.lock().map_err(|_| Error::Unavailable)?;
+        if current.hidden {
+            return Err(Error::Missing);
+        }
+        let proof = authority.admit(actor, Some(entry.creator()))?;
+        let hide = !*entry.claimed.borrow();
+        entry.begin_close(&mut current, hide);
+        drop(current);
+        Ok((entry, proof))
     }
 
     pub(crate) fn retire(&self, grants: &[GrantId]) {
@@ -551,6 +608,7 @@ impl Entry {
         Summary {
             handle: self.handle.clone(),
             label: self.label.clone(),
+            owner: actor_owner(&self.owner),
             state: current.phase,
             failure: current.error,
             jobs: current
@@ -838,6 +896,13 @@ impl State {
             self.held_job = Some(report.summary.id);
         }
         self.reports.push_back(report);
+    }
+}
+
+fn actor_owner(actor: &Actor) -> String {
+    match actor {
+        Actor::Local => "local".to_owned(),
+        Actor::User(id) | Actor::Administrator(id) => id.as_str().to_owned(),
     }
 }
 

@@ -868,6 +868,7 @@ async function onAid(key: AidKey): Promise<void> {
   // 応答が無かったときのサーバー発の通知（effectiveNotice）を覆い隠すので、ここで消す。
   // **AID はエラー状態も抜ける**（ACS `PS5250.processAIDCode` → `clearErrorMode`）
   await exitErrorMode();
+  if (pendingReset) await pendingReset;
   clearNotice();
   if (key === "SysReq") {
     if (!is5250.value) {
@@ -1101,6 +1102,8 @@ function clearNotice(): void {
   notice.value = "";
   errorMode.value = false;
 }
+let pendingReset: Promise<void> | null = null;
+
 /** エラー状態を抜ける（挿入モードには触れない。解けるのはエラーに入ったとき＝`showNotice`） */
 async function exitErrorMode(): Promise<void> {
   if (errorMode.value) clearNotice();
@@ -1109,10 +1112,21 @@ async function exitErrorMode(): Promise<void> {
   const st = state.value, seq = snapshot.value?.systemMessageSeq;
   if (hostErrorActive.value && st && seq !== undefined) {
     st.hostErrorDismissedSeq = seq;
-    if (st.client.kind === 'native') { await sendNativeReset(st.sessionId); return; }
+    if (st.client.kind === 'native') {
+      if (!pendingReset) {
+        const p = sendNativeReset(st.sessionId).finally(() => {
+          if (pendingReset === p) pendingReset = null;
+        });
+        pendingReset = p;
+      }
+      await pendingReset;
+      return;
+    }
     // **セッションにも伝える**——ACS はエラーのメッセージの間ホストの WTD を止めて待ち、抜けてから流す（`checkContention`。
     // `20260927-host-error-hold`）。伝えないと止めた画面が流れない。AID で抜けるときも、キーより先にこれが届く（同じ WebSocket の順）
     if (st.client.kind === 'websocket') st.client.send({ type: "dismiss-host-error", seq });
+  } else if (pendingReset) {
+    await pendingReset;
   }
 }
 /**
@@ -1426,7 +1440,7 @@ function onKeydownCapture(ev: KeyboardEvent): void {
     }
     if (isModifierOnly(ev)) return; // Shift 等の単独押下では抜けない
     // カーソルを動かすキー・AID 等: **抜けてから本来の働きをさせる**（矢印ならカーソルも動く）
-    exitErrorMode();
+    void exitErrorMode();
     return;
   }
   clearNotice();
@@ -1580,7 +1594,7 @@ function onKeyupCapture(ev: KeyboardEvent): void {
 function onPointerdownCapture(): void {
   noteUserActivity();
   leftCtrlAlone = false; // Ctrl+クリックの後に Ctrl を離しても Reset にしない
-  exitErrorMode();
+  void exitErrorMode();
 }
 function onKeydown(ev: KeyboardEvent): void {
   // システム要求行が開いている間は 5250 のキー処理を止める。**入力欄は .pane の子なので
@@ -1802,7 +1816,7 @@ function onOpenAssociatedPrinter(): void {
         :edits="state!.edits"
         :focused="focused"
         :field-sign-keys="is5250"
-        :enhanced-pointer="is5250"
+        :enhanced-pointer="Boolean(snapshot?.gui)"
         :busy="busy"
         :message="sysReqOpen ? '' : messageLine"
         :message-area="sysReqOpen ? undefined : messageArea"
