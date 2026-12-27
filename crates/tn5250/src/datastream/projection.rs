@@ -293,6 +293,15 @@ pub(super) fn project(
             .with_grid(output_grid)
             .with_windows(windows)
             .with_selections(frame.selections.project(selection_size))
+            .with_display_meta(
+                u8::try_from(frame.controls.message_row).unwrap_or(24),
+                frame
+                    .controls
+                    .error_mode
+                    .then_some(frame.controls.error_cols)
+                    .flatten(),
+                frame.mouse.definitions.iter().any(Option::is_some),
+            )
     })
     .map_err(DisplayError::from)
 }

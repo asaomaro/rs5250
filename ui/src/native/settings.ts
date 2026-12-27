@@ -145,6 +145,21 @@ export function sessionToNative(
       if (p.fontSize !== undefined) opts.font_size = p.fontSize;
       if (p.pdfFontPath !== undefined && p.pdfFontPath !== '') opts.pdf_font_path = p.pdfFontPath;
       if (p.pdfFontName !== undefined && p.pdfFontName !== '') opts.pdf_font_name = p.pdfFontName;
+    } else if (previous?.printer_options) {
+      for (const key of [
+        'page_size',
+        'font_size',
+        'pdf_font_path',
+        'pdf_font_name',
+        'auto_pdf_dir',
+        'auto_print',
+        'auto_print_printer',
+        'service',
+      ] as const) {
+        if (previous.printer_options[key] !== undefined) {
+          opts[key] = previous.printer_options[key];
+        }
+      }
     }
     printer_options = Object.keys(opts).length > 0 ? opts : undefined;
   }

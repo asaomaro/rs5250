@@ -118,11 +118,21 @@ function runIndent(runs: readonly VtRunView[], i: number): Record<string, string
   return gap > 0 ? { paddingLeft: `${gap}ch` } : {};
 }
 
-/** 文字列が占める桁数（全角は 2 桁）。`stores/vt.ts` と同じ規則 */
+/** 文字列が占める桁数（結合文字は 0 桁、全角は 2 桁）。`stores/vt.ts` と同じ規則 */
 function textCols(text: string): number {
   let n = 0;
   for (const ch of text) {
     const cp = ch.codePointAt(0) ?? 0;
+    if (
+      (cp >= 0x0300 && cp <= 0x036f) ||
+      (cp >= 0x1ab0 && cp <= 0x1aff) ||
+      (cp >= 0x20d0 && cp <= 0x20ff) ||
+      (cp >= 0x3099 && cp <= 0x309a) ||
+      (cp >= 0xfe00 && cp <= 0xfe0f) ||
+      (cp >= 0xfe20 && cp <= 0xfe2f)
+    ) {
+      continue;
+    }
     n +=
       (cp >= 0x1100 && cp <= 0x115f) ||
       (cp >= 0x2e80 && cp <= 0x303e) ||

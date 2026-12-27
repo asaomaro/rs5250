@@ -112,7 +112,18 @@ export class NativeTerminalClient {
       const outcome = reply.outcome;
       if (typeof outcome !== 'string' || !['accepted', 'rejected', 'ignored', 'stale', 'interrupted'].includes(outcome)) throw new NativeRequestError(0, 'INVALID_REPLY');
       this.etag = undefined;
-      if (reply.next !== null && reply.next !== undefined) this.consume(reply.next, 'input');
+      const hasNext = reply.next !== null && reply.next !== undefined;
+      if (hasNext) this.consume(reply.next, 'input');
+      if (outcome === 'stale' && !hasNext && this.protocol === 'vt') {
+        this.vtPausedForPoll = true;
+        triggerImmediatePoll = true;
+        if (!vtRetried) {
+          return new Promise((resolve, reject) => {
+            this.vtQueue.unshift({action, resolve, reject, retried: true});
+          });
+        }
+        return 'stale';
+      }
       if (outcome === 'interrupted') {
         this.events.ended('unavailable');
         await this.close().catch(() => {});

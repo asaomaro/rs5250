@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import type { MandatoryFinding } from "@ts5250/tn5250/edit/mandatoryCheck";
 import type { AidKey } from "@ts5250/tn5250";
 import type { SessionState } from "../stores/sessions.js";
@@ -131,6 +131,9 @@ const padOpen = ref(false);
  * `Ctrl+PageUp` のような組み合わせは 5250 に無く、押せてしまうと何が起きるか読めない。
  */
 const mod = ref<"" | "ctrl" | "alt">("");
+watch(padOpen, (v) => {
+  if (!v) mod.value = "";
+});
 const fnKeys = Array.from({ length: 24 }, (_, i) => `F${i + 1}` as AidKey);
 
 /** ファンクションキー。修飾トグル中は組み合わせて「キーボードで押した」扱いにする */
@@ -389,7 +392,7 @@ const macroStop = computed<string | undefined>(() => {
         class="fk more"
         :class="{ on: padOpen }"
         :title="padOpen ? 'その他のキーを閉じる' : 'その他のキーを表示する'"
-        @click="padOpen = !padOpen"
+        @click="padOpen = !padOpen; if (!padOpen) mod = ''"
       >
         {{ padOpen ? "▼" : "▲" }} その他
       </button>

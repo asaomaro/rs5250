@@ -149,11 +149,27 @@ export function lineText(runs: readonly VtRunView[]): string {
   return out.replace(/ +$/u, "");
 }
 
-/** 文字列が占める桁数（全角は 2 桁） */
+/** 文字列が占める桁数（結合文字は 0 桁、全角は 2 桁） */
 export function textCols(text: string): number {
   let n = 0;
-  for (const ch of text) n += isWide(ch) ? 2 : 1;
+  for (const ch of text) {
+    if (isZeroWidth(ch)) continue;
+    n += isWide(ch) ? 2 : 1;
+  }
   return n;
+}
+
+/** 0 桁の結合文字・異体字セレクタ（VT 側の幅規則と揃える） */
+function isZeroWidth(ch: string): boolean {
+  const cp = ch.codePointAt(0) ?? 0;
+  return (
+    (cp >= 0x0300 && cp <= 0x036f) ||
+    (cp >= 0x1ab0 && cp <= 0x1aff) ||
+    (cp >= 0x20d0 && cp <= 0x20ff) ||
+    (cp >= 0x3099 && cp <= 0x309a) ||
+    (cp >= 0xfe00 && cp <= 0xfe0f) ||
+    (cp >= 0xfe20 && cp <= 0xfe2f)
+  );
 }
 
 /**

@@ -416,6 +416,20 @@ impl DisplayState {
             } else {
                 None
             };
+            let has_dbcs_content = spec.dbcs == DbcsType::None
+                && buffer.cells.iter().any(|cell| {
+                    matches!(
+                        cell.dbcs,
+                        DbcsRole::ShiftOut
+                            | DbcsRole::ShiftIn
+                            | DbcsRole::Lead
+                            | DbcsRole::Trail
+                    )
+                });
+            let mut effective_spec = spec;
+            if has_dbcs_content {
+                effective_spec.dbcs = DbcsType::Open;
+            }
             let wide_control = matches!(spec.dbcs, DbcsType::Only | DbcsType::Pure)
                 || (spec.dbcs == DbcsType::Either && trial.frame.fields[id].either_active);
             let mut written = 0;
@@ -456,7 +470,7 @@ impl DisplayState {
                         };
                         if dbcs_mismatch
                             || edit::character_gate(
-                                &spec,
+                                &effective_spec,
                                 at,
                                 field.start + len,
                                 &value,
@@ -495,7 +509,7 @@ impl DisplayState {
                         }
                         if !crate::terminal_type::is_dbcs_ccsid(self.config.ccsid)
                             || !matches!(
-                                spec.dbcs,
+                                effective_spec.dbcs,
                                 DbcsType::Open | DbcsType::Either | DbcsType::Only
                             )
                         {
@@ -578,7 +592,7 @@ impl DisplayState {
                                     &mut trial.ledger,
                                 )?;
                                 if edit::character_gate(
-                                    &spec,
+                                    &effective_spec,
                                     at + index,
                                     field.start + len,
                                     &value,
@@ -662,3 +676,67 @@ impl DisplayState {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod dbcs_content_tests {
+    use super::*;
+    use crate::{
+        datastream::{DisplayConfig, DisplayState, limits::DisplayLimits},
+        protocol::gds::{RecordOptions, build_record},
+        screen::limits::ScreenLimits,
+        terminal_type::ScreenSize,
+    };
+
+    #[test]
+    fn sbcs_field_with_host_dbcs_content_accepts_shift_and_wide_draft_edits() {
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: 939,
+                alternate: ScreenSize::Size24x80,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap();
+        // Clear unit, WTD (unlock keyboard) with an SBCS field (FFW 0x4000, attr 0x20, len 10)
+        // prefilled with SO + DBCS 'あ' (0x44, 0x81) + SI.
+        let body = [
+            0x04, 0x40, // Clear Unit
+            0x04, 0x11, 0x00, 0x08, // WTD (CC2 = unlock keyboard)
+            0x11, 0x01, 0x02, // SBA (1, 2)
+            0x1d, 0x40, 0x00, 0x20, 0x00, 0x0a, // SF len=10, SBCS (DbcsType::None)
+            0x0e, 0x44, 0x81, 0x0f, // SO + DBCS + SI
+        ];
+        let wire = build_record(2, &body, RecordOptions::default()).unwrap();
+        state.apply_record(&wire).unwrap();
+
+        let draft = Draft {
+            fields: vec![FieldDraft {
+                start: 2,
+                length: 10,
+                either_active: None,
+                edits: vec![
+                    DraftEdit {
+                        offset: 0,
+                        value: DraftValue::ShiftOut,
+                    },
+                    DraftEdit {
+                        offset: 1,
+                        value: DraftValue::Character('あ'),
+                    },
+                    DraftEdit {
+                        offset: 3,
+                        value: DraftValue::ShiftIn,
+                    },
+                ],
+                completion: None,
+            }],
+            cursor: 2,
+            aid: AidKey::Enter,
+        };
+        let applied = state.commit_draft(&draft).unwrap();
+        assert_eq!(applied.outcome, InputOutcome::Accepted);
+        let pub_screen = applied.applied.screen.snapshot(&ScreenLimits::default()).unwrap();
+        assert_eq!(pub_screen.cells()[2].content, crate::screen::model::PublicContent::ShiftOut);
+        assert_eq!(pub_screen.cells()[5].content, crate::screen::model::PublicContent::ShiftIn);
+    }
+}

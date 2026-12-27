@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { kindFromFilename, parseDocument, serializeDocument, type Rs5250Document } from "../src/schema.js";
@@ -682,6 +682,35 @@ describe("serviceManager.ts validation", () => {
       };
       assert.equal("win-lock" in afterRelease.windows, false);
       assert.equal("win-other" in afterRelease.windows, true);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  test("does not spin infinitely when stale exclusive lock cannot be unlinked (non-ENOENT)", async () => {
+    const scratch = mkdtempSync(join(tmpdir(), "rs5250-sm-ununlinkable-"));
+    try {
+      const lockFilePath = join(scratch, "service.json");
+      const exclusiveLockPath = `${lockFilePath}.lock`;
+      // Create a directory at the lock path so openSync fails with EEXIST and unlinkSync fails with EISDIR/EPERM.
+      mkdirSync(exclusiveLockPath);
+      const past = new Date(Date.now() - 20_000);
+      utimesSync(exclusiveLockPath, past, past);
+
+      const sm = new ServiceManager({
+        lockFilePath,
+        serverBinaryPath: join(scratch, "rs5250-server"),
+        webRootPath: join(scratch, "ui-dist"),
+        stateDirPath: join(scratch, "state"),
+        windowId: "win-ununlinkable",
+        exclusiveLockStaleMs: 1_000,
+        exclusiveLockTimeoutMs: 120,
+      });
+
+      await assert.rejects(
+        () => sm.release(),
+        /Timed out waiting for exclusive service lock:/
+      );
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }

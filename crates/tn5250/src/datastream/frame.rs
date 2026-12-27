@@ -116,6 +116,8 @@ pub(super) struct Controls {
     pub(super) error_during_sysreq: Option<bool>,
     /// WEC's private identifier survives message/Reset/save lifecycle independently (native-display-input D43).
     pub(super) error_text: super::control::ErrorText,
+    /// WECW 1-based inclusive column range `(first, last)` while active; `None` for full-row WEC.
+    pub(super) error_cols: Option<(u16, u16)>,
     pub(super) opcode: u8,
     pub(super) preprocessed: bool,
 }
@@ -725,6 +727,7 @@ impl Frame {
                 error_help: false,
                 error_during_sysreq: None,
                 error_text: super::control::ErrorText::default(),
+                error_cols: None,
                 opcode: 0,
                 preprocessed: false,
             },

@@ -2,7 +2,7 @@ import type { SpoolReportMsg, WsKeyField, WsOpen, WsServerMessage, WsClientMessa
 import { buildNativeFieldDraft, nativeDraft } from "./native/draft.js";
 import { closeNativeAcquisitions, retireNativeSession, openAssociatedPrinter, returnToAssociatedDisplay } from "./native/vue-session.js";
 export { openAssociatedPrinter, returnToAssociatedDisplay };
-import { NativeRequestError, type NativeAction, type NativeMacroStepField } from "./native/api.js";
+import { NativeApi, NativeRequestError, type NativeAction, type NativeMacroStepField } from "./native/api.js";
 import { viewSettings } from "./stores/viewSettings.js";
 import type { AidKey } from "@ts5250/tn5250";
 import { WsClient, wsUrl } from "./ws-client.js";
@@ -148,12 +148,83 @@ export async function decideNativePrinter(sessionId: string, jobId: number, deci
   }
 }
 
+interface LocalEditsSnapshot {
+  edits: Map<number, string>;
+  wire: Map<number, string> | undefined;
+  eitherDbcsOn: Map<number, boolean> | undefined;
+  nativeCompletions: SessionState["nativeCompletions"] | undefined;
+  awaitingFieldExit: number | undefined;
+  fieldLayout: { start: number; length: number; bypass: boolean }[];
+  rows: number;
+  cols: number;
+}
+
+function captureLocalEdits(s: SessionState): LocalEditsSnapshot | undefined {
+  if (s.edits.size === 0 || !s.nativeView) return undefined;
+  return {
+    edits: new Map(s.edits),
+    wire: s.wire ? new Map(s.wire) : undefined,
+    eitherDbcsOn: s.eitherDbcsOn ? new Map(s.eitherDbcsOn) : undefined,
+    nativeCompletions: s.nativeCompletions ? new Map(s.nativeCompletions) : undefined,
+    awaitingFieldExit: s.awaitingFieldExit,
+    fieldLayout: s.nativeView.fields.map(f => ({ start: f.start, length: f.length, bypass: f.bypass })),
+    rows: s.nativeView.rows,
+    cols: s.nativeView.cols,
+  };
+}
+
+function sameFieldStructure(saved: LocalEditsSnapshot, view: SessionState["nativeView"]): boolean {
+  if (!view || view.rows !== saved.rows || view.cols !== saved.cols) return false;
+  if (view.fields.length !== saved.fieldLayout.length) return false;
+  for (let i = 0; i < saved.fieldLayout.length; i++) {
+    const a = saved.fieldLayout[i]!;
+    const b = view.fields[i]!;
+    if (a.start !== b.start || a.length !== b.length || a.bypass !== b.bypass) return false;
+  }
+  return true;
+}
+
+function restoreLocalEdits(s: SessionState, saved: LocalEditsSnapshot): void {
+  s.edits = new Map(saved.edits);
+  if (saved.wire) s.wire = new Map(saved.wire);
+  else delete s.wire;
+  if (saved.eitherDbcsOn) s.eitherDbcsOn = new Map(saved.eitherDbcsOn);
+  else delete s.eitherDbcsOn;
+  if (saved.nativeCompletions) s.nativeCompletions = new Map(saved.nativeCompletions);
+  else delete s.nativeCompletions;
+  if (saved.awaitingFieldExit !== undefined) s.awaitingFieldExit = saved.awaitingFieldExit;
+  else delete s.awaitingFieldExit;
+}
+
+async function sendNativeActionPreservingEdits(
+  s: SessionState,
+  action: NativeAction,
+  busy: boolean,
+  forceRestore?: (live: SessionState) => boolean,
+): Promise<'accepted' | 'rejected' | 'ignored' | 'stale' | 'interrupted' | undefined> {
+  const client = s.client;
+  const saved = captureLocalEdits(s);
+  const outcome = await sendNativeAction(s, action, busy);
+  if (saved) {
+    const live = sessionsStore.get(s.sessionId);
+    if (
+      live &&
+      live.client === client &&
+      live.edits.size === 0 &&
+      (forceRestore?.(live) || sameFieldStructure(saved, live.nativeView))
+    ) {
+      restoreLocalEdits(live, saved);
+    }
+  }
+  return outcome;
+}
+
 /** Send a native 5250 standalone scrollbar click action. */
 export function sendNativeScrollbarClick(sessionId: string, bar: number, offset: number): void {
   const s = sessionsStore.get(sessionId);
   if (!s || s.client.kind !== "native" || inputInhibited(s) || refuseIfDisconnected(s) || blocksManualInput(sessionId)) return;
   noteUnrecordable(sessionId);
-  void sendNativeAction(s, {type: "scrollbar_click", bar, offset}, true);
+  void sendNativeActionPreservingEdits(s, {type: "scrollbar_click", bar, offset}, true);
 }
 
 /** Send a native 5250 selection-attached scrollbar scroll action. */
@@ -161,7 +232,7 @@ export function sendNativeScrollChoice(sessionId: string, field: number, row: nu
   const s = sessionsStore.get(sessionId);
   if (!s || s.client.kind !== "native" || inputInhibited(s) || refuseIfDisconnected(s) || blocksManualInput(sessionId)) return;
   noteUnrecordable(sessionId);
-  void sendNativeAction(s, {type: "scroll_choice", field, row}, true);
+  void sendNativeActionPreservingEdits(s, {type: "scroll_choice", field, row}, true);
 }
 
 /** Send a native 5250 standalone or attached scrollbar drag action. */
@@ -169,7 +240,7 @@ export function sendNativeScrollbarDrag(sessionId: string, bar: number, attached
   const s = sessionsStore.get(sessionId);
   if (!s || s.client.kind !== "native" || inputInhibited(s) || refuseIfDisconnected(s) || blocksManualInput(sessionId)) return;
   noteUnrecordable(sessionId);
-  void sendNativeAction(s, {type: "scrollbar_drag", bar, attached, from, to}, true);
+  void sendNativeActionPreservingEdits(s, {type: "scrollbar_drag", bar, attached, from, to}, true);
 }
 
 function isNativeGuiWidgetAt(view: SessionState["nativeView"], row: number, column: number): boolean {
@@ -202,16 +273,28 @@ export function sendNativePointer(
     return;
   }
   if (phase === "press") {
-    void sendNativeAction(s, {type: "pointer", row, column, button, phase: "press", shifted}, false);
+    void sendNativeActionPreservingEdits(s, {type: "pointer", row, column, button, phase: "press", shifted}, false);
     return;
   }
   noteUnrecordable(sessionId);
+  const saved = captureLocalEdits(s);
+  const client = s.client;
   void (async () => {
     const pressOutcome = await sendNativeAction(s, {type: "pointer", row, column, button, phase: "press", shifted}, false);
-    if (pressOutcome !== "accepted" && pressOutcome !== "ignored") return;
+    if (pressOutcome !== "accepted" && pressOutcome !== "ignored") {
+      const live = sessionsStore.get(sessionId);
+      if (saved && live && live.client === client && live.edits.size === 0 && sameFieldStructure(saved, live.nativeView)) {
+        restoreLocalEdits(live, saved);
+      }
+      return;
+    }
     const live = sessionsStore.get(sessionId);
-    if (!live || live.client !== s.client || live.link?.state !== "connected") return;
+    if (!live || live.client !== client || live.link?.state !== "connected") return;
     await sendNativeAction(live, {type: "pointer", row, column, button, phase, shifted}, true);
+    const after = sessionsStore.get(sessionId);
+    if (saved && after && after.client === client && after.edits.size === 0 && sameFieldStructure(saved, after.nativeView)) {
+      restoreLocalEdits(after, saved);
+    }
   })();
 }
 
@@ -381,6 +464,11 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
 export async function sendNativeReset(sessionId: string): Promise<void> {
   const state = sessionsStore.get(sessionId);
   if (!state || state.client.kind !== "native") return;
+  const wasSysReq = state.nativeView?.sysreq === true;
+  if (wasSysReq) {
+    await sendNativeActionPreservingEdits(state, {type: "key", key: "reset"}, false);
+    return;
+  }
   await sendNativeAction(state, {type: "key", key: "reset"}, false);
 }
 
@@ -396,7 +484,12 @@ export function sendNativeSysReqOpen(sessionId: string): void {
   const state = sessionsStore.get(sessionId);
   if (!state || state.client.kind !== "native") return;
   if (state.nativeView?.sysreq) return;
-  void sendNativeAction(state, {type: "aid", key: "SysReq"}, false);
+  void sendNativeActionPreservingEdits(
+    state,
+    {type: "aid", key: "SysReq"},
+    false,
+    live => live.nativeView?.sysreq === true,
+  );
 }
 
 /** Submit optional SysReq text through the native SysReq overlay, then send Enter. */
@@ -1484,6 +1577,27 @@ export function breakReservation(sessionId: string): void {
   // **繋がっていなければ送らない。** 死んだ口へ投げても捨てられるだけで、
   // 覆いが外れたように見えて実際は外れていない、という食い違いになる
   if (!s || refuseIfDisconnected(s)) return;
+  if (s.client.kind === "native") {
+    const conn = s.client.connection;
+    if (!conn) return;
+    const client = s.client;
+    void new NativeApi()
+      .releaseTerminalReservation(conn)
+      .then(() => {
+        if (sessionsStore.get(sessionId)?.client === client) {
+          sessionsStore.setReserved(sessionId, undefined);
+        }
+      })
+      .catch((error) => {
+        const live = sessionsStore.get(sessionId);
+        if (live?.client !== client) return;
+        live.notice =
+          error instanceof NativeRequestError && error.message
+            ? error.message
+            : MSG_NATIVE_RESULT_UNKNOWN;
+      });
+    return;
+  }
   legacyServiceControl(sessionId, { type: "reserve-break" });
 }
 
@@ -1849,7 +1963,7 @@ export function selectGuiChoice(
       pendingGuiActivate.set(sessionId, {fieldId, choiceIndex});
       return;
     }
-    void sendNativeAction(s, {type: "choose", field: fieldId, choice: choiceIndex, operation: selected ? "select" : "deselect"}, false);
+    void sendNativeActionPreservingEdits(s, {type: "choose", field: fieldId, choice: choiceIndex, operation: selected ? "select" : "deselect"}, false);
     return;
   }
   legacyServiceControl(sessionId, { type: "gui-select", fieldId, choiceIndex, selected });
@@ -1877,7 +1991,17 @@ export function submitGuiSelection(
     const choiceIndex = pending && pending.fieldId === fieldId
       ? pending.choiceIndex
       : (s.nativeView?.selections[fieldId]?.choices.findIndex(c => c.focused || c.selected) ?? 0);
-    void sendNativeAction(s, {type: "choose", field: fieldId, choice: Math.max(0, choiceIndex), operation: "activate"}, true);
+    const saved = captureLocalEdits(s);
+    const client = s.client;
+    void (async () => {
+      const outcome = await sendNativeAction(s, {type: "choose", field: fieldId, choice: Math.max(0, choiceIndex), operation: "activate"}, true);
+      if (outcome !== "accepted" && saved) {
+        const live = sessionsStore.get(sessionId);
+        if (live && live.client === client && live.edits.size === 0 && sameFieldStructure(saved, live.nativeView)) {
+          restoreLocalEdits(live, saved);
+        }
+      }
+    })();
     return;
   }
   if (s.client.kind !== "websocket") return;

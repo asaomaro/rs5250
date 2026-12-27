@@ -403,6 +403,7 @@ mod tests {
                     ),
                     auto_pdf_directory: None,
                     auto_print_printer: None,
+                    pdf_options: Default::default(),
                 },
             )
             .unwrap();

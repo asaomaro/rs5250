@@ -180,6 +180,9 @@ pub struct PublicScreen {
     grid: Box<[GridCell]>,
     windows: WindowSet,
     selections: SelectionView,
+    message_row: u8,
+    error_cols: Option<(u16, u16)>,
+    has_mouse_definitions: bool,
 }
 impl PublicScreen {
     /// Geometry continues to describe physical cells rather than scalar or UTF8 length.
@@ -260,6 +263,21 @@ impl PublicScreen {
     pub const fn selection_focus(&self) -> Option<SelectionFocus> {
         self.selections.focus
     }
+
+    /// 1-based SOH message row configured on this screen.
+    pub const fn message_row(&self) -> u8 {
+        self.message_row
+    }
+
+    /// 1-based inclusive WECW column range `(first, last)` when active.
+    pub const fn error_cols(&self) -> Option<(u16, u16)> {
+        self.error_cols
+    }
+
+    /// Whether the host currently has any programmable mouse event definitions registered.
+    pub const fn has_mouse_definitions(&self) -> bool {
+        self.has_mouse_definitions
+    }
 }
 impl fmt::Debug for PublicScreen {
     /// Counts are useful diagnostics; the entire visible body is intentionally omitted.
@@ -282,6 +300,9 @@ pub struct Screen {
     grid: Box<[GridCell]>,
     windows: WindowSet,
     selections: SelectionView,
+    message_row: u8,
+    error_cols: Option<(u16, u16)>,
+    has_mouse_definitions: bool,
 }
 impl fmt::Debug for Screen {
     /// Hidden host data must not escape merely because an owner logs its screen object.
@@ -430,6 +451,9 @@ impl Screen {
             grid: Box::new([]),
             windows: WindowSet::default(),
             selections: SelectionView::default(),
+            message_row: 24,
+            error_cols: None,
+            has_mouse_definitions: false,
         })
     }
 
@@ -458,6 +482,18 @@ impl Screen {
 
     pub(crate) fn with_selections(mut self, selections: SelectionView) -> Self {
         self.selections = selections;
+        self
+    }
+
+    pub(crate) const fn with_display_meta(
+        mut self,
+        message_row: u8,
+        error_cols: Option<(u16, u16)>,
+        has_mouse_definitions: bool,
+    ) -> Self {
+        self.message_row = message_row;
+        self.error_cols = error_cols;
+        self.has_mouse_definitions = has_mouse_definitions;
         self
     }
     /// Expose checked physical dimensions without allowing mutation.
@@ -501,6 +537,21 @@ impl Screen {
     /// Current focus indexes the same field and choice lists.
     pub const fn selection_focus(&self) -> Option<SelectionFocus> {
         self.selections.focus
+    }
+
+    /// 1-based SOH message row configured on this screen.
+    pub const fn message_row(&self) -> u8 {
+        self.message_row
+    }
+
+    /// 1-based inclusive WECW column range `(first, last)` when active.
+    pub const fn error_cols(&self) -> Option<(u16, u16)> {
+        self.error_cols
+    }
+
+    /// Whether the host currently has any programmable mouse event definitions registered.
+    pub const fn has_mouse_definitions(&self) -> bool {
+        self.has_mouse_definitions
     }
     /// Report the same cell mask used by snapshot and semantic text extraction.
     pub fn is_hidden_at(&self, index: usize) -> Option<bool> {
@@ -569,6 +620,9 @@ impl Screen {
             grid: self.grid.clone(),
             windows: self.windows.clone(),
             selections: self.selections.clone(),
+            message_row: self.message_row,
+            error_cols: self.error_cols,
+            has_mouse_definitions: self.has_mouse_definitions,
         })
     }
     /// Row consumers start directly at a checked physical range, without a free skipped-prefix scan.

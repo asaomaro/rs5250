@@ -56,6 +56,8 @@ pub(super) struct View {
     error_message: bool,
     message_waiting: bool,
     alarm_count: u64,
+    pub has_mouse_definitions: bool,
+    pub cleared: bool,
 }
 
 #[derive(Serialize)]
@@ -493,10 +495,23 @@ impl View {
             })
             .collect();
         let status = display.status;
-        let error_area = indicators.error_message.then(|| ErrorArea {
-            row: geometry.rows().saturating_sub(1) as u16,
-            start_col: 0,
-            width: geometry.cols() as u16,
+        let error_area = indicators.error_message.then(|| {
+            let row = usize::from(screen.message_row())
+                .saturating_sub(1)
+                .min(geometry.rows().saturating_sub(1)) as u16;
+            let (start_col, width) = match screen.error_cols() {
+                Some((first, last))
+                    if first >= 1 && last >= first && usize::from(last) <= geometry.cols() =>
+                {
+                    (first - 1, last - first + 1)
+                }
+                _ => (0, geometry.cols() as u16),
+            };
+            ErrorArea {
+                row,
+                start_col,
+                width,
+            }
         });
         Ok(Self {
             version,
@@ -532,6 +547,8 @@ impl View {
             error_message: indicators.error_message,
             message_waiting: indicators.message_waiting,
             alarm_count: indicators.alarm_count,
+            has_mouse_definitions: screen.has_mouse_definitions(),
+            cleared: false,
         })
     }
 }
@@ -639,5 +656,57 @@ mod vue_metadata_tests {
         assert_eq!(sequential["progression"], serde_json::Value::Null);
         assert_eq!(none["sequential_progression"], false);
         assert_eq!(sequential["sequential_progression"], true);
+    }
+
+    #[test]
+    fn view_projects_soh_message_row_wecw_error_area_and_mouse_flag() {
+        use ts5250_tn5250::{
+            datastream::{DisplayConfig, DisplayState, limits::DisplayLimits},
+            protocol::gds::{RecordOptions, build_record},
+            terminal_type::ScreenSize,
+        };
+
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: 37,
+                alternate: ScreenSize::Size24x80,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap();
+        // SOH with error_row = 20, then WECW (0x22) cols 5..=7 with "ERR"
+        let body = [
+            0x04, 0x40, // Clear Unit
+            0x04, 0x11, 0x00, 0x00, // WTD
+            0x01, 0x04, 0x00, 0x00, 0x00, 0x14, // SOH: len=4, data[3]=error_row=20
+            0x04, 0x22, 0x05, 0x07, 0xc5, 0xd9, 0xd9, // WECW first=5, last=7, "ERR"
+        ];
+        let wire = build_record(2, &body, RecordOptions::default()).unwrap();
+        let applied = state.apply_record(&wire).unwrap();
+        let update = DisplayUpdate {
+            version: None,
+            screen: applied.screen,
+            status: applied.status,
+            input_fields: state.input_fields().collect(),
+            ccsid: 37,
+            progress: applied.progress,
+            aid: applied.aid,
+        };
+        let view = View::project(
+            &update,
+            "1".to_owned(),
+            Indicators {
+                alarm_count: 0,
+                message_waiting: false,
+                error_message: true,
+            },
+        )
+        .unwrap();
+        let area = view.error_area.expect("error_area should be populated");
+        assert_eq!(area.row, 19);
+        assert_eq!(area.start_col, 4);
+        assert_eq!(area.width, 3);
+        assert!(!view.has_mouse_definitions);
+        assert!(!view.cleared);
     }
 }

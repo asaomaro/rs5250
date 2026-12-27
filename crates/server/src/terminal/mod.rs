@@ -265,18 +265,21 @@ impl Publication {
             Self::Failed => "\"failed\"".to_owned(),
             Self::FailedWith(reason) => format!("\"failed-{}\"", reason.name()),
             Self::Saved(protocol, frame) => {
-                let (display, alarm, rev, reserved) = frame.as_ref().map_or((0, 0, 0, None), |f| {
-                    (
-                        f.display,
-                        f.frame.alarm_count.unwrap_or(0),
-                        f.reserved_rev,
-                        f.reserved_by.as_deref().or(f.frame.reserved_by.as_deref()),
-                    )
-                });
+                let (display, input, alarm, rev, reserved) =
+                    frame.as_ref().map_or((0, 0, 0, 0, None), |f| {
+                        (
+                            f.display,
+                            f.input.unwrap_or(0),
+                            f.frame.alarm_count.unwrap_or(0),
+                            f.reserved_rev,
+                            f.reserved_by.as_deref().or(f.frame.reserved_by.as_deref()),
+                        )
+                    });
                 format!(
-                    "\"{}-{}-{}-{}-{:x}\"",
+                    "\"{}-{}-{}-{}-{}-{:x}\"",
                     protocol.name(),
                     display,
+                    input,
                     alarm,
                     rev,
                     reserved_tag(reserved),

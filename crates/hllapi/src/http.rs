@@ -134,15 +134,19 @@ pub(crate) fn post_json_to(url: &str, token: Option<&str>, body: &str) -> Option
     if raw.len() > MAX_RESPONSE_BYTES {
         return None;
     }
-    let text = String::from_utf8(raw).ok()?;
-    parse_ok_body(&text)
+    parse_ok_body(&raw)
 }
 
 /// Verify HTTP 200 status and return the response body (decoding chunked transfer if present).
-pub(crate) fn parse_ok_body(response: &str) -> Option<String> {
-    let (head, body) = response
-        .split_once("\r\n\r\n")
-        .or_else(|| response.split_once("\n\n"))?;
+pub(crate) fn parse_ok_body(response: &[u8]) -> Option<String> {
+    let (head_bytes, body) = if let Some(pos) = response.windows(4).position(|w| w == b"\r\n\r\n") {
+        (&response[..pos], &response[pos + 4..])
+    } else if let Some(pos) = response.windows(2).position(|w| w == b"\n\n") {
+        (&response[..pos], &response[pos + 2..])
+    } else {
+        return None;
+    };
+    let head = std::str::from_utf8(head_bytes).ok()?;
     let status_line = head.lines().next()?;
     let status_code = status_line.split_whitespace().nth(1)?;
     if status_code != "200" {
@@ -157,27 +161,32 @@ pub(crate) fn parse_ok_body(response: &str) -> Option<String> {
     if is_chunked {
         decode_chunked(body)
     } else {
-        Some(body.to_string())
+        String::from_utf8(body.to_vec()).ok()
     }
 }
 
-fn decode_chunked(mut rest: &str) -> Option<String> {
-    let mut out = String::new();
+fn decode_chunked(mut rest: &[u8]) -> Option<String> {
+    let mut out = Vec::new();
     loop {
-        let (size_line, after) = rest.split_once("\r\n")?;
+        let crlf = rest.windows(2).position(|w| w == b"\r\n")?;
+        let size_line = std::str::from_utf8(&rest[..crlf]).ok()?;
         let size_hex = size_line.split(';').next()?.trim();
         let size = usize::from_str_radix(size_hex, 16).ok()?;
+        rest = &rest[crlf + 2..];
         if size == 0 {
-            return Some(out);
+            return String::from_utf8(out).ok();
         }
-        if after.len() < size + 2 {
+        if rest.len() < size + 2 {
             return None;
         }
-        out.push_str(&after[..size]);
-        if !after[size..].starts_with("\r\n") {
+        if &rest[size..size + 2] != b"\r\n" {
             return None;
         }
-        rest = &after[size + 2..];
+        out.extend_from_slice(&rest[..size]);
+        if out.len() > MAX_RESPONSE_BYTES {
+            return None;
+        }
+        rest = &rest[size + 2..];
     }
 }
 
@@ -227,5 +236,21 @@ mod tests {
             resolve_hllapi_url(None, None, None, Some("http://127.0.0.1:8082".to_owned())),
             "http://127.0.0.1:8082/api/hllapi"
         );
+    }
+
+    #[test]
+    fn decode_chunked_handles_multibyte_utf8_boundaries_without_panicking() {
+        // Split 3-byte UTF-8 character '漢' (0xE6 0xBC 0xA2) across two chunks.
+        let mut split_utf8 = Vec::new();
+        split_utf8.extend_from_slice(b"2\r\n");
+        split_utf8.extend_from_slice(&[0xE6, 0xBC]);
+        split_utf8.extend_from_slice(b"\r\n1\r\n");
+        split_utf8.extend_from_slice(&[0xA2]);
+        split_utf8.extend_from_slice(b"\r\n0\r\n\r\n");
+        assert_eq!(decode_chunked(&split_utf8), Some("漢".to_owned()));
+
+        // Chunk size landing mid-character followed by non-CRLF returns None without panicking.
+        let bad = "1\r\n漢\r\n0\r\n\r\n".as_bytes();
+        assert_eq!(decode_chunked(bad), None);
     }
 }

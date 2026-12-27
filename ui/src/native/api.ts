@@ -323,6 +323,9 @@ export class NativeApi {
     }
     await this.decode(await this.perform('DELETE', '/terminals/' + id, undefined, signal, {keepalive}));
   }
+  async releaseTerminalReservation(connection: string, signal?: AbortSignal): Promise<void> {
+    await this.request('DELETE', '/terminals/' + encodeURIComponent(handle(connection)) + '/reserve', undefined, signal);
+  }
   async associatedPrinter(connection: string, signal?: AbortSignal): Promise<NativeAssociatedPrinter> {
     const value = object(await this.request('GET', '/terminals/' + handle(connection) + '/printer', undefined, signal));
     const state = value.state;

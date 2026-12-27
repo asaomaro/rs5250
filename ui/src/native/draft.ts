@@ -27,12 +27,12 @@ export function buildNativeFieldDraft(
   if (completion && (completion.after !== options?.textForCompletionCheck || completion.offset < 0 || completion.offset > native.input_length)) {
     throw new NativeRequestError(0, 'UNSUPPORTED_EDIT');
   }
-  const isDbcs = native.dbcs !== 'none';
+  const isDbcs = native.dbcs !== 'none' || Boolean(native.dbcs_content);
   const hasWireFraming = isDbcs && options?.textForCompletionCheck !== undefined && sourceText !== options.textForCompletionCheck;
   const eitherActive = native.dbcs === 'either' ? options?.eitherDbcsOn : undefined;
   const wideControl = native.dbcs === 'only' || native.dbcs === 'pure'
     || (native.dbcs === 'either' && (eitherActive ?? native.either_active));
-  const wideCapable = native.dbcs !== 'none' || native.unicode_ccsid !== null;
+  const wideCapable = isDbcs || native.unicode_ccsid !== null;
   const chars = [...(completion && !isDbcs ? completion.before : sourceText)];
   const edits: NativeFieldDraft['edits'] = [];
   let offset = 0;
