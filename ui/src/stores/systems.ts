@@ -399,6 +399,16 @@ export const systemsStore = reactive({
     if (scope === 'shared' && form.sessionType === 'printer') {
       validatePrinterPolicyInput(autoPdfDir, autoPrintPrinter);
     }
+    if (
+      scope === "shared" &&
+      previousSession?.webhook !== undefined &&
+      !((form.sessionType === "dtaqwatch" || form.sessionType === "msgwatch") && form.webhook)
+    ) {
+      await api.deleteWebhookSecret(id).catch((err) => {
+        if (err instanceof NativeRequestError && err.status === 404) return;
+        throw err;
+      });
+    }
     await changeSettings(scope, config => {
       const index = config.sessions.findIndex(row => row.id === id);
       if (index < 0 || !config.systems.some(row => row.id === parent.id)) throw new NativeRequestError(0, 'STALE_SETTINGS');
@@ -424,15 +434,6 @@ export const systemsStore = reactive({
           await api.putWebhookSecret(id, form.webhook.secret);
           await this.refresh();
         }
-      } else if (
-        previousSession?.kind === 'dtaq_watch' ||
-        previousSession?.kind === 'msg_watch' ||
-        previousSession?.webhook !== undefined
-      ) {
-        await api.deleteWebhookSecret(id).catch((err) => {
-          if (err instanceof NativeRequestError && err.status === 404) return;
-          throw err;
-        });
       }
     }
     const result = this.sessions.find(row => row.ref === ref);
@@ -465,7 +466,7 @@ export const systemsStore = reactive({
         throw err;
       });
     }
-    if (scope === 'shared' && (existing.kind === 'dtaq_watch' || existing.kind === 'msg_watch' || existing.webhook !== undefined)) {
+    if (scope === "shared" && existing.webhook !== undefined) {
       await api.deleteWebhookSecret(id).catch((err) => {
         if (err instanceof NativeRequestError && err.status === 404) return;
         throw err;

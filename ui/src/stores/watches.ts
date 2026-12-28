@@ -277,7 +277,10 @@ export const watchesStore = reactive({
         : {};
       let payload: CreateWatchRequest;
       if (saved?.dtaqWatch && parsedSys) {
-        const ccsid = saved.ccsid ?? sys?.ccsid;
+        const ccsid =
+          saved.dtaqWatch.encoding === "ebcdic" || saved.dtaqWatch.encoding === undefined
+            ? (saved.ccsid ?? sys?.ccsid)
+            : undefined;
         payload = {
           kind: "dtaq",
           system: parsedSys.id,

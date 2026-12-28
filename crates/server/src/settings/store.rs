@@ -378,14 +378,18 @@ impl SettingsStore {
             .map(|record| &record.policy))
     }
 
-    /// Store or remove an encrypted webhook secret for a shared session with a configured webhook.
+    /// Store or remove an encrypted webhook secret for a shared session.
     pub fn set_shared_webhook_secret(
         &mut self,
         actor: &Actor,
         id: &Identifier,
         secret: Option<&PlainSecret>,
     ) -> Result<CommitStatus, SettingsError> {
-        self.require_shared_webhook_session(actor, id)?;
+        if secret.is_some() {
+            self.require_shared_webhook_session(actor, id)?;
+        } else {
+            self.resolve_session(actor, &Scope::Shared, id)?;
+        }
         let mut candidate = self.shared.clone();
         match secret {
             Some(plain) => {
@@ -1309,5 +1313,31 @@ mod tests {
             .projected_configuration(&admin, &Scope::Shared)
             .unwrap();
         assert!(!projected.sessions[0].webhook.as_ref().unwrap().has_secret);
+    }
+
+    #[test]
+    fn removing_shared_webhook_secret_is_idempotent_without_webhook() {
+        let base = tempfile::tempdir().unwrap();
+        let root = base.path().join("store");
+        let admin = Actor::Administrator(id("admin"));
+        let session_id = id("terminal");
+        let secret = PlainSecret::new(b"hook-secret-value-99".to_vec()).unwrap();
+        let key = Some(SecretKey::from_bytes([12; 32]));
+
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, key).unwrap();
+        store
+            .replace_configuration(&admin, &Scope::Shared, fixture("Shared"))
+            .unwrap();
+
+        // Storing a secret still requires a configured webhook.
+        assert_eq!(
+            store.set_shared_webhook_secret(&admin, &session_id, Some(&secret)),
+            Err(SettingsError::InvalidTrustedSetting)
+        );
+        // Removing a secret succeeds idempotently on an existing shared session with webhook: None.
+        store
+            .set_shared_webhook_secret(&admin, &session_id, None)
+            .unwrap();
+        assert!(!store.has_shared_webhook_secret(&admin, &session_id).unwrap());
     }
 }
