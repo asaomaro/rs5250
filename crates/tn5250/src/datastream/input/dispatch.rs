@@ -586,6 +586,8 @@ impl DisplayState {
             super::super::highlight::settle_cursor(&mut trial.frame, &mut trial.ledger)?;
         }
         if continuing {
+            trial.frame.controls.cleared = false;
+            trial.frame.controls.restored = false;
             let applied = self.finish_sysreq_input(trial)?;
             return Ok(InputApplied {
                 queued_aid: applied.aid.pending.filter(|&id| id == input_id),
@@ -602,6 +604,8 @@ impl DisplayState {
     }
 
     pub(super) fn commit_input(&mut self, mut trial: Transaction) -> Result<Applied, DisplayError> {
+        trial.frame.controls.cleared = false;
+        trial.frame.controls.restored = false;
         let screen = trial.project(&self.limits)?;
         let status = trial.status();
         let aid = trial.effects.aid(trial.frame.controls.pending_aid_id);

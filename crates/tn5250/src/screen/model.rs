@@ -184,6 +184,7 @@ pub struct PublicScreen {
     error_cols: Option<(u16, u16)>,
     has_mouse_definitions: bool,
     cleared: bool,
+    restored: bool,
 }
 impl PublicScreen {
     /// Geometry continues to describe physical cells rather than scalar or UTF8 length.
@@ -284,6 +285,11 @@ impl PublicScreen {
     pub const fn cleared(&self) -> bool {
         self.cleared
     }
+
+    /// Whether the last display write was a Restore Screen command.
+    pub const fn restored(&self) -> bool {
+        self.restored
+    }
 }
 impl fmt::Debug for PublicScreen {
     /// Counts are useful diagnostics; the entire visible body is intentionally omitted.
@@ -310,6 +316,7 @@ pub struct Screen {
     error_cols: Option<(u16, u16)>,
     has_mouse_definitions: bool,
     cleared: bool,
+    restored: bool,
 }
 impl fmt::Debug for Screen {
     /// Hidden host data must not escape merely because an owner logs its screen object.
@@ -462,6 +469,7 @@ impl Screen {
             error_cols: None,
             has_mouse_definitions: false,
             cleared: false,
+            restored: false,
         })
     }
 
@@ -499,11 +507,13 @@ impl Screen {
         error_cols: Option<(u16, u16)>,
         has_mouse_definitions: bool,
         cleared: bool,
+        restored: bool,
     ) -> Self {
         self.message_row = message_row;
         self.error_cols = error_cols;
         self.has_mouse_definitions = has_mouse_definitions;
         self.cleared = cleared;
+        self.restored = restored;
         self
     }
     /// Expose checked physical dimensions without allowing mutation.
@@ -567,6 +577,11 @@ impl Screen {
     /// Whether the last display write included Clear Unit or Clear Unit Alternate.
     pub const fn cleared(&self) -> bool {
         self.cleared
+    }
+
+    /// Whether the last display write was a Restore Screen command.
+    pub const fn restored(&self) -> bool {
+        self.restored
     }
     /// Report the same cell mask used by snapshot and semantic text extraction.
     pub fn is_hidden_at(&self, index: usize) -> Option<bool> {
@@ -639,6 +654,7 @@ impl Screen {
             error_cols: self.error_cols,
             has_mouse_definitions: self.has_mouse_definitions,
             cleared: self.cleared,
+            restored: self.restored,
         })
     }
     /// Row consumers start directly at a checked physical range, without a free skipped-prefix scan.

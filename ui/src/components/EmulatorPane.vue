@@ -27,6 +27,7 @@ import {
   sendNativeReset,
   awaitPendingReset,
   sendNativeSysReqOpen,
+  cancelNativeSysReq,
   selectGuiChoice,
   submitGuiSelection,
   sendNativeScrollbarClick,
@@ -929,7 +930,7 @@ function closeSysReqLine(notify: boolean): void {
   sysReqOpen.value = false;
   const st = state.value;
   const client = st?.client;
-  if (notify && st && client?.kind === 'native' && st.nativeView?.sysreq) { void sendNativeReset(st.sessionId); return; }
+  if (notify && st && client?.kind === 'native') { void cancelNativeSysReq(st.sessionId); return; }
   if (notify && client?.kind === 'websocket') client.send({ type: "sysreq-line", open: false });
 }
 

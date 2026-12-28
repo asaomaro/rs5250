@@ -81,6 +81,7 @@ export interface NativeView {
   sysreq: boolean; error_message: boolean; message_waiting: boolean; alarm_count: number;
   has_mouse_definitions?: boolean;
   cleared?: boolean;
+  restored?: boolean;
   grid: NativeGridEdge[]; windows: NativeWindow[]; selections: NativeSelection[]; scrollbars: NativeBar[];
 }
 export type NativeScreenSnapshot = ScreenSnapshot & {
@@ -313,6 +314,7 @@ export function nativeView(value: unknown): NativeView {
     alarm_count: number(row.alarm_count, Number.MAX_SAFE_INTEGER),
     ...(typeof row.has_mouse_definitions === 'boolean' ? {has_mouse_definitions: row.has_mouse_definitions} : {}),
     ...(typeof row.cleared === 'boolean' ? {cleared: row.cleared} : {}),
+    ...(typeof row.restored === 'boolean' ? {restored: row.restored} : {}),
     grid, windows, selections, scrollbars,
   };
 }
@@ -487,7 +489,7 @@ export function screenForVue(sessionId: string, view: NativeView): NativeScreenS
   return {sessionId, rows: view.rows, cols: view.cols, cursor, keyboardLocked: view.locked, cells, fields,
     home: point(view.home), caKeys: view.command_attention, cursorInputOnly: view.cursor_input_only,
     hasMouseDefinitions: Boolean(view.has_mouse_definitions),
-    ...(view.cleared ? {lastWrite: {cleared: true, restored: false, cells: 0}} : {}),
+    ...(view.cleared || view.restored ? {lastWrite: {cleared: Boolean(view.cleared), restored: Boolean(view.restored), cells: 0}} : {}),
     ...(gui ? {gui} : {}),
     ...(systemMessage !== undefined ? {systemMessage, systemMessageSeq: Number(view.version)} : {}),
     ...(systemMessageArea !== undefined ? {systemMessageArea} : {}),

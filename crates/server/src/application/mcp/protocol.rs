@@ -690,7 +690,18 @@ pub(crate) fn tool_catalog() -> Value {
                 "inputSchema": {
                     "type": "object",
                     "required": ["system", "credentials", "spool_name", "spool_number", "job_name", "job_user", "job_number", "system_name", "created_date", "created_time"],
-                    "properties": Value::Object(spool_target_props(true))
+                    "properties": Value::Object({
+                        let mut p = spool_target_props(true);
+                        p.insert(
+                            "page_size".to_owned(),
+                            json!({ "type": "string", "enum": ["auto", "a4", "a3", "b4", "b5", "letter", "legal"] }),
+                        );
+                        p.insert(
+                            "font_size".to_owned(),
+                            json!({ "type": "number", "minimum": 4, "maximum": 36 }),
+                        );
+                        p
+                    })
                 }
             }),
             json!({

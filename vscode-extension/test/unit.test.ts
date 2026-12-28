@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
@@ -741,5 +742,38 @@ describe("paths.ts (resolveNativePaths)", () => {
       "linux"
     );
     assert.equal(overridden.serverBinaryPath, "/custom/bin/rs5250-server");
+  });
+});
+
+describe("extension.ts (defaultPortForConnection)", () => {
+  test("returns Telnet-TLS (992) / Telnet (23) for all display protocols and printer, and hostserver ports for spool/sql/ifs", async () => {
+    const hook = registerHooks({
+      resolve(specifier, context, nextResolve) {
+        if (specifier === "vscode") {
+          return { url: "data:text/javascript,export default {};", shortCircuit: true };
+        }
+        return nextResolve(specifier, context);
+      },
+    });
+    try {
+      const { defaultPortForConnection } = await import("../src/extension.js");
+
+      for (const protocol of ["tn5250", "tn3270", "vt"] as const) {
+        assert.equal(defaultPortForConnection("display", "tls", protocol), 992);
+        assert.equal(defaultPortForConnection("display", "plaintext", protocol), 23);
+      }
+      assert.equal(defaultPortForConnection("display", "tls"), 992);
+      assert.equal(defaultPortForConnection("display", "plaintext"), 23);
+
+      assert.equal(defaultPortForConnection("printer", "tls"), 992);
+      assert.equal(defaultPortForConnection("printer", "plaintext"), 23);
+
+      for (const kind of ["spool", "sql", "ifs"] as const) {
+        assert.equal(defaultPortForConnection(kind, "tls"), 9476);
+        assert.equal(defaultPortForConnection(kind, "plaintext"), 9470);
+      }
+    } finally {
+      hook.deregister();
+    }
   });
 });

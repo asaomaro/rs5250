@@ -493,6 +493,7 @@ pub(super) fn acknowledge(
     frame.controls.error_cols = None;
     frame.controls.cleared = false;
     frame.controls.cleared_in_record = false;
+    frame.controls.restored = false;
     frame.controls.home = saved.home;
     if saved.pending_read == 0x42 {
         frame.controls.pending_read = 0x42;
@@ -561,6 +562,7 @@ fn clear_unit(
     frame.controls.message_row = rows;
     frame.controls.cleared = true;
     frame.controls.cleared_in_record = true;
+    frame.controls.restored = false;
     Ok(())
 }
 /// ROLL copies overlapping physical rows without clearing the vacated part or moving field metadata.
@@ -584,6 +586,7 @@ fn roll(
     if !frame.controls.cleared_in_record {
         frame.controls.cleared = false;
     }
+    frame.controls.restored = false;
     let start = (top - 1) * frame.geometry.cols();
     let end = bottom * frame.geometry.cols();
     let shift = count * frame.geometry.cols();
@@ -747,6 +750,7 @@ fn write_error(
     frame.controls.error_cols = error_cols;
     frame.controls.cleared = false;
     frame.controls.cleared_in_record = false;
+    frame.controls.restored = false;
     write::init_keyboard(frame);
     frame.controls.write_address = start;
     frame.controls.row1_col0 = false;

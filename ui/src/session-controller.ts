@@ -517,8 +517,11 @@ export function sendNativeAcknowledge(sessionId: string): void {
   void sendNativeAction(state, {type: "acknowledge"}, false);
 }
 
+const pendingSysReqOpens = new Map<string, Promise<void>>();
+
 /** Open the native SysReq line overlay on the server. */
 export function sendNativeSysReqOpen(sessionId: string): void {
+  if (pendingSysReqOpens.has(sessionId)) return;
   const state = sessionsStore.get(sessionId);
   if (!state || state.client.kind !== "native") return;
   if (state.nativeView?.sysreq) return;
@@ -530,17 +533,32 @@ export function sendNativeSysReqOpen(sessionId: string): void {
       fieldLayout: state.nativeView.fields.map(f => ({ start: f.start, length: f.length, bypass: f.bypass })),
     });
   }
-  void sendNativeActionPreservingEdits(
+  const p = sendNativeActionPreservingEdits(
     state,
     {type: "aid", key: "SysReq"},
     false,
     live => live.nativeView?.sysreq === true,
-  ).then(() => {
-    const live = sessionsStore.get(sessionId);
-    if (!live || live.client !== client || live.nativeView?.sysreq !== true) {
-      preSysReqLayout.delete(sessionId);
-    }
-  });
+  )
+    .then(() => {
+      const live = sessionsStore.get(sessionId);
+      if (!live || live.client !== client || live.nativeView?.sysreq !== true) {
+        preSysReqLayout.delete(sessionId);
+      }
+    })
+    .finally(() => {
+      if (pendingSysReqOpens.get(sessionId) === p) pendingSysReqOpens.delete(sessionId);
+    });
+  pendingSysReqOpens.set(sessionId, p);
+}
+
+/** Cancel an open or opening native SysReq overlay by waiting for any in-flight open and sending Reset if active. */
+export async function cancelNativeSysReq(sessionId: string): Promise<void> {
+  const pendingOpen = pendingSysReqOpens.get(sessionId);
+  if (pendingOpen) await pendingOpen;
+  const live = sessionsStore.get(sessionId);
+  if (live?.client.kind === "native" && live.nativeView?.sysreq) {
+    await sendNativeReset(sessionId);
+  }
 }
 
 /** Submit optional SysReq text through the native SysReq overlay, then send Enter. */
@@ -549,17 +567,25 @@ async function sendNativeSysReqSubmit(state: SessionState, text: string): Promis
   if (client.kind !== "native") return;
   setBusy(state.sessionId, true);
   try {
-    if (!state.nativeView?.sysreq) {
-      const opened = await sendNativeAction(state, {type: "aid", key: "SysReq"}, false);
+    const pendingOpen = pendingSysReqOpens.get(state.sessionId);
+    if (pendingOpen) await pendingOpen;
+    const live = sessionsStore.get(state.sessionId);
+    if (!live || live.client !== client) return;
+    if (!live.nativeView?.sysreq) {
+      const opened = await sendNativeAction(live, {type: "aid", key: "SysReq"}, false);
       if (opened !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
     }
     const chars = [...text];
     for (let i = 0; i < chars.length; i += 64) {
       const chunk = chars.slice(i, i + 64).join("");
-      const typed = await sendNativeAction(state, {type: "text", text: chunk}, false);
+      const cur = sessionsStore.get(state.sessionId);
+      if (!cur || cur.client !== client) return;
+      const typed = await sendNativeAction(cur, {type: "text", text: chunk}, false);
       if (typed !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
     }
-    await sendNativeAction(state, {type: "aid", key: "Enter"}, false);
+    const cur = sessionsStore.get(state.sessionId);
+    if (!cur || cur.client !== client) return;
+    await sendNativeAction(cur, {type: "aid", key: "Enter"}, false);
   } finally {
     if (sessionsStore.get(state.sessionId)?.client === client) setBusy(state.sessionId, false);
   }
@@ -2077,6 +2103,7 @@ export function closeSession(sessionId: string): void {
   }
   pendingGuiActivate.delete(sessionId);
   preSysReqLayout.delete(sessionId);
+  pendingSysReqOpens.delete(sessionId);
   pendingResets.delete(sessionId);
   if (s.client.kind === "native" || s.client.kind === "native-printer") { retireNativeSession(sessionId); return; }
   else { s.client.send({ type: "close" }); s.client.close(); }

@@ -1016,15 +1016,22 @@ pub(in crate::application) async fn spool_html(
             if max_bytes == 0 || max_bytes > MAX_SPOOL_RENDER_BYTES {
                 return Err(ApiError::BadRequest.into());
             }
-            let _ = ScsDecoder::with_limits(req.ccsid.unwrap_or(DEFAULT_SPOOL_CCSID), SCS_LIMITS)
-                .map_err(|_| ApiError::BadRequest)?;
+            if let Some(ccsid) = req.ccsid {
+                ScsDecoder::with_limits(ccsid, SCS_LIMITS).map_err(|_| ApiError::BadRequest)?;
+            }
             let use_stored = req.credentials.validate()?;
             Ok((req.system.clone(), req.selection.clone(), use_stored))
         },
         |req, target| async move {
             let timeout = resolve_timeout(req.timeout_ms)?;
             let max_bytes = req.max_bytes.unwrap_or(DEFAULT_SPOOL_RENDER_MAX_BYTES);
-            let ccsid = req.ccsid.unwrap_or(DEFAULT_SPOOL_CCSID);
+            let ccsid = req
+                .ccsid
+                .or(target.spool_ccsid)
+                .or(target.ccsid)
+                .unwrap_or(DEFAULT_SPOOL_CCSID);
+            let mut decoder =
+                ScsDecoder::with_limits(ccsid, SCS_LIMITS).map_err(|_| ApiError::BadRequest)?;
             let id = build_spool_id(&req)?;
             let client = build_client(&target, req.ports.as_ref(), Some(Service::Print), timeout)?;
             let credentials = req.credentials.into_credentials(target.stored_password)?;
@@ -1042,8 +1049,6 @@ pub(in crate::application) async fn spool_html(
                 return Err(HostApiError::from(failure));
             }
             let raw = result.body();
-            let mut decoder =
-                ScsDecoder::with_limits(ccsid, SCS_LIMITS).map_err(|_| ApiError::BadRequest)?;
             let decoded = decoder
                 .decode_with_status(raw)
                 .map_err(|_| ApiError::Unavailable)?;
@@ -1101,15 +1106,22 @@ pub(in crate::application) async fn spool_pdf(
             if max_bytes == 0 || max_bytes > MAX_SPOOL_RENDER_BYTES {
                 return Err(ApiError::BadRequest.into());
             }
-            let _ = ScsDecoder::with_limits(req.ccsid.unwrap_or(DEFAULT_SPOOL_CCSID), SCS_LIMITS)
-                .map_err(|_| ApiError::BadRequest)?;
+            if let Some(ccsid) = req.ccsid {
+                ScsDecoder::with_limits(ccsid, SCS_LIMITS).map_err(|_| ApiError::BadRequest)?;
+            }
             let use_stored = req.credentials.validate()?;
             Ok((req.system.clone(), req.selection.clone(), use_stored))
         },
         |req, target| async move {
             let timeout = resolve_timeout(req.timeout_ms)?;
             let max_bytes = req.max_bytes.unwrap_or(DEFAULT_SPOOL_RENDER_MAX_BYTES);
-            let ccsid = req.ccsid.unwrap_or(DEFAULT_SPOOL_CCSID);
+            let ccsid = req
+                .ccsid
+                .or(target.spool_ccsid)
+                .or(target.ccsid)
+                .unwrap_or(DEFAULT_SPOOL_CCSID);
+            let mut decoder =
+                ScsDecoder::with_limits(ccsid, SCS_LIMITS).map_err(|_| ApiError::BadRequest)?;
             let id = build_spool_id(&req)?;
             let client = build_client(&target, req.ports.as_ref(), Some(Service::Print), timeout)?;
             let credentials = req.credentials.into_credentials(target.stored_password)?;
@@ -1127,8 +1139,6 @@ pub(in crate::application) async fn spool_pdf(
                 return Err(HostApiError::from(failure));
             }
             let raw = result.body();
-            let mut decoder =
-                ScsDecoder::with_limits(ccsid, SCS_LIMITS).map_err(|_| ApiError::BadRequest)?;
             let decoded = decoder
                 .decode_with_status(raw)
                 .map_err(|_| ApiError::Unavailable)?;

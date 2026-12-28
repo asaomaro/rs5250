@@ -19,7 +19,9 @@ export type {
   PlanCapture,
   IndexAdvice
 } from "@ts5250/hostserver";
+import { watch } from "vue";
 import type { IndexAdvice, PlanCapture, PlanNode, PlanNodeKind, QueryPlan } from "@ts5250/hostserver";
+import { authStore } from "./stores/auth.js";
 import { hostCredentialsStore } from "./stores/hostCredentials.js";
 import { nativeHostApi, type HostPlanDetailView, type HostPlanNodeView } from "./native/host-api.js";
 
@@ -218,6 +220,16 @@ function detailToQueryPlan(detail: HostPlanDetailView, captured: PlanCapture): Q
 }
 
 const planDetailCache = new Map<string, QueryPlan>();
+let planCacheEpoch = 0;
+
+watch(
+  () => authStore.identity,
+  () => {
+    planCacheEpoch++;
+    planDetailCache.clear();
+  },
+  { flush: "sync" }
+);
 
 /**
  * 計画を採る（Rust `POST /api/host/sql/explain`）。
@@ -269,6 +281,7 @@ export async function fetchPlanList(args: {
   signal?: AbortSignal;
 }): Promise<PlanListResponse> {
   const credentials = hostCredentialsStore.requireFor(args.source);
+  const epoch = planCacheEpoch;
   const res = await nativeHostApi.listPlans(
     args.source,
     credentials,
@@ -277,8 +290,10 @@ export async function fetchPlanList(args: {
     },
     args.signal
   );
-  for (const d of res.details) {
-    planDetailCache.set(`${args.source}:${d.statement_id}`, detailToQueryPlan(d, "plan-cache"));
+  if (epoch === planCacheEpoch) {
+    for (const d of res.details) {
+      planDetailCache.set(`${args.source}:${d.statement_id}`, detailToQueryPlan(d, "plan-cache"));
+    }
   }
   const available = res.status === "available";
   return {

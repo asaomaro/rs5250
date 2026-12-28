@@ -173,6 +173,7 @@ pub(super) fn wtd(
     if !frame.controls.cleared_in_record {
         frame.controls.cleared = false;
     }
+    frame.controls.restored = false;
     frame.controls.write_address = 0;
     frame.controls.row1_col0 = false;
     let sense = orders(reader, frame, limits, ledger, ccsid, false, aux)?;

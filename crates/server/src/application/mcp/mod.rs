@@ -641,12 +641,13 @@ async fn fetch_snapshot_json(api: &Api, principal: &Principal, handle: &str) -> 
     serde_json::from_slice(&bytes).map_err(|_| ApiError::Unavailable.into_response())
 }
 
-fn snapshot_input_version(snapshot: &Value) -> Option<String> {
+fn snapshot_input_version(snapshot: &Value, action: &Value) -> Option<String> {
     let view = snapshot.get("view")?;
     if view.is_null() {
         return None;
     }
     if snapshot.get("protocol").and_then(Value::as_str) == Some("vt")
+        && action.get("type").and_then(Value::as_str) != Some("resize")
         && let Some(input_ver) = view.get("input_version").and_then(Value::as_str)
     {
         return Some(input_ver.to_owned());
@@ -765,7 +766,7 @@ async fn call_tool(api: &Api, principal: &Principal, name: &str, args: Value) ->
             Ok(TerminalSendKeyArgs { handle, action }) => {
                 match fetch_snapshot_json(api, principal, &handle).await {
                     Ok(snap) => {
-                        let version = snapshot_input_version(&snap).unwrap_or_default();
+                        let version = snapshot_input_version(&snap, &action).unwrap_or_default();
                         match json_request(json!({ "version": version, "action": action })) {
                             Ok(req) => {
                                 terminals::call_input(api.clone(), principal.clone(), handle, req)
@@ -819,7 +820,7 @@ async fn call_tool(api: &Api, principal: &Principal, name: &str, args: Value) ->
                                 break;
                             }
                         };
-                        let version = snapshot_input_version(&snap).unwrap_or_default();
+                        let version = snapshot_input_version(&snap, &action).unwrap_or_default();
                         let req = match json_request(json!({ "version": version, "action": action })) {
                             Ok(r) => r,
                             Err(err) => {
@@ -1291,32 +1292,51 @@ mod tests {
 
     #[test]
     fn snapshot_input_version_uses_view_version_and_vt_input_version() {
+        let key_action = json!({ "type": "key", "key": "Enter" });
+        let resize_action = json!({ "type": "resize", "rows": 30, "cols": 100 });
+
         let tn5250 = json!({
             "state": "open",
             "view": { "version": "12" }
         });
-        assert_eq!(snapshot_input_version(&tn5250).as_deref(), Some("12"));
+        assert_eq!(
+            snapshot_input_version(&tn5250, &key_action).as_deref(),
+            Some("12")
+        );
 
         let tn3270 = json!({
             "state": "open",
             "protocol": "tn3270",
             "view": { "version": "7" }
         });
-        assert_eq!(snapshot_input_version(&tn3270).as_deref(), Some("7"));
+        assert_eq!(
+            snapshot_input_version(&tn3270, &key_action).as_deref(),
+            Some("7")
+        );
 
         let vt = json!({
             "state": "open",
             "protocol": "vt",
             "view": { "version": "5", "input_version": "vt-9" }
         });
-        assert_eq!(snapshot_input_version(&vt).as_deref(), Some("vt-9"));
+        assert_eq!(
+            snapshot_input_version(&vt, &key_action).as_deref(),
+            Some("vt-9")
+        );
+        assert_eq!(
+            snapshot_input_version(&vt, &resize_action).as_deref(),
+            Some("5")
+        );
 
         let vt_fallback = json!({
             "state": "open",
             "protocol": "vt",
             "view": { "version": "5" }
         });
-        assert_eq!(snapshot_input_version(&vt_fallback).as_deref(), Some("5"));
+        assert_eq!(
+            snapshot_input_version(&vt_fallback, &key_action).as_deref(),
+            Some("5")
+        );
     }
 
     #[test]

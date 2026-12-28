@@ -302,6 +302,7 @@ pub(super) fn project(
                     .flatten(),
                 frame.mouse.definitions.iter().any(Option::is_some),
                 frame.controls.cleared,
+                frame.controls.restored,
             )
     })
     .map_err(DisplayError::from)

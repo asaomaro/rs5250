@@ -1041,6 +1041,10 @@ pub(super) fn restore(
     c.keyboard_locked = s.locked;
     c.cursor_move_input = s.cursor_move;
     c.write_address = decoded.region.restored_sba(decoded.geometry)?;
+    c.restored = true;
+    if !c.cleared_in_record {
+        c.cleared = false;
+    }
     super::field::restore_fields(frame, ledger)?;
     // Saved regions limit ordinary cells. ACS repaints the complete live selection catalog (F11/F14).
     for field in &decoded.selections.fields {
