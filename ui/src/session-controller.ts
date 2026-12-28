@@ -173,16 +173,25 @@ function captureLocalEdits(s: SessionState): LocalEditsSnapshot | undefined {
   };
 }
 
-function sameFieldStructure(saved: LocalEditsSnapshot, view: SessionState["nativeView"]): boolean {
-  if (!view || view.rows !== saved.rows || view.cols !== saved.cols) return false;
-  if (view.fields.length !== saved.fieldLayout.length) return false;
-  for (let i = 0; i < saved.fieldLayout.length; i++) {
-    const a = saved.fieldLayout[i]!;
+function matchesFieldLayout(
+  layout: Pick<LocalEditsSnapshot, "rows" | "cols" | "fieldLayout">,
+  view: SessionState["nativeView"],
+): boolean {
+  if (!view || view.rows !== layout.rows || view.cols !== layout.cols) return false;
+  if (view.fields.length !== layout.fieldLayout.length) return false;
+  for (let i = 0; i < layout.fieldLayout.length; i++) {
+    const a = layout.fieldLayout[i]!;
     const b = view.fields[i]!;
     if (a.start !== b.start || a.length !== b.length || a.bypass !== b.bypass) return false;
   }
   return true;
 }
+
+function sameFieldStructure(saved: LocalEditsSnapshot, view: SessionState["nativeView"]): boolean {
+  return matchesFieldLayout(saved, view);
+}
+
+const preSysReqLayout = new Map<string, Pick<LocalEditsSnapshot, "rows" | "cols" | "fieldLayout">>();
 
 function restoreLocalEdits(s: SessionState, saved: LocalEditsSnapshot): void {
   s.edits = new Map(saved.edits);
@@ -469,7 +478,20 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
 export async function sendNativeReset(sessionId: string): Promise<void> {
   const state = sessionsStore.get(sessionId);
   if (!state || state.client.kind !== "native") return;
-  await sendNativeActionPreservingEdits(state, {type: "key", key: "reset"}, false);
+  const wasSysReq = state.nativeView?.sysreq === true;
+  const expectedLayout = wasSysReq ? preSysReqLayout.get(sessionId) : undefined;
+  if (wasSysReq) preSysReqLayout.delete(sessionId);
+  await sendNativeActionPreservingEdits(
+    state,
+    {type: "key", key: "reset"},
+    false,
+    wasSysReq
+      ? (live) =>
+          live.nativeView?.sysreq === false &&
+          expectedLayout !== undefined &&
+          matchesFieldLayout(expectedLayout, live.nativeView)
+      : undefined,
+  );
 }
 
 /** Send native AcknowledgeMessage to release a held message continuation. */
@@ -484,12 +506,25 @@ export function sendNativeSysReqOpen(sessionId: string): void {
   const state = sessionsStore.get(sessionId);
   if (!state || state.client.kind !== "native") return;
   if (state.nativeView?.sysreq) return;
+  const client = state.client;
+  if (state.nativeView) {
+    preSysReqLayout.set(sessionId, {
+      rows: state.nativeView.rows,
+      cols: state.nativeView.cols,
+      fieldLayout: state.nativeView.fields.map(f => ({ start: f.start, length: f.length, bypass: f.bypass })),
+    });
+  }
   void sendNativeActionPreservingEdits(
     state,
     {type: "aid", key: "SysReq"},
     false,
     live => live.nativeView?.sysreq === true,
-  );
+  ).then(() => {
+    const live = sessionsStore.get(sessionId);
+    if (!live || live.client !== client || live.nativeView?.sysreq !== true) {
+      preSysReqLayout.delete(sessionId);
+    }
+  });
 }
 
 /** Submit optional SysReq text through the native SysReq overlay, then send Enter. */
@@ -2022,6 +2057,7 @@ export function closeSession(sessionId: string): void {
     loadingTimers.delete(sessionId);
   }
   pendingGuiActivate.delete(sessionId);
+  preSysReqLayout.delete(sessionId);
   if (s.client.kind === "native" || s.client.kind === "native-printer") { retireNativeSession(sessionId); return; }
   else { s.client.send({ type: "close" }); s.client.close(); }
   sessionsStore.remove(sessionId);

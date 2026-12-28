@@ -102,6 +102,8 @@ pub(super) struct WatchRow {
     pub(super) state: &'static str,
     pub(super) event_count: u64,
     pub(super) undelivered: u64,
+    #[serde(rename = "hasWebhook", skip_serializing_if = "std::ops::Not::not")]
+    pub(super) has_webhook: bool,
     pub(super) created_at_ms: u64,
 }
 
@@ -332,6 +334,7 @@ impl Registry {
             }
             None => None,
         };
+        let has_webhook = webhook.is_some();
 
         let poll_config = match (
             effective_host,
@@ -376,6 +379,7 @@ impl Registry {
             state: "running",
             event_count: 0,
             undelivered: 0,
+            has_webhook,
             created_at_ms: now_ms,
         };
         let mut entries = self.entries.lock().map_err(|_| ApiError::Unavailable)?;
@@ -1190,9 +1194,10 @@ async fn send_http_post<S: AsyncRead + AsyncWrite + Unpin>(
     stream.flush().await.map_err(|_| ())?;
     let mut buf = [0u8; 256];
     let n = stream.read(&mut buf).await.map_err(|_| ())?;
-    let status_line = std::str::from_utf8(&buf[..n])
+    let line_end = buf[..n].iter().position(|&b| b == b'\n').unwrap_or(n);
+    let status_line = std::str::from_utf8(&buf[..line_end])
         .ok()
-        .and_then(|s| s.lines().next())
+        .map(|s| s.trim_end_matches('\r'))
         .ok_or(())?;
     let code = status_line
         .split_whitespace()

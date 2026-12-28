@@ -43,6 +43,8 @@ interface NativeWatchItem {
   event_count: number;
   created_at_ms: number;
   error?: string;
+  hasWebhook?: boolean;
+  undelivered?: number;
 }
 
 export interface CreateWatchInput {
@@ -129,6 +131,8 @@ function normalizeWatch(raw: NativeWatchItem): WatchRow {
     service: true,
     autoStart: false,
     received: raw.event_count,
+    hasWebhook: Boolean(raw.hasWebhook),
+    undelivered: typeof raw.undelivered === "number" ? raw.undelivered : 0,
     ...(raw.error !== undefined ? { error: raw.error } : {})
   };
 }

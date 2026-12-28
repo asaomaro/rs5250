@@ -327,14 +327,20 @@ async fn call(
         Err(error) => return error.into_response(),
     };
     let Some(owner_key) = user_key(&api, &actor) else {
-        return json(StatusCode::OK, HllapiResponse::code(HRC_SYSTEM_ERROR));
+        return api.publish(
+            &actor,
+            json(StatusCode::OK, HllapiResponse::code(HRC_SYSTEM_ERROR)),
+        );
     };
     let Some(input_bytes) = b64_decode(&req.data_b64) else {
-        return json(StatusCode::OK, HllapiResponse::code(HRC_PARAMETER_ERROR));
+        return api.publish(
+            &actor,
+            json(StatusCode::OK, HllapiResponse::code(HRC_PARAMETER_ERROR)),
+        );
     };
 
     let reply = dispatch(&api, &actor, &owner_key, &req, &input_bytes).await;
-    json(StatusCode::OK, reply)
+    api.publish(&actor, json(StatusCode::OK, reply))
 }
 
 fn visible_hllapi_entries(api: &Api, actor: &Principal) -> Result<Vec<Arc<RegisteredTerminal>>, ()> {

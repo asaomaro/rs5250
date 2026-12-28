@@ -922,7 +922,7 @@ function closeSysReqLine(notify: boolean): void {
   sysReqOpen.value = false;
   const st = state.value;
   const client = st?.client;
-  if (notify && st && client?.kind === 'native' && st.nativeView?.sysreq) { sendNativeReset(st.sessionId); return; }
+  if (notify && st && client?.kind === 'native' && st.nativeView?.sysreq) { void runNativeReset(st.sessionId); return; }
   if (notify && client?.kind === 'websocket') client.send({ type: "sysreq-line", open: false });
 }
 
@@ -1105,6 +1105,15 @@ function clearNotice(): void {
   errorMode.value = false;
 }
 let pendingReset: Promise<void> | null = null;
+function runNativeReset(sessionId: string): Promise<void> {
+  if (!pendingReset) {
+    const p = sendNativeReset(sessionId).finally(() => {
+      if (pendingReset === p) pendingReset = null;
+    });
+    pendingReset = p;
+  }
+  return pendingReset;
+}
 
 /** エラー状態を抜ける（挿入モードには触れない。解けるのはエラーに入ったとき＝`showNotice`） */
 async function exitErrorMode(): Promise<void> {
@@ -1115,13 +1124,7 @@ async function exitErrorMode(): Promise<void> {
   if (hostErrorActive.value && st && seq !== undefined) {
     st.hostErrorDismissedSeq = seq;
     if (st.client.kind === 'native') {
-      if (!pendingReset) {
-        const p = sendNativeReset(st.sessionId).finally(() => {
-          if (pendingReset === p) pendingReset = null;
-        });
-        pendingReset = p;
-      }
-      await pendingReset;
+      await runNativeReset(st.sessionId);
       return;
     }
     // **セッションにも伝える**——ACS はエラーのメッセージの間ホストの WTD を止めて待ち、抜けてから流す（`checkContention`。
@@ -1420,12 +1423,7 @@ function resetKey(): void {
     st.client.kind === "native" &&
     (st.meta?.terminal === "3270" || st.nativeView?.error_message || st.nativeView?.sysreq)
   ) {
-    if (!pendingReset) {
-      const p = sendNativeReset(st.sessionId).finally(() => {
-        if (pendingReset === p) pendingReset = null;
-      });
-      pendingReset = p;
-    }
+    void runNativeReset(st.sessionId);
   }
 }
 
