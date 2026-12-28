@@ -435,7 +435,7 @@ def run_round(desktop_bin: Path, web_root: Path, display_name: str, round_idx: i
     try:
         ready = wait_event("server-ready", timeout=15.0)
         origin = ready["url"].rstrip("/")
-        wid = x11.wait_window("ts5250", timeout=15.0)
+        wid = x11.wait_window("rs5250", timeout=15.0)
 
         # Register CCSID 939 display session via /api/settings
         st, cur_settings = http_json(origin, "GET", "/api/settings")

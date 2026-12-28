@@ -468,7 +468,7 @@ def main() -> int:
         # Wait for server-ready + app.js loaded + desktop window and focus #term-input
         wait_event("server-ready", timeout=15.0)
         wait_event("status-visible", timeout=15.0)
-        win_id = x11.wait_window("ts5250", timeout=15.0)
+        win_id = x11.wait_window("rs5250", timeout=15.0)
         time.sleep(0.3)
         x11.focus_and_click(win_id, 100, 30)
 

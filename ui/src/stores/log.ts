@@ -1,4 +1,5 @@
-import { reactive } from "vue";
+import { reactive, watch } from "vue";
+import { authStore } from "./auth.js";
 
 export type LogDir = "tx" | "rx" | "event";
 
@@ -46,6 +47,15 @@ export const logStore = reactive({
     return this.entries.map((e) => JSON.stringify(e)).join("\n");
   }
 });
+
+watch(
+  () => authStore.identity,
+  () => {
+    logStore.clear();
+    logStore.enabled = false;
+  },
+  { flush: "sync" }
+);
 
 /**
  * 送信メッセージから、ログ格納前に hidden フィールドの値を伏字化する（spec: 平文パスワードを記録しない）。

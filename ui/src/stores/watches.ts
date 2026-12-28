@@ -245,6 +245,7 @@ export const watchesStore = reactive({
   /** ポーリングタイマーを停止して切断状態にする */
   disconnect(): void {
     watchesEpoch++;
+    polling = false;
     if (pollTimer !== undefined) {
       clearInterval(pollTimer);
       pollTimer = undefined;

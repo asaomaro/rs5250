@@ -119,8 +119,16 @@ enum Phase {
 #[derive(Clone, PartialEq, Eq)]
 enum NativeVersion {
     Tn5250(DisplayVersion),
-    Tn3270 { generation: u64, mode: Mode3270 },
-    Vt { generation: u64, input: u64 },
+    Tn3270 {
+        generation: u64,
+        mode: Mode3270,
+    },
+    Vt {
+        generation: u64,
+        input: u64,
+        title_rev: u64,
+        alarm_count: u64,
+    },
 }
 
 impl NativeVersion {
@@ -838,5 +846,35 @@ mod tests {
         ));
         entry.wait_closed().await;
         drop(closing);
+    }
+
+    #[test]
+    fn vt_title_and_alarm_changes_advance_screen_version_without_invalidating_input_version() {
+        let initial = NativeVersion::Vt {
+            generation: 1,
+            input: 3,
+            title_rev: 0,
+            alarm_count: 0,
+        };
+        let after_title = NativeVersion::Vt {
+            generation: 1,
+            input: 3,
+            title_rev: 1,
+            alarm_count: 0,
+        };
+        let after_bell = NativeVersion::Vt {
+            generation: 1,
+            input: 3,
+            title_rev: 1,
+            alarm_count: 1,
+        };
+        assert!(initial != after_title);
+        assert!(after_title != after_bell);
+        assert_eq!(initial.input(), Some(3));
+        assert_eq!(after_title.input(), Some(3));
+        assert_eq!(after_bell.input(), Some(3));
+        assert!(ExpectedVersion::VtInput(3).matches(Some(&after_title)));
+        assert!(ExpectedVersion::VtInput(3).matches(Some(&after_bell)));
+        assert!(!ExpectedVersion::Screen(initial).matches(Some(&after_title)));
     }
 }

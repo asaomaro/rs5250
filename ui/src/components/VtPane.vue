@@ -326,6 +326,10 @@ function onWheel(e: WheelEvent): void {
   sendMouse(e.deltaY < 0 ? 64 : 65, e, true);
 }
 
+function onContextmenu(e: MouseEvent): void {
+  if (mouseModeActive.value) e.preventDefault();
+}
+
 // ---- 大きさ ----
 
 /**
@@ -427,6 +431,7 @@ onBeforeUnmount(() => {
     @mousedown="onMousedown"
     @mouseup="onMouseup"
     @wheel="onWheel"
+    @contextmenu="onContextmenu"
     @keydown="onKeydown"
     @compositionstart="composing = true"
     @compositionend="onCompositionEnd"

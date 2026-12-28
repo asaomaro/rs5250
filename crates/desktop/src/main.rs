@@ -140,10 +140,34 @@ fn load_window_state(path: &Path) -> WindowState {
     .sanitized()
 }
 
+/// Creates `path` (and missing parent directories) with mode `0o700` on Unix so that
+/// `Disk::open` accepts the directory as a private state directory.
+fn ensure_private_dir(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+            && !parent.exists()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        match fs::DirBuilder::new().mode(0o700).create(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        fs::create_dir_all(path)
+    }
+}
+
 fn save_window_state(path: &Path, state: &WindowState) {
     let sanitized = state.clone().sanitized();
     if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
+        let _ = ensure_private_dir(parent);
     }
     let payload = serde_json::json!({
         "width": sanitized.width,
@@ -559,8 +583,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Err("--smoke-closeは--smoke-testと一緒に指定してください".into());
     }
     let webview_data_dir = parsed.options.state_dir.as_ref().map(|state| {
+        let _ = ensure_private_dir(state);
         let dir = state.join("webview");
-        let _ = fs::create_dir_all(&dir);
+        let _ = ensure_private_dir(&dir);
         dir
     });
     let window_state_path = parsed
@@ -1024,5 +1049,40 @@ mod tests {
         .sanitized();
         assert_eq!(minimized.x, None);
         assert_eq!(minimized.y, None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ensure_private_dir_creates_state_and_webview_dirs_with_0700_mode() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base = std::env::temp_dir().join(format!(
+            "rs5250-private-dir-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        let state = base.join("nested").join("state");
+        let webview = state.join("webview");
+
+        ensure_private_dir(&state).unwrap();
+        ensure_private_dir(&webview).unwrap();
+        // Repeated calls on existing directories succeed without error.
+        ensure_private_dir(&state).unwrap();
+
+        let state_mode = fs::symlink_metadata(&state).unwrap().permissions().mode() & 0o777;
+        let webview_mode = fs::symlink_metadata(&webview).unwrap().permissions().mode() & 0o777;
+        assert_eq!(state_mode, 0o700);
+        assert_eq!(webview_mode, 0o700);
+
+        let win_state_dir = base.join("winstate");
+        save_window_state(&win_state_dir.join("window-state.json"), &WindowState::default());
+        let win_mode = fs::symlink_metadata(&win_state_dir)
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(win_mode, 0o700);
+
+        let _ = fs::remove_dir_all(&base);
     }
 }
