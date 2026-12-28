@@ -151,9 +151,25 @@ impl SharedConfiguration {
     }
 }
 
+const RESERVED_SECRET_ENV_VARS: &[&str] = &[
+    "TS5250_STATE_KEY",
+    "RS5250_STATE_KEY",
+    "RS5250_BEARER",
+    "TS5250_BEARER",
+    "RS5250_API_TOKEN",
+    "TS5250_API_TOKEN",
+];
+
+fn is_reserved_secret_env(name: &str) -> bool {
+    RESERVED_SECRET_ENV_VARS
+        .iter()
+        .any(|reserved| name.eq_ignore_ascii_case(reserved))
+}
+
 pub(super) fn validate_provider(name: &str) -> Result<(), SettingsError> {
     let mut bytes = name.bytes();
     if name.len() <= 64
+        && !is_reserved_secret_env(name)
         && bytes
             .next()
             .is_some_and(|first| first.is_ascii_uppercase() || first == b'_')
@@ -162,5 +178,33 @@ pub(super) fn validate_provider(name: &str) -> Result<(), SettingsError> {
         Ok(())
     } else {
         Err(SettingsError::InvalidProviderName)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validate_provider_blocks_reserved_secret_env_vars() {
+        assert!(validate_provider("MY_IBMI_PASSWORD").is_ok());
+        assert!(validate_provider("_CUSTOM_CRED_1").is_ok());
+
+        for reserved in [
+            "TS5250_STATE_KEY",
+            "RS5250_STATE_KEY",
+            "RS5250_BEARER",
+            "TS5250_BEARER",
+            "RS5250_API_TOKEN",
+            "TS5250_API_TOKEN",
+            "ts5250_state_key",
+            "Rs5250_Api_Token",
+        ] {
+            assert_eq!(
+                validate_provider(reserved),
+                Err(SettingsError::InvalidProviderName),
+                "{reserved}"
+            );
+        }
     }
 }

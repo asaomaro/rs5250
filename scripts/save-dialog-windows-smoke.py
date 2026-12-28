@@ -560,7 +560,7 @@ def run_round(desktop_bin: Path, round_idx: int) -> dict:
     try:
         wait_event("server-ready", timeout=20.0)
         wait_event("status-visible", timeout=20.0)
-        wait_window(proc.pid, "ts5250", timeout=15.0)
+        wait_window(proc.pid, "rs5250", timeout=15.0)
         ws_url = wait_cdp_ws(cdp_port, timeout=20.0)
         cdp = CdpClient(ws_url)
         cdp.call("Page.bringToFront")

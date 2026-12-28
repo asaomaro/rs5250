@@ -285,7 +285,7 @@ class X11:
                 name = ctypes.c_char_p()
                 if self.x.XFetchName(display, window, ctypes.byref(name)):
                     try:
-                        if name.value == b'ts5250' and self.owns(window):
+                        if name.value == b'rs5250' and self.owns(window):
                             return window
                     finally:
                         self.x.XFree(name)
@@ -1433,7 +1433,7 @@ def verify_printer_artifacts(browser, child, host_events, desktop_events, window
         browser.key('Tab')
         printer_ui(child, desktop_events, lambda item: item['focused'] == 'printer-download')
         browser.key('Return')
-    filename = directory / 'ts5250-report-1.html'
+    filename = directory / 'rs5250-report-1.html'
     def received_file():
         if windows:
             candidates = [candidate for candidate in directory.iterdir() if candidate.is_file()]
@@ -1445,7 +1445,7 @@ def verify_printer_artifacts(browser, child, host_events, desktop_events, window
             probe = filename
         if not probe.is_file():
             return None
-        if not re.fullmatch(r'ts5250-report-1(?: \([1-9][0-9]*\))?\.html', probe.name):
+        if not re.fullmatch(r'rs5250-report-1(?: \([1-9][0-9]*\))?\.html', probe.name):
             return None
         try:
             body = probe.read_text(encoding='utf8')
@@ -1624,7 +1624,7 @@ def verify_printer_hpt(browser, child, origin, port, host_events, desktop_events
         browser.click_rect('#printer-download')
     else:
         browser.key('Return')
-    expected_file = downloads / 'ts5250-report-1.prn'
+    expected_file = downloads / 'rs5250-report-1.prn'
 
     def received_hpt():
         if not expected_file.is_file():
@@ -2095,7 +2095,7 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
                                 desktop_events, windows, downloads)
                             return {'engine': 'webview2' if windows else 'webkitgtk',
                                     'node_tools_removed_from_path': True, 'printer_hpt_no_preview': True,
-                                    'printer_hpt_file_saved': saved_name == 'ts5250-report-1.prn',
+                                    'printer_hpt_file_saved': saved_name == 'rs5250-report-1.prn',
                                     'printer_hpt_bytes_exact': True,
                                     'printer_hpt_written_and_cancel_wire': True,
                                     'printer_hpt_disconnect_and_logout_cleared': True,

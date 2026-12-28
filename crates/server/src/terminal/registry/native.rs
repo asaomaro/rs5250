@@ -209,8 +209,6 @@ struct VtInputState {
     binary: bool,
     naws: bool,
     host_echoes: bool,
-    vt_alarm: u64,
-    title_rev: u64,
     application_cursor: bool,
     application_keypad: bool,
     new_line: bool,
@@ -220,7 +218,7 @@ struct VtInputState {
 }
 
 impl VtInputState {
-    fn current(client: &vt::Connection, vt_alarm: u64, title_rev: u64) -> Self {
+    fn current(client: &vt::Connection) -> Self {
         let terminal = client.terminal();
         let modes = terminal.modes();
         Self {
@@ -228,8 +226,6 @@ impl VtInputState {
             binary: client.binary_mode().1,
             naws: client.window_size_negotiated(),
             host_echoes: client.host_echoes(),
-            vt_alarm,
-            title_rev,
             application_cursor: modes.application_cursor,
             application_keypad: modes.application_keypad,
             new_line: modes.new_line,
@@ -270,7 +266,7 @@ impl Versions {
                     self.alarm_count = *alarm_count;
                     alarm_changed = true;
                 }
-                let state = VtInputState::current(client, *alarm_count, *title_rev);
+                let state = VtInputState::current(client);
                 let input = match self.vt {
                     Some((before, revision)) if before == state => revision,
                     Some((_, revision)) => revision.saturating_add(1),
@@ -280,6 +276,8 @@ impl Versions {
                 Some(NativeVersion::Vt {
                     generation: client.generation(),
                     input,
+                    title_rev: *title_rev,
+                    alarm_count: *alarm_count,
                 })
             }
         };

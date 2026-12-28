@@ -20,6 +20,7 @@ import { REPORT_VIEW_KEYS, type ViewSettings } from "./stores/viewSettings.js";
 import { isPaneTab, makePaneTabId } from "./paneLabels.js";
 import { parseSettingsRef } from "./native/settings.js";
 import { useOpenConfigured } from "./composables/openConfigured.js";
+import { openHeaderMenu } from "./composables/headerMenu.js";
 
 workspaceStore.init();
 
@@ -45,8 +46,6 @@ const showSystemPicker = computed(() => !systemsStore.menuSystem || workspaceSto
 const showLauncher = computed(() => workspaceStore.showLauncher || !hasVisibleTabs.value);
 /** アカウント（API トークン発行 / ログアウト）ポップオーバー */
 const showAccount = ref(false);
-// 認証境界をまたいでダイアログや発行直後の資格情報を次の利用者へ持ち越さない。
-watch(() => authStore.identity, () => { showAccount.value = false; }, { flush: "sync" });
 /**
  * アクティブ（フォーカス中）ペインのタブが 5250 / 3270 エミュレーター（表示セッション）か。
  * SO/SI・カナ・リンク・キーの各トグルはエミュレーター専用なので、これが true のときだけ出す。
@@ -415,6 +414,18 @@ function dismissSaveToast(): void {
     saveToastTimer = undefined;
   }
 }
+
+// 認証境界をまたいでダイアログ・メニュー・トーストや発行直後の資格情報を次の利用者へ持ち越さない。
+watch(
+  () => authStore.identity,
+  () => {
+    showAccount.value = false;
+    showKeys.value = false;
+    openHeaderMenu.value = null;
+    dismissSaveToast();
+  },
+  { flush: "sync" }
+);
 
 function onSaveDialog(ev: Event): void {
   const detail = (ev as CustomEvent<{ message?: string }>).detail;

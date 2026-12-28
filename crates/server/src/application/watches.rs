@@ -301,12 +301,23 @@ impl Registry {
             .map(Zeroizing::new)
             .or(resolved_password);
 
+        if let Some(env_name) = req
+            .webhook_secret_env
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            && !is_valid_webhook_secret_env(env_name)
+        {
+            return Err(ApiError::BadRequest);
+        }
+
         let webhook = match req
             .webhook_url
             .map(|u| u.trim().to_owned())
             .filter(|u| !u.is_empty())
         {
             Some(url) => {
+                parse_webhook_url(&url).map_err(|()| ApiError::BadRequest)?;
                 let secret_header = req
                     .webhook_secret_header
                     .as_deref()
@@ -1051,6 +1062,32 @@ fn cell_to_i64(cell: Option<ResultCell<'_>>) -> Option<i64> {
     }
 }
 
+const RESERVED_SECRET_ENV_VARS: &[&str] = &[
+    "TS5250_STATE_KEY",
+    "RS5250_STATE_KEY",
+    "RS5250_BEARER",
+    "TS5250_BEARER",
+    "RS5250_API_TOKEN",
+    "TS5250_API_TOKEN",
+];
+
+fn is_reserved_secret_env(name: &str) -> bool {
+    RESERVED_SECRET_ENV_VARS
+        .iter()
+        .any(|reserved| name.eq_ignore_ascii_case(reserved))
+}
+
+fn is_valid_webhook_secret_env(name: &str) -> bool {
+    if name.is_empty() || name.len() > 128 || is_reserved_secret_env(name) {
+        return false;
+    }
+    let mut bytes = name.bytes();
+    bytes
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == b'_')
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
 fn is_valid_header_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 128
@@ -1089,8 +1126,10 @@ fn parse_webhook_url(url: &str) -> Result<ParsedWebhookUrl<'_>, ()> {
         None => (rest, "/"),
     };
     if authority.is_empty()
-        || authority.contains(['\r', '\n', ' ', '@'])
-        || path.contains(['\r', '\n', ' '])
+        || authority
+            .bytes()
+            .any(|b| b <= 0x20 || b == 0x7f || b == b'@')
+        || path.bytes().any(|b| b <= 0x20 || b == 0x7f)
     {
         return Err(());
     }
@@ -1688,17 +1727,21 @@ async fn create(
     {
         resolved_webhook_secret = Some(Zeroizing::new(text.to_owned()));
     }
-    if resolved_webhook_secret.is_none()
-        && let Some(env_name) = body
-            .webhook_secret_env
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
+    if let Some(env_name) = body
+        .webhook_secret_env
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
     {
-        resolved_webhook_secret = std::env::var(env_name)
-            .ok()
-            .filter(|s| !s.is_empty())
-            .map(Zeroizing::new);
+        if !is_valid_webhook_secret_env(env_name) {
+            return Err(ApiError::BadRequest);
+        }
+        if resolved_webhook_secret.is_none() {
+            resolved_webhook_secret = std::env::var(env_name)
+                .ok()
+                .filter(|s| !s.is_empty())
+                .map(Zeroizing::new);
+        }
     }
 
     let extra_ca_der = api
@@ -2056,11 +2099,101 @@ mod tests {
         assert_eq!(https.path, "/v1/notify");
 
         assert!(parse_webhook_url("ftp://example.test/hook").is_err());
+        assert!(parse_webhook_url("file:///etc/passwd").is_err());
+        assert!(parse_webhook_url("http://example.test\t/hook").is_err());
+        assert!(parse_webhook_url("http://example.test/hook\x7f").is_err());
+        assert!(parse_webhook_url("http://example.test/hook\x00").is_err());
+        assert!(parse_webhook_url("http://user@example.test/hook").is_err());
         assert!(is_valid_header_name("X-Webhook-Secret"));
         assert!(!is_valid_header_name("Bad\r\nHeader"));
         assert!(!is_valid_header_name("Bad:Header"));
         assert!(is_valid_header_value("secret-123"));
         assert!(!is_valid_header_value("bad\r\nvalue"));
+    }
+
+    #[test]
+    fn webhook_secret_env_and_url_are_validated_at_creation() {
+        assert!(is_valid_webhook_secret_env("MY_WEBHOOK_TOKEN"));
+        assert!(is_valid_webhook_secret_env("_hook_secret_1"));
+        assert!(!is_valid_webhook_secret_env(""));
+        assert!(!is_valid_webhook_secret_env("1BAD"));
+        assert!(!is_valid_webhook_secret_env("BAD-NAME"));
+        assert!(!is_valid_webhook_secret_env(&"A".repeat(129)));
+        for reserved in [
+            "TS5250_STATE_KEY",
+            "RS5250_STATE_KEY",
+            "RS5250_BEARER",
+            "TS5250_BEARER",
+            "RS5250_API_TOKEN",
+            "TS5250_API_TOKEN",
+            "rs5250_bearer",
+            "Ts5250_State_Key",
+        ] {
+            assert!(!is_valid_webhook_secret_env(reserved), "{reserved}");
+        }
+
+        let reg = Arc::new(Registry::default());
+        assert!(matches!(
+            reg.create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    library: "QGPL".into(),
+                    name: "MYDTAQ".into(),
+                    webhook_url: Some("file:///etc/passwd".into()),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ),
+            Err(ApiError::BadRequest)
+        ));
+        assert!(matches!(
+            reg.create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    library: "QGPL".into(),
+                    name: "MYDTAQ".into(),
+                    webhook_url: Some("http://127.0.0.1:8080/hook\x09extra".into()),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ),
+            Err(ApiError::BadRequest)
+        ));
+        assert!(matches!(
+            reg.create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    library: "QGPL".into(),
+                    name: "MYDTAQ".into(),
+                    webhook_url: Some("http://127.0.0.1:8080/hook".into()),
+                    webhook_secret_env: Some("RS5250_API_TOKEN".into()),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ),
+            Err(ApiError::BadRequest)
+        ));
     }
 
     #[test]
