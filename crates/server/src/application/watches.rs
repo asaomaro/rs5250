@@ -771,6 +771,10 @@ impl SeenKeys {
         }
     }
 
+    fn contains(&self, key: &str) -> bool {
+        self.set.contains(key)
+    }
+
     fn insert(&mut self, key: String) -> bool {
         if self.set.contains(&key) {
             return false;
@@ -952,6 +956,7 @@ async fn poll_msgq_once(
         const MAX_MSGQ_ROWS: usize = 20;
         const MAX_MSGQ_BATCHES: usize = 10;
         let mut fetched_rows = 0usize;
+        let mut batch_seen = HashSet::new();
         for _ in 0..MAX_MSGQ_BATCHES {
             let remaining = MAX_MSGQ_ROWS.saturating_sub(fetched_rows);
             let Some(batch_size) = NonZeroU32::new(remaining as u32) else {
@@ -980,7 +985,7 @@ async fn poll_msgq_once(
                 } else {
                     msg_key.clone()
                 };
-                if seen_keys.insert(dedup) {
+                if !seen_keys.contains(&dedup) && batch_seen.insert(dedup.clone()) {
                     let summary = if msg_id.is_empty() {
                         msg_text.clone()
                     } else {
@@ -999,7 +1004,7 @@ async fn poll_msgq_once(
                     } else {
                         Some(from_user)
                     };
-                    new_entries.push((summary, sender, message));
+                    new_entries.push((dedup, summary, sender, message));
                 }
             }
             if batch.state() != FetchState::More || row_count == 0 {
@@ -1015,8 +1020,17 @@ async fn poll_msgq_once(
         return Err(());
     }
 
+    let committed: Vec<_> = new_entries
+        .into_iter()
+        .rev()
+        .map(|(dedup, summary, sender, message)| {
+            seen_keys.insert(dedup);
+            (summary, sender, message)
+        })
+        .collect();
+
     if !seed_only {
-        for (summary, sender, message) in new_entries.into_iter().rev() {
+        for (summary, sender, message) in committed {
             registry.push_rich_event(id, summary.clone(), sender.clone(), Some(message.clone()));
             if let Some(webhook) = &config.webhook {
                 let payload = serde_json::json!({

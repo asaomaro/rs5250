@@ -485,6 +485,151 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     assert.equal(updatedSession.color, "#ff9900");
   });
 
+  test("upsertSystemAndSession sets VT host_profile=ibm_i when ccsid or deviceName is present on create and update", () => {
+    const emptyConfig: SettingsConfiguration = { systems: [], sessions: [] };
+    const vtDoc: Rs5250Document = {
+      version: 1,
+      kind: "display",
+      label: "VT IBM i",
+      host: "ibmi.local",
+      port: 23,
+      security: "plaintext",
+      protocol: "vt",
+      ccsid: 939,
+      deviceName: "VTDEV01",
+      systemId: "sys-vt",
+      sessionId: "sess-vt",
+    };
+
+    const created = upsertSystemAndSession(emptyConfig, vtDoc);
+    assert.equal(created.changed, true);
+    const createdSession = created.configuration.sessions[0] as Record<string, unknown>;
+    assert.equal(createdSession.kind, "vt");
+    assert.equal(createdSession.ccsid, 939);
+    assert.equal(createdSession.device, "VTDEV01");
+    assert.deepEqual(createdSession.display_options, {
+      protocol: "vt",
+      host_profile: "ibm_i",
+    });
+
+    // Idempotent re-upsert reports changed=false.
+    const idempotent = upsertSystemAndSession(created.configuration, vtDoc);
+    assert.equal(idempotent.changed, false);
+
+    // Updating an existing VT session preserves extra VT options while setting protocol and host_profile.
+    const existingVtConfig: SettingsConfiguration = {
+      systems: [
+        {
+          id: "sys-vt",
+          label: "VT IBM i",
+          endpoint: { host: "ibmi.local", port: 23, security: "plaintext" },
+        },
+      ],
+      sessions: [
+        {
+          id: "sess-vt",
+          label: "VT IBM i",
+          system: "sys-vt",
+          kind: "vt",
+          ccsid: 939,
+          device: "VTDEV01",
+          display_options: { terminal_type: "xterm-256color" },
+        },
+      ],
+    };
+    const updated = upsertSystemAndSession(existingVtConfig, vtDoc);
+    assert.equal(updated.changed, true);
+    const updatedSession = updated.configuration.sessions[0] as Record<string, unknown>;
+    assert.deepEqual(updatedSession.display_options, {
+      terminal_type: "xterm-256color",
+      protocol: "vt",
+      host_profile: "ibm_i",
+    });
+  });
+
+  test("upsertSystemAndSession strips incompatible display_options and printer_options when session kind changes", () => {
+    const existingDisplayConfig: SettingsConfiguration = {
+      systems: [
+        {
+          id: "sys-1",
+          label: "Host",
+          endpoint: { host: "ibmi.local", port: 992, security: "tls" },
+        },
+      ],
+      sessions: [
+        {
+          id: "sess-1",
+          label: "Host",
+          system: "sys-1",
+          kind: "display",
+          ccsid: 939,
+          device: "DSP01",
+          display_options: { size: "wide", profile: "enhanced" },
+          watermark: "KEEP-ME",
+        },
+      ],
+    };
+
+    const printerDoc: Rs5250Document = {
+      version: 1,
+      kind: "printer",
+      label: "Host",
+      host: "ibmi.local",
+      port: 992,
+      security: "tls",
+      ccsid: 939,
+      deviceName: "DSP01",
+      systemId: "sys-1",
+      sessionId: "sess-1",
+    };
+
+    const toPrinter = upsertSystemAndSession(existingDisplayConfig, printerDoc);
+    assert.equal(toPrinter.changed, true);
+    const printerSession = toPrinter.configuration.sessions[0] as Record<string, unknown>;
+    assert.equal(printerSession.kind, "printer");
+    assert.equal("display_options" in printerSession, false);
+    assert.equal("printer_options" in printerSession, false);
+    assert.equal(printerSession.watermark, "KEEP-ME");
+
+    // Changing from printer (with printer_options) to VT with ccsid strips printer_options and sets VT display_options.
+    const existingPrinterConfig: SettingsConfiguration = {
+      systems: existingDisplayConfig.systems,
+      sessions: [
+        {
+          id: "sess-1",
+          label: "Host",
+          system: "sys-1",
+          kind: "printer",
+          ccsid: 939,
+          device: "PRT01",
+          printer_options: { font: "courier" },
+        },
+      ],
+    };
+    const vtDoc: Rs5250Document = {
+      version: 1,
+      kind: "display",
+      label: "Host",
+      host: "ibmi.local",
+      port: 992,
+      security: "tls",
+      protocol: "vt",
+      ccsid: 939,
+      systemId: "sys-1",
+      sessionId: "sess-1",
+    };
+
+    const toVt = upsertSystemAndSession(existingPrinterConfig, vtDoc);
+    assert.equal(toVt.changed, true);
+    const vtSession = toVt.configuration.sessions[0] as Record<string, unknown>;
+    assert.equal(vtSession.kind, "vt");
+    assert.equal("printer_options" in vtSession, false);
+    assert.deepEqual(vtSession.display_options, {
+      protocol: "vt",
+      host_profile: "ibm_i",
+    });
+  });
+
   test("syncDocumentToServer uses shared scope with auto_signon when password is set and deletes credential when removed", async () => {
     const store: Record<"personal" | "shared", { version: number; configuration: SettingsConfiguration }> = {
       personal: { version: 1, configuration: { systems: [], sessions: [] } },

@@ -126,6 +126,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function jsonValuesEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, idx) => jsonValuesEqual(item, b[idx]));
+  }
+  if (isRecord(a) && isRecord(b)) {
+    const aKeys = Object.keys(a).filter((k) => a[k] !== undefined);
+    const bKeys = Object.keys(b).filter((k) => b[k] !== undefined);
+    if (aKeys.length !== bKeys.length) return false;
+    return aKeys.every(
+      (k) => Object.prototype.hasOwnProperty.call(b, k) && jsonValuesEqual(a[k], b[k])
+    );
+  }
+  return false;
+}
+
 function asSession(value: unknown): SettingsSession | null {
   if (!isRecord(value)) return null;
   if (
@@ -262,12 +278,26 @@ export function upsertSystemAndSession(
         ccsid: targetCcsid,
         device: targetDevice,
       };
+      if (existing.kind !== sessionKind) {
+        delete updated.display_options;
+        delete updated.printer_options;
+      }
+      if (sessionKind === "vt" && (targetCcsid !== null || targetDevice !== null)) {
+        const existingVtOptions = isRecord(updated.display_options) ? updated.display_options : {};
+        updated.display_options = {
+          ...existingVtOptions,
+          protocol: "vt",
+          host_profile: "ibm_i",
+        };
+      }
       if (
         existing.label !== updated.label ||
         existing.system !== updated.system ||
         existing.kind !== updated.kind ||
         (existing.ccsid ?? null) !== updated.ccsid ||
-        (existing.device ?? null) !== updated.device
+        (existing.device ?? null) !== updated.device ||
+        !jsonValuesEqual(existing.display_options, updated.display_options) ||
+        !jsonValuesEqual(existing.printer_options, updated.printer_options)
       ) {
         sessions[sessionIndex] = updated;
         changed = true;
@@ -291,6 +321,9 @@ export function upsertSystemAndSession(
         kind: sessionKind,
         ccsid: targetCcsid,
         device: targetDevice,
+        ...(sessionKind === "vt" && (targetCcsid !== null || targetDevice !== null)
+          ? { display_options: { protocol: "vt", host_profile: "ibm_i" } }
+          : {}),
       };
       sessions.push(created);
       sessionId = created.id;

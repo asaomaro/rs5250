@@ -257,6 +257,7 @@ impl Report {
                     }
                 };
                 let ((artifact, pdf), (auto_pdf, auto_print)) = tokio::join!(html_fut, auto_fut);
+                let pdf = if artifact.is_some() { pdf } else { None };
                 let retained = artifact.is_some().then_some(shared_pages);
                 (
                     Format::Scs,
@@ -320,7 +321,7 @@ impl Report {
     }
 
     pub(super) fn bytes(&self) -> usize {
-        self.artifact.as_ref().map_or(0, Bytes::len)
+        self.artifact.as_ref().map_or(0, Bytes::len) + self.pdf.as_ref().map_or(0, Bytes::len)
     }
 }
 
