@@ -129,6 +129,7 @@ struct PollConfig {
     library: String,
     name: String,
     ccsid: u32,
+    base64: bool,
     only_inquiry: bool,
     include_existing: bool,
     interval_ms: u64,
@@ -343,6 +344,11 @@ impl Registry {
         ) {
             (Some(host), Some(user), Some(password)) if !name.is_empty() => {
                 let ccsid = resolve_ccsid(req.ccsid, req.encoding.as_deref(), system_ccsid);
+                let base64 = req
+                    .encoding
+                    .as_deref()
+                    .map(|s| s.trim().eq_ignore_ascii_case("base64"))
+                    .unwrap_or(false);
                 Some(PollConfig {
                     host,
                     port: req.port,
@@ -354,6 +360,7 @@ impl Registry {
                     library: library.clone(),
                     name: name.clone(),
                     ccsid,
+                    base64,
                     only_inquiry: req.only_inquiry.unwrap_or(false),
                     include_existing: req.include_existing.unwrap_or(false),
                     interval_ms,
@@ -782,6 +789,31 @@ fn decode_dtaq_text(bytes: &[u8], ccsid: u32) -> Option<String> {
     std::str::from_utf8(bytes).ok().map(str::to_owned)
 }
 
+/// Standard RFC 4648 base64 encoder for raw DTAQ entry payloads.
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = chunk.get(1).copied().unwrap_or(0);
+        let b2 = chunk.get(2).copied().unwrap_or(0);
+        let n = (u32::from(b0) << 16) | (u32::from(b1) << 8) | u32::from(b2);
+        out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((n >> 6) & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(n & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
 async fn poll_dtaq_once(
     registry: &Registry,
     id: &str,
@@ -803,9 +835,13 @@ async fn poll_dtaq_once(
     let _ = dtaq.close().await;
     if let DataQueueRead::Entry(entry) = read {
         let body = entry.expose_body();
-        let summary = match decode_dtaq_text(body, config.ccsid) {
-            Some(text) => text.trim_end().to_owned(),
-            None => format!("binary entry ({} bytes)", body.len()),
+        let summary = if config.base64 {
+            encode_base64(body)
+        } else {
+            match decode_dtaq_text(body, config.ccsid) {
+                Some(text) => text.trim_end().to_owned(),
+                None => format!("binary entry ({} bytes)", body.len()),
+            }
         };
         let sender = entry.expose_sender().and_then(|raw| {
             decode_dtaq_text(raw, config.ccsid)
@@ -2104,6 +2140,64 @@ mod tests {
                 );
                 fail_srv.await.unwrap();
             });
+    }
+
+    #[test]
+    fn encode_base64_and_poll_config_flag_support_base64_encoding() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"f"), "Zg==");
+        assert_eq!(encode_base64(b"fo"), "Zm8=");
+        assert_eq!(encode_base64(b"foo"), "Zm9v");
+        assert_eq!(encode_base64(&[0xC1, 0xC2, 0xC3]), "wcLD");
+
+        let reg = Arc::new(Registry::default());
+        let (_row, cfg) = reg
+            .create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    host: Some("127.0.0.1".into()),
+                    user: Some("USER1".into()),
+                    password: Some("SECRET".into()),
+                    library: "QGPL".into(),
+                    name: "MYDTAQ".into(),
+                    encoding: Some(" BASE64 ".into()),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        assert!(cfg.unwrap().base64);
+
+        let (_row2, cfg2) = reg
+            .create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    host: Some("127.0.0.1".into()),
+                    user: Some("USER1".into()),
+                    password: Some("SECRET".into()),
+                    library: "QGPL".into(),
+                    name: "MYDTAQ2".into(),
+                    encoding: Some("utf-8".into()),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        assert!(!cfg2.unwrap().base64);
     }
 
     #[test]

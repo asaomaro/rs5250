@@ -25,6 +25,7 @@ import { moveCursor, fieldAt, fieldAtCaret, caretInField, roundToDbcsLead, nextW
 import {
   sendKey,
   sendNativeReset,
+  awaitPendingReset,
   sendNativeSysReqOpen,
   selectGuiChoice,
   submitGuiSelection,
@@ -412,12 +413,16 @@ function indexAfterLeaving(flds: readonly { continued?: string }[], cur: number)
 }
 
 async function onGuiSelect(fieldId: number, choiceIndex: number, selected: boolean): Promise<void> {
-  if (pendingReset) await pendingReset;
-  selectGuiChoice(props.sessionId, fieldId, choiceIndex, selected);
+  const sid = props.sessionId;
+  await awaitPendingReset(sid);
+  if (props.sessionId !== sid) return;
+  selectGuiChoice(sid, fieldId, choiceIndex, selected);
 }
 async function onGuiSubmit(fieldId: number): Promise<void> {
-  if (pendingReset) await pendingReset;
-  submitGuiSelection(props.sessionId, fieldId, cursor.value);
+  const sid = props.sessionId;
+  await awaitPendingReset(sid);
+  if (props.sessionId !== sid) return;
+  submitGuiSelection(sid, fieldId, cursor.value);
 }
 // 新しいホスト画面が来たらユーザーのカーソル上書きをリセットする
 watch(snapshot, (snap) => {
@@ -869,12 +874,14 @@ async function onAid(key: AidKey): Promise<void> {
   // ボタン経由（マウス）ではペインの keydown を通らずローカル通知が残る。残したままだと
   // 応答が無かったときのサーバー発の通知（effectiveNotice）を覆い隠すので、ここで消す。
   // **AID はエラー状態も抜ける**（ACS `PS5250.processAIDCode` → `clearErrorMode`）
+  const sid = props.sessionId;
   await exitErrorMode();
-  if (pendingReset) await pendingReset;
+  await awaitPendingReset(sid);
+  if (props.sessionId !== sid) return;
   clearNotice();
   if (key === "SysReq") {
     if (!is5250.value) {
-      focusMandatoryViolation(sendKey(props.sessionId, "SysReq", cursor.value));
+      focusMandatoryViolation(sendKey(sid, "SysReq", cursor.value));
       return;
     }
     openSysReqLine();
@@ -882,7 +889,7 @@ async function onAid(key: AidKey): Promise<void> {
   }
   // **行を出している間の、実行キー以外の AID は操作員エラー 0006 にして送らない**（ACS `processAIDCode` は行を閉じてエラーにする。ホイールから届く）
   if (sysReqOpen.value) return onSysReqKeyInvalid();
-  focusMandatoryViolation(sendKey(props.sessionId, key, cursor.value));
+  focusMandatoryViolation(sendKey(sid, key, cursor.value));
 }
 
 /**
@@ -922,7 +929,7 @@ function closeSysReqLine(notify: boolean): void {
   sysReqOpen.value = false;
   const st = state.value;
   const client = st?.client;
-  if (notify && st && client?.kind === 'native' && st.nativeView?.sysreq) { void runNativeReset(st.sessionId); return; }
+  if (notify && st && client?.kind === 'native' && st.nativeView?.sysreq) { void sendNativeReset(st.sessionId); return; }
   if (notify && client?.kind === 'websocket') client.send({ type: "sysreq-line", open: false });
 }
 
@@ -1104,19 +1111,9 @@ function clearNotice(): void {
   notice.value = "";
   errorMode.value = false;
 }
-let pendingReset: Promise<void> | null = null;
-function runNativeReset(sessionId: string): Promise<void> {
-  if (!pendingReset) {
-    const p = sendNativeReset(sessionId).finally(() => {
-      if (pendingReset === p) pendingReset = null;
-    });
-    pendingReset = p;
-  }
-  return pendingReset;
-}
-
 /** エラー状態を抜ける（挿入モードには触れない。解けるのはエラーに入ったとき＝`showNotice`） */
 async function exitErrorMode(): Promise<void> {
+  const sid = props.sessionId;
   if (errorMode.value) clearNotice();
   // **ホストのエラーだったら、メッセージ行を元に戻す**（ACS `clearErrorMode` → `restoreMsgLinePosition`。
   // 実機でも矢印・Tab で抜けると最下行のメッセージが消えた。`20260921-host-error-mode`）
@@ -1124,14 +1121,14 @@ async function exitErrorMode(): Promise<void> {
   if (hostErrorActive.value && st && seq !== undefined) {
     st.hostErrorDismissedSeq = seq;
     if (st.client.kind === 'native') {
-      await runNativeReset(st.sessionId);
+      await sendNativeReset(st.sessionId);
       return;
     }
     // **セッションにも伝える**——ACS はエラーのメッセージの間ホストの WTD を止めて待ち、抜けてから流す（`checkContention`。
     // `20260927-host-error-hold`）。伝えないと止めた画面が流れない。AID で抜けるときも、キーより先にこれが届く（同じ WebSocket の順）
     if (st.client.kind === 'websocket') st.client.send({ type: "dismiss-host-error", seq });
-  } else if (pendingReset) {
-    await pendingReset;
+  } else {
+    await awaitPendingReset(sid);
   }
 }
 /**
@@ -1236,9 +1233,11 @@ const messageArea = computed(() => {
  *  後者も `busy` / `keyboardLocked` のプロテクトに乗せたいので、同じ入口へ合流させている。 */
 async function onFkeyAid(key: AidKey): Promise<void> {
   if (inputBlocked.value || snapshot.value?.keyboardLocked) return;
+  const sid = props.sessionId;
   emit("focus");
-  if (pendingReset) await pendingReset;
-  focusMandatoryViolation(sendKey(props.sessionId, key, cursor.value));
+  await awaitPendingReset(sid);
+  if (props.sessionId !== sid) return;
+  focusMandatoryViolation(sendKey(sid, key, cursor.value));
 }
 
 /**
@@ -1423,7 +1422,7 @@ function resetKey(): void {
     st.client.kind === "native" &&
     (st.meta?.terminal === "3270" || st.nativeView?.error_message || st.nativeView?.sysreq)
   ) {
-    void runNativeReset(st.sessionId);
+    void sendNativeReset(st.sessionId);
   }
 }
 
@@ -1757,23 +1756,27 @@ function onWheel(ev: WheelEvent): void {
 }
 
 async function onGuiScrollbarClick(barId: number, offset: number): Promise<void> {
-  if (pendingReset) await pendingReset;
+  const sid = props.sessionId;
+  await awaitPendingReset(sid);
+  if (props.sessionId !== sid) return;
   const view = state.value?.nativeView;
   if (!view) return;
   if (barId < view.scrollbars.length) {
-    sendNativeScrollbarClick(props.sessionId, barId, offset);
+    sendNativeScrollbarClick(sid, barId, offset);
   } else {
-    sendNativeScrollChoice(props.sessionId, barId - view.scrollbars.length, offset);
+    sendNativeScrollChoice(sid, barId - view.scrollbars.length, offset);
   }
 }
 
 async function onGuiScrollbarDrag(barId: number, from: number, to: number): Promise<void> {
-  if (pendingReset) await pendingReset;
+  const sid = props.sessionId;
+  await awaitPendingReset(sid);
+  if (props.sessionId !== sid) return;
   const view = state.value?.nativeView;
   if (!view) return;
   const attached = barId >= view.scrollbars.length;
   const index = attached ? barId - view.scrollbars.length : barId;
-  sendNativeScrollbarDrag(props.sessionId, index, attached, from, to);
+  sendNativeScrollbarDrag(sid, index, attached, from, to);
 }
 
 async function onGuiPointer(
@@ -1783,8 +1786,10 @@ async function onGuiPointer(
   phase: "press" | "click" | "double_click",
   shifted: boolean,
 ): Promise<void> {
-  if (pendingReset) await pendingReset;
-  sendNativePointer(props.sessionId, row, column, button, phase, shifted);
+  const sid = props.sessionId;
+  await awaitPendingReset(sid);
+  if (props.sessionId !== sid) return;
+  sendNativePointer(sid, row, column, button, phase, shifted);
 }
 
 function onOpenAssociatedPrinter(): void {
@@ -1916,6 +1921,7 @@ function onOpenAssociatedPrinter(): void {
       :log-open="logOpen"
       @toggle-log="logOpen = !logOpen"
       :sys-req-open="sysReqOpen"
+      @aid="onAid"
       @sysreq="onAid('SysReq')"
       @sysreq-key-invalid="onSysReqKeyInvalid"
       @combo="onPaletteKey"

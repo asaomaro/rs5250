@@ -3,7 +3,6 @@ import { computed, ref, watch } from "vue";
 import type { MandatoryFinding } from "@ts5250/tn5250/edit/mandatoryCheck";
 import type { AidKey } from "@ts5250/tn5250";
 import type { SessionState } from "../stores/sessions.js";
-import { sendKey } from "../session-controller.js";
 import { fieldAt } from "../composables/useCursor.js";
 import { MSG_RECONNECT_RETRY } from "../composables/opMessages.js";
 import MessageQuickView from "./MessageQuickView.vue";
@@ -28,6 +27,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: "toggle-log"): void;
+  (e: "aid", key: AidKey): void;
   (e: "sysreq"): void;
   /** SysReq の行を出している間に AID のボタンが押された（ペインが行を閉じて 0006 にする） */
   (e: "sysreq-key-invalid"): void;
@@ -107,10 +107,7 @@ function press(k: AidKey): void {
     emit("sysreq-key-invalid");
     return;
   }
-  // **ペインのカーソル（利用者が動かした位置）で送る**。`state.cursor` はホストが最後に置いた位置で、
-  // 動かした後に押すと違う位置をホストへ返し、AID の前の検査（カーソル下の欄の MF 等）も別の欄を見る
-  const hit = sendKey(props.state.sessionId, k, props.cursor ?? props.state.cursor);
-  if (hit) emit("violation", hit);
+  emit("aid", k);
 }
 
 /**

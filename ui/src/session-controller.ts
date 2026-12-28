@@ -474,14 +474,24 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
   }
 }
 
+const pendingResets = new Map<string, Promise<void>>();
+
+/** Await any in-flight native Reset for the given session before issuing subsequent input. */
+export async function awaitPendingReset(sessionId: string): Promise<void> {
+  const pending = pendingResets.get(sessionId);
+  if (pending) await pending;
+}
+
 /** Send native Reset to clear host error_mode, insert mode, or an open SysReq overlay. */
-export async function sendNativeReset(sessionId: string): Promise<void> {
+export function sendNativeReset(sessionId: string): Promise<void> {
+  const existing = pendingResets.get(sessionId);
+  if (existing) return existing;
   const state = sessionsStore.get(sessionId);
-  if (!state || state.client.kind !== "native") return;
+  if (!state || state.client.kind !== "native") return Promise.resolve();
   const wasSysReq = state.nativeView?.sysreq === true;
   const expectedLayout = wasSysReq ? preSysReqLayout.get(sessionId) : undefined;
   if (wasSysReq) preSysReqLayout.delete(sessionId);
-  await sendNativeActionPreservingEdits(
+  const p = sendNativeActionPreservingEdits(
     state,
     {type: "key", key: "reset"},
     false,
@@ -491,7 +501,13 @@ export async function sendNativeReset(sessionId: string): Promise<void> {
           expectedLayout !== undefined &&
           matchesFieldLayout(expectedLayout, live.nativeView)
       : undefined,
-  );
+  )
+    .then(() => undefined)
+    .finally(() => {
+      if (pendingResets.get(sessionId) === p) pendingResets.delete(sessionId);
+    });
+  pendingResets.set(sessionId, p);
+  return p;
 }
 
 /** Send native AcknowledgeMessage to release a held message continuation. */
@@ -553,25 +569,28 @@ async function sendNativeSysReqSubmit(state: SessionState, text: string): Promis
 async function sendNativeKey(state: SessionState, key: AidKey, cursor: {row: number; col: number}, carryFields: boolean, sysReqText?: string): Promise<void> {
   const client = state.client;
   if (client.kind !== "native") return;
-  if (state.meta?.terminal === "3270") {
-    await sendNative3270Key(state, key, cursor, carryFields);
+  await awaitPendingReset(state.sessionId);
+  const live = sessionsStore.get(state.sessionId);
+  if (!live || live.client !== client) return;
+  if (live.meta?.terminal === "3270") {
+    await sendNative3270Key(live, key, cursor, carryFields);
     return;
   }
-  const view = state.nativeView;
+  const view = live.nativeView;
   if (!view) return;
   if (sysReqText !== undefined) {
-    await sendNativeSysReqSubmit(state, sysReqText);
+    await sendNativeSysReqSubmit(live, sysReqText);
     return;
   }
   if (view.sysreq) {
-    if (key === "SysReq") { await sendNativeAction(state, {type: "aid", key: "Enter"}, false); return; }
-    state.notice = MSG_NATIVE_UNAVAILABLE;
+    if (key === "SysReq") { await sendNativeAction(live, {type: "aid", key: "Enter"}, false); return; }
+    live.notice = MSG_NATIVE_UNAVAILABLE;
     return;
   }
   let action: ReturnType<typeof nativeDraft>;
-  try { action = nativeDraft(state, key, cursor, carryFields); }
-  catch { state.notice = MSG_NATIVE_UNAVAILABLE; return; }
-  await sendNativeAction(state, action, !isFlagKey(key));
+  try { action = nativeDraft(live, key, cursor, carryFields); }
+  catch { live.notice = MSG_NATIVE_UNAVAILABLE; return; }
+  await sendNativeAction(live, action, !isFlagKey(key));
 }
 
 /** 通信中フラグを設定。busy 中は入力プロテクト、0.5 秒超でローディング表示 */
@@ -2058,6 +2077,7 @@ export function closeSession(sessionId: string): void {
   }
   pendingGuiActivate.delete(sessionId);
   preSysReqLayout.delete(sessionId);
+  pendingResets.delete(sessionId);
   if (s.client.kind === "native" || s.client.kind === "native-printer") { retireNativeSession(sessionId); return; }
   else { s.client.send({ type: "close" }); s.client.close(); }
   sessionsStore.remove(sessionId);
