@@ -21,6 +21,7 @@ interface NativePrinterItem {
   device?: string;
   state?: string;
   jobs?: unknown[] | number;
+  evicted_jobs?: number;
   error?: string;
   failure?: string | null;
   service?: boolean;
@@ -106,10 +107,11 @@ function normalizePrinter(raw: NativePrinterItem, index: number): PrinterRow {
   const name = raw.label ?? raw.name ?? raw.device ?? ref;
   const error = raw.error ?? (raw.failure ?? undefined);
   const held = raw.held === true || (raw.state ?? "").toLowerCase() === "waiting_for_output";
+  const evicted = typeof raw.evicted_jobs === "number" && raw.evicted_jobs > 0 ? raw.evicted_jobs : 0;
   const jobsCount = Array.isArray(raw.jobs)
-    ? raw.jobs.length
+    ? raw.jobs.length + evicted
     : typeof raw.jobs === "number"
-      ? raw.jobs
+      ? raw.jobs + evicted
       : raw.receivedTotal;
   return {
     ref,
@@ -207,13 +209,21 @@ export const servicesStore = reactive({
 
       for (const saved of savedPrinters) {
         const parsed = parseSettingsRef(saved.ref);
-        const matchIdx = printerItems.findIndex((item, idx) => {
+        const matchesSaved = (item: NativePrinterItem, idx: number): boolean => {
           if (matchedRunning.has(idx)) return false;
           if (item.ref === saved.ref || item.session_ref === saved.ref) return true;
           if (parsed && item.session === parsed.id) return true;
           if (item.label !== undefined && item.label === saved.name) return true;
           return false;
-        });
+        };
+        const isActive = (item: NativePrinterItem): boolean => {
+          const st = toServiceState(item.state);
+          return st === "listening" || st === "reconnecting";
+        };
+        let matchIdx = printerItems.findIndex((item, idx) => matchesSaved(item, idx) && isActive(item));
+        if (matchIdx < 0) {
+          matchIdx = printerItems.findIndex((item, idx) => matchesSaved(item, idx));
+        }
         const hasOutput = saved.hasOutput ?? Boolean(saved.printer?.autoPdfDir || saved.printer?.autoPrint);
         if (matchIdx >= 0) {
           matchedRunning.add(matchIdx);
