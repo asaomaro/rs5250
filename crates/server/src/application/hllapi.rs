@@ -1538,22 +1538,7 @@ async fn dispatch(
             let Some(screen) = current_screen(&entry) else {
                 return HllapiResponse::code(HRC_NOT_CONNECTED);
             };
-            let total = screen.rows * screen.cols;
-            if req.pos < 1 || (req.pos as usize) > total {
-                return HllapiResponse::code(HRC_PARAMETER_ERROR);
-            }
-            let zero = (req.pos - 1) as usize;
-            let fields = screen.fields();
-            let Some(field) = fields.iter().copied().find(|f| f.contains(zero, total)) else {
-                return HllapiResponse::code(HRC_NO_FIELD);
-            };
-            // Uses masked screen characters only — non-display fields are blank spaces.
-            let mut field_chars = extract_field_chars_range(&screen.chars, field.start, field.len);
-            if req.length > 0 && (req.length as usize) < field_chars.len() {
-                field_chars.truncate(req.length as usize);
-            }
-            let text = cells_to_string(&field_chars);
-            HllapiResponse::bytes(text.as_bytes())
+            copy_field_to_str(&screen, req.pos, req.length)
         }
         HF_SEND_KEY => {
             let Some((ps, conn)) = active_connection(&api.hllapi, owner_key) else {
@@ -2099,6 +2084,26 @@ fn b64_val(byte: u8) -> Option<u8> {
     }
 }
 
+fn copy_field_to_str(screen: &ScreenView, pos: i32, length: i32) -> HllapiResponse {
+    let total = screen.rows * screen.cols;
+    if pos < 1 || (pos as usize) > total {
+        return HllapiResponse::code(HRC_PARAMETER_ERROR);
+    }
+    let zero = (pos - 1) as usize;
+    let fields = screen.fields();
+    let Some(field) = fields.iter().copied().find(|f| f.contains(zero, total)) else {
+        return HllapiResponse::code(HRC_NO_FIELD);
+    };
+    // Uses masked screen characters only — non-display fields are blank spaces.
+    let mut field_chars = extract_field_chars_range(&screen.chars, field.start, field.len);
+    let truncated = length > 0 && (length as usize) < field_chars.len();
+    if truncated {
+        field_chars.truncate(length as usize);
+    }
+    let text = cells_to_string(&field_chars);
+    HllapiResponse::code_bytes(if truncated { HRC_TRUNCATED } else { HRC_OK }, text.as_bytes())
+}
+
 fn b64_decode(input: &str) -> Option<Vec<u8>> {
     let bytes = input.as_bytes();
     if bytes.is_empty() {
@@ -2589,5 +2594,50 @@ mod tests {
         assert_eq!(actions.len(), 8);
         assert!(parse_send_keys_3270("@AZ").is_none());
         assert!(parse_send_keys_3270("@A@Z").is_none());
+    }
+
+    #[test]
+    fn copy_field_to_str_returns_hrc_truncated_when_length_is_shorter_than_field() {
+        let frame = serde_json::json!({
+            "version": "1",
+            "rows": 1,
+            "cols": 8,
+            "cursor": 1,
+            "locked": false,
+            "insert": false,
+            "cells": [
+                [null, 1, null, null, (1 << 9) | (1 << 7)],
+                ["A", 1, null, null, 1 << 7],
+                ["B", 1, null, null, 1 << 7],
+                ["C", 1, null, null, 1 << 7],
+                ["D", 1, null, null, 1 << 7],
+                ["E", 1, null, null, 1 << 7],
+                [" ", 1, null, null, 1 << 7],
+                [" ", 1, null, null, 1 << 7]
+            ]
+        });
+        let screen = extract_tn3270_screen(&frame).expect("tn3270 screen");
+
+        // Field is positions 1..8 (length 7: "ABCDE  "). Requesting 3 chars truncates and returns HRC_TRUNCATED.
+        let truncated = copy_field_to_str(&screen, 2, 3);
+        assert_eq!(truncated.rc, HRC_TRUNCATED);
+        assert_eq!(truncated.length, Some(3));
+        assert_eq!(
+            b64_decode(truncated.data_b64.as_deref().unwrap()).unwrap(),
+            b"ABC"
+        );
+
+        // Requesting full length (7) or 0 returns HRC_OK with full field content.
+        let full = copy_field_to_str(&screen, 2, 7);
+        assert_eq!(full.rc, HRC_OK);
+        assert_eq!(full.length, Some(7));
+        assert_eq!(
+            b64_decode(full.data_b64.as_deref().unwrap()).unwrap(),
+            b"ABCDE  "
+        );
+
+        let all = copy_field_to_str(&screen, 2, 0);
+        assert_eq!(all.rc, HRC_OK);
+        assert_eq!(all.length, Some(7));
     }
 }

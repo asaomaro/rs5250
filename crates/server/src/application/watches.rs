@@ -128,7 +128,8 @@ struct PollConfig {
     kind: WatchKind,
     library: String,
     name: String,
-    ccsid: u32,
+    name_ccsid: u32,
+    decode_ccsid: u32,
     base64: bool,
     only_inquiry: bool,
     include_existing: bool,
@@ -354,7 +355,10 @@ impl Registry {
             effective_password,
         ) {
             (Some(host), Some(user), Some(password)) if !name.is_empty() => {
-                let ccsid = resolve_ccsid(req.ccsid, req.encoding.as_deref(), system_ccsid);
+                let decode_ccsid = resolve_ccsid(req.ccsid, req.encoding.as_deref(), system_ccsid);
+                let name_ccsid = system_ccsid
+                    .filter(|&c| DataQueueOptions::new(c).is_ok())
+                    .unwrap_or(DEFAULT_DTAQ_CCSID);
                 let base64 = req
                     .encoding
                     .as_deref()
@@ -370,7 +374,8 @@ impl Registry {
                     kind: req.kind,
                     library: library.clone(),
                     name: name.clone(),
-                    ccsid,
+                    name_ccsid,
+                    decode_ccsid,
                     base64,
                     only_inquiry: req.only_inquiry.unwrap_or(false),
                     include_existing: req.include_existing.unwrap_or(false),
@@ -669,7 +674,9 @@ async fn run_poller(registry: Arc<Registry>, id: String, config: PollConfig) {
                     return;
                 }
             };
-            let opts = match DataQueueOptions::new(config.ccsid).and_then(|o| o.with_timeout(timeout)) {
+            let opts =
+                match DataQueueOptions::new(config.name_ccsid).and_then(|o| o.with_timeout(timeout))
+                {
                 Ok(o) => o,
                 Err(_) => {
                     registry.set_state(&id, "error");
@@ -849,15 +856,15 @@ async fn poll_dtaq_once(
         let summary = if config.base64 {
             encode_base64(body)
         } else {
-            match decode_dtaq_text(body, config.ccsid) {
+            match decode_dtaq_text(body, config.decode_ccsid) {
                 Some(text) => text.trim_end().to_owned(),
                 None => format!("binary entry ({} bytes)", body.len()),
             }
         };
         let sender = entry.expose_sender().and_then(|raw| {
-            decode_dtaq_text(raw, config.ccsid)
+            decode_dtaq_text(raw, config.name_ccsid)
                 .or_else(|| {
-                    (config.ccsid != DEFAULT_DTAQ_CCSID)
+                    (config.name_ccsid != DEFAULT_DTAQ_CCSID)
                         .then(|| decode_dtaq_text(raw, DEFAULT_DTAQ_CCSID))
                         .flatten()
                 })
@@ -880,6 +887,11 @@ async fn poll_dtaq_once(
         }
     }
     Ok(())
+}
+
+fn fresh_cleanup_deadline(timeout: Duration) -> Deadline {
+    let clamped = timeout.clamp(Duration::from_millis(1), Duration::from_secs(5));
+    Deadline::after(clamped).expect("clamped cleanup duration is within valid Deadline bounds")
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -914,8 +926,6 @@ async fn poll_msgq_once(
         DatabaseOptions::new(SQL_CCSID, DatabaseLimits::default(), CommitmentControl::None)
             .map_err(|_| ())?;
     let deadline = Deadline::after(timeout).map_err(|_| ())?;
-    let cleanup_deadline =
-        Deadline::after(timeout.min(Duration::from_secs(5))).map_err(|_| ())?;
     let mut db = Database::open(conn, db_opts, deadline)
         .await
         .map_err(|_| ())?;
@@ -930,8 +940,9 @@ async fn poll_msgq_once(
     let exec = match exec_res {
         Ok(exec) => exec,
         Err(()) => {
-            let _ = db.close_statement(&stmt, cleanup_deadline).await;
-            let _ = db.close(cleanup_deadline).await;
+            let cleanup = fresh_cleanup_deadline(timeout);
+            let _ = db.close_statement(&stmt, cleanup).await;
+            let _ = db.close(cleanup).await;
             return Err(());
         }
     };
@@ -992,10 +1003,11 @@ async fn poll_msgq_once(
                 break;
             }
         }
-        let _ = db.close_result(result, cleanup_deadline).await;
+        let _ = db.close_result(result, fresh_cleanup_deadline(timeout)).await;
     }
-    let _ = db.close_statement(&stmt, cleanup_deadline).await;
-    let _ = db.close(cleanup_deadline).await;
+    let cleanup = fresh_cleanup_deadline(timeout);
+    let _ = db.close_statement(&stmt, cleanup).await;
+    let _ = db.close(cleanup).await;
 
     if !seed_only {
         for (summary, sender, message) in new_entries.into_iter().rev() {
@@ -2349,5 +2361,95 @@ mod tests {
         );
         assert_eq!(resolve_msgq_watch_target("*INVALID", "QSYSOPR"), None);
         assert_eq!(resolve_msgq_watch_target("QSYS", "*INVALID"), None);
+    }
+
+    #[test]
+    fn utf8_watch_separates_ebcdic_name_ccsid_from_utf8_decode_ccsid() {
+        let reg = Arc::new(Registry::default());
+
+        // encoding: "utf-8" with no system_ccsid -> name_ccsid falls back to 37 (valid for DataQueueOptions),
+        // decode_ccsid is 1208.
+        let (_row, cfg) = reg
+            .create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    host: Some("127.0.0.1".into()),
+                    user: Some("USER1".into()),
+                    password: Some("SECRET".into()),
+                    library: "QGPL".into(),
+                    name: "UTF8Q".into(),
+                    encoding: Some("utf-8".into()),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        let cfg = cfg.expect("poll config");
+        assert_eq!(cfg.decode_ccsid, 1208);
+        assert_eq!(cfg.name_ccsid, DEFAULT_DTAQ_CCSID);
+        assert!(DataQueueOptions::new(cfg.name_ccsid).is_ok());
+
+        // Explicit ccsid: 1208 with EBCDIC system_ccsid (5035) -> name_ccsid uses 5035, decode_ccsid is 1208.
+        let (_row2, cfg2) = reg
+            .create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    host: Some("127.0.0.1".into()),
+                    user: Some("USER1".into()),
+                    password: Some("SECRET".into()),
+                    library: "QGPL".into(),
+                    name: "UTF8Q2".into(),
+                    ccsid: Some(1208),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                Some(5035),
+                None,
+                None,
+            )
+            .unwrap();
+        let cfg2 = cfg2.expect("poll config");
+        assert_eq!(cfg2.decode_ccsid, 1208);
+        assert_eq!(cfg2.name_ccsid, 5035);
+        assert!(DataQueueOptions::new(cfg2.name_ccsid).is_ok());
+
+        // Non-EBCDIC system_ccsid (1208) is rejected by DataQueueOptions and falls back to DEFAULT_DTAQ_CCSID.
+        let (_row3, cfg3) = reg
+            .create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    host: Some("127.0.0.1".into()),
+                    user: Some("USER1".into()),
+                    password: Some("SECRET".into()),
+                    library: "QGPL".into(),
+                    name: "UTF8Q3".into(),
+                    ccsid: Some(1208),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                Some(1208),
+                None,
+                None,
+            )
+            .unwrap();
+        let cfg3 = cfg3.expect("poll config");
+        assert_eq!(cfg3.decode_ccsid, 1208);
+        assert_eq!(cfg3.name_ccsid, DEFAULT_DTAQ_CCSID);
+        assert!(DataQueueOptions::new(cfg3.name_ccsid).is_ok());
     }
 }

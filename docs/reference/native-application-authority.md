@@ -10,10 +10,10 @@ Rust サーバーと Tauri デスクトップは同じ設定を使います。�
 IFS= read -r -s -p '管理者パスワード: ' ts5250_password
 printf '\n'
 printf '%s\n' "$ts5250_password" |
-  ./target/debug/ts5250-server account-init --state-dir ./state --user admin
+  ./target/debug/rs5250-server account-init --state-dir ./state --user admin
 unset ts5250_password
 
-./target/debug/ts5250-desktop --web-root ./ui/dist --state-dir ./state --accounts
+./target/debug/rs5250-desktop --web-root ./ui/dist --state-dir ./state --accounts
 ```
 
 ### Windows PowerShell
@@ -27,16 +27,16 @@ $state = Join-Path $env:LOCALAPPDATA 'ts5250-state'
   $secret = Read-Host '管理者パスワード' -AsSecureString
   try {
     [Net.NetworkCredential]::new('', $secret).Password |
-      .\target\debug\ts5250-server.exe account-init --state-dir $state --user admin
+      .\target\debug\rs5250-server.exe account-init --state-dir $state --user admin
   } finally {
     $secret.Dispose()
   }
 }
 
-.\target\debug\ts5250-desktop.exe --web-root .\ui\dist --state-dir $state --accounts
+.\target\debug\rs5250-desktop.exe --web-root .\ui\dist --state-dir $state --accounts
 ```
 
-ブラウザー単独で使う場合はデスクトップの代わりに `ts5250-server` を同じ引数で起動し、標準エラーに表示される待受け URL を開きます。`--port` でポートを固定できます。状態ディレクトリは Web 資産の外に置きます。初期化は既存のアカウント文書がある場合に拒否されます。パスワードは15文字以上かつ UTF-8 で1,024バイト以下です。
+ブラウザー単独で使う場合はデスクトップの代わりに `rs5250-server` を同じ引数で起動し、標準エラーに表示される待受け URL を開きます。`--port` でポートを固定できます。状態ディレクトリは Web 資産の外に置きます。初期化は既存のアカウント文書がある場合に拒否されます。パスワードは15文字以上かつ UTF-8 で1,024バイト以下です。
 
 ## アクセスと接続の API
 
@@ -122,25 +122,25 @@ LinuxではXvfbとWebKitGTKを利用します。VTのクリップボード試験
 ```bash
 cargo build --locked -p ts5250-server -p ts5250-desktop
 python3 -I scripts/native-authority-smoke.py
-python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop \
-  --account-server target/debug/ts5250-server
-python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop \
-  --account-server target/debug/ts5250-server --multiprotocol
-python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop \
-  --account-server target/debug/ts5250-server --printer --printer-io
-python3 scripts/terminal-webview-smoke.py --binary target/debug/ts5250-desktop \
-  --account-server target/debug/ts5250-server --associated-printer
+python3 scripts/terminal-webview-smoke.py --binary target/debug/rs5250-desktop \
+  --account-server target/debug/rs5250-server
+python3 scripts/terminal-webview-smoke.py --binary target/debug/rs5250-desktop \
+  --account-server target/debug/rs5250-server --multiprotocol
+python3 scripts/terminal-webview-smoke.py --binary target/debug/rs5250-desktop \
+  --account-server target/debug/rs5250-server --printer --printer-io
+python3 scripts/terminal-webview-smoke.py --binary target/debug/rs5250-desktop \
+  --account-server target/debug/rs5250-server --associated-printer
 ```
 
 Windowsではx64 MSVCの開発環境、WebView2、Pythonの `websocket-client` を使います。システムの印刷画面まで検証する場合は通常のデスクトップを表示します。ファイル取得までを検証する場合は `--printer-download-only` を使います。貼り付けはWebView2内の合成イベントで検証します。WindowsのOSクリップボードと日本語IMEの実操作は未確認です。
 
 ```powershell
 cargo build --locked -p ts5250-server -p ts5250-desktop
-python -I scripts/native-authority-smoke.py --binary .\target\debug\ts5250-server.exe
-python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.exe --account-server .\target\debug\ts5250-server.exe
-python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.exe --account-server .\target\debug\ts5250-server.exe --multiprotocol
-python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.exe --account-server .\target\debug\ts5250-server.exe --printer --printer-io
-python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.exe --account-server .\target\debug\ts5250-server.exe --associated-printer
+python -I scripts/native-authority-smoke.py --binary .\target\debug\rs5250-server.exe
+python scripts/terminal-webview-smoke.py --binary .\target\debug\rs5250-desktop.exe --account-server .\target\debug\rs5250-server.exe
+python scripts/terminal-webview-smoke.py --binary .\target\debug\rs5250-desktop.exe --account-server .\target\debug\rs5250-server.exe --multiprotocol
+python scripts/terminal-webview-smoke.py --binary .\target\debug\rs5250-desktop.exe --account-server .\target\debug\rs5250-server.exe --printer --printer-io
+python scripts/terminal-webview-smoke.py --binary .\target\debug\rs5250-desktop.exe --account-server .\target\debug\rs5250-server.exe --associated-printer
 ```
 
 関連帳票の試験は、表示とプリンターの二つの固定対向で `IBMASSOCPRT` の値、帳票の表示、端末への復帰と実際の入力、ログアウト時の消去と両回線の解放を確認します。Windowsでは表示入力のHTTP応答を保留するケースも試験します。関連付けによる実機プリンターの動作は専用装置での確認が必要です。
@@ -150,9 +150,9 @@ python scripts/terminal-webview-smoke.py --binary .\target\debug\ts5250-desktop.
 確認を許可された接続先を起動環境の `PUB400_HOST` に設定します。プローブは一時的なローカル設定からポート23へ平文で接続し、TN3270とVTの匿名の初期画面を各2回確認して切断します。ユーザー名、パスワード、操作キーは送信しません。一時設定は実行後に破棄し、標準出力は条件の成否とOS、プロトコル、試行番号だけを返します。
 
 ```bash
-python3 -I scripts/native-multiprotocol-live.py --binary target/debug/ts5250-server
+python3 -I scripts/native-multiprotocol-live.py --binary target/debug/rs5250-server
 ```
 
 ```powershell
-python -I scripts/native-multiprotocol-live.py --binary .\target\debug\ts5250-server.exe
+python -I scripts/native-multiprotocol-live.py --binary .\target\debug\rs5250-server.exe
 ```

@@ -93,7 +93,7 @@ const MAX_DELETE_DIRECTORIES: usize = 256;
 const MAX_ZIP_DIRECTORIES: usize = 128;
 const DEFAULT_SPOOL_RENDER_MAX_BYTES: usize = 256 * 1024;
 const MAX_SPOOL_RENDER_BYTES: usize = 512 * 1024;
-const DEFAULT_SPOOL_CCSID: u32 = 273;
+const DEFAULT_SPOOL_CCSID: u32 = 37;
 const MAX_PROGRAM_ARG_BYTES: usize = 64 * 1024;
 const MAX_SQL_CCSID: u16 = 1208;
 const SQL_EXTENDED_TEXT_THRESHOLD: usize = 2000;
@@ -2938,12 +2938,20 @@ fn summarize_dbmon_records(records: &[DbmonRecord]) -> (Vec<PlanSummaryView>, Ve
     (summaries, details)
 }
 
+fn fresh_cleanup_deadline(timeout: std::time::Duration) -> Deadline {
+    let clamped = timeout.clamp(
+        std::time::Duration::from_millis(1),
+        std::time::Duration::from_secs(5),
+    );
+    Deadline::after(clamped).expect("clamped cleanup duration is within valid Deadline bounds")
+}
+
 async fn fetch_dbmon_records(
     db: &mut Database,
     select_sql: SqlText,
     max_rows: usize,
     deadline: Deadline,
-    cleanup_deadline: Deadline,
+    timeout: std::time::Duration,
 ) -> Result<Vec<DbmonRecord>, HostApiError> {
     let mut records = Vec::new();
     let stmt = db.prepare(select_sql, StatementKind::Query, deadline).await?;
@@ -2957,7 +2965,9 @@ async fn fetch_dbmon_records(
     let exec = match exec_res {
         Ok(exec) => exec,
         Err(err) => {
-            let _ = db.close_statement(&stmt, cleanup_deadline).await;
+            let _ = db
+                .close_statement(&stmt, fresh_cleanup_deadline(timeout))
+                .await;
             return Err(err);
         }
     };
@@ -2977,8 +2987,9 @@ async fn fetch_dbmon_records(
             let batch = match batch_res {
                 Ok(b) => b,
                 Err(err) => {
-                    let _ = db.close_result(result, cleanup_deadline).await;
-                    let _ = db.close_statement(&stmt, cleanup_deadline).await;
+                    let cleanup = fresh_cleanup_deadline(timeout);
+                    let _ = db.close_result(result, cleanup).await;
+                    let _ = db.close_statement(&stmt, cleanup).await;
                     return Err(err);
                 }
             };
@@ -3012,9 +3023,13 @@ async fn fetch_dbmon_records(
                 break;
             }
         }
-        let _ = db.close_result(result, cleanup_deadline).await;
+        let _ = db
+            .close_result(result, fresh_cleanup_deadline(timeout))
+            .await;
     }
-    let _ = db.close_statement(&stmt, cleanup_deadline).await;
+    let _ = db
+        .close_statement(&stmt, fresh_cleanup_deadline(timeout))
+        .await;
     Ok(records)
 }
 
@@ -3131,9 +3146,6 @@ pub(in crate::application) async fn sql_plans(
                 DatabaseOptions::new(MAX_SQL_CCSID, DatabaseLimits::default(), CommitmentControl::None)
                     .map_err(|_| ApiError::BadRequest)?;
             let deadline = Deadline::after(timeout).map_err(|_| ApiError::BadRequest)?;
-            let cleanup_deadline =
-                Deadline::after(timeout.min(std::time::Duration::from_secs(5)))
-                    .map_err(|_| ApiError::BadRequest)?;
             let mut db = Database::open(conn, db_opts, deadline).await?;
 
             // Dump plan cache top-N into QTEMP.TS5250PC; detect insufficient authority cleanly.
@@ -3151,9 +3163,11 @@ pub(in crate::application) async fn sql_plans(
                     Err((is_auth, HostApiError::from(err)))
                 }
             };
-            let _ = db.close_statement(&dump_stmt, cleanup_deadline).await;
+            let _ = db
+                .close_statement(&dump_stmt, fresh_cleanup_deadline(timeout))
+                .await;
             if let Err((is_auth, api_err)) = dump_res {
-                let _ = db.close(cleanup_deadline).await;
+                let _ = db.close(fresh_cleanup_deadline(timeout)).await;
                 if is_auth {
                     return Ok(SqlPlansResponse {
                         status: "unavailable",
@@ -3167,18 +3181,18 @@ pub(in crate::application) async fn sql_plans(
             }
 
             let fetch_res =
-                fetch_dbmon_records(&mut db, select_sql, max_rows, deadline, cleanup_deadline)
-                    .await;
+                fetch_dbmon_records(&mut db, select_sql, max_rows, deadline, timeout).await;
+            let drop_cleanup = fresh_cleanup_deadline(timeout);
             if let Ok(drop_stmt) = db
-                .prepare(drop_sql, StatementKind::Change, cleanup_deadline)
+                .prepare(drop_sql, StatementKind::Change, drop_cleanup)
                 .await
             {
                 if let Ok(op) = db.start_execute(&drop_stmt, &[]) {
-                    let _ = op.run(cleanup_deadline).await;
+                    let _ = op.run(drop_cleanup).await;
                 }
-                let _ = db.close_statement(&drop_stmt, cleanup_deadline).await;
+                let _ = db.close_statement(&drop_stmt, drop_cleanup).await;
             }
-            let _ = db.close(cleanup_deadline).await;
+            let _ = db.close(fresh_cleanup_deadline(timeout)).await;
             let records = fetch_res?;
             let record_count = records.len();
             let (items, details) = summarize_dbmon_records(&records);
@@ -3257,9 +3271,6 @@ pub(in crate::application) async fn sql_explain(
                 DatabaseOptions::new(MAX_SQL_CCSID, DatabaseLimits::default(), CommitmentControl::None)
                     .map_err(|_| ApiError::BadRequest)?;
             let deadline = Deadline::after(timeout).map_err(|_| ApiError::BadRequest)?;
-            let cleanup_deadline =
-                Deadline::after(timeout.min(std::time::Duration::from_secs(5)))
-                    .map_err(|_| ApiError::BadRequest)?;
             let mut db = Database::open(conn, db_opts, deadline).await?;
 
             // Start self-job DBMON into QTEMP.TS5250EX.
@@ -3268,9 +3279,11 @@ pub(in crate::application) async fn sql_explain(
                 Ok(op) => op.run(deadline).await.map(|_| ()).map_err(|e| HostApiError::from(e.failure())),
                 Err(err) => Err(HostApiError::from(err)),
             };
-            let _ = db.close_statement(&start_stmt, cleanup_deadline).await;
+            let _ = db
+                .close_statement(&start_stmt, fresh_cleanup_deadline(timeout))
+                .await;
             if let Err(err) = start_res {
-                let _ = db.close(cleanup_deadline).await;
+                let _ = db.close(fresh_cleanup_deadline(timeout)).await;
                 return Err(err);
             }
 
@@ -3284,13 +3297,15 @@ pub(in crate::application) async fn sql_explain(
                     let err = match exec_res {
                         Ok(exec) => {
                             if let Some(res) = exec.current_result() {
-                                let _ = db.close_result(res, cleanup_deadline).await;
+                                let _ = db.close_result(res, fresh_cleanup_deadline(timeout)).await;
                             }
                             None
                         }
                         Err(err) => Some(err),
                     };
-                    let _ = db.close_statement(&stmt, cleanup_deadline).await;
+                    let _ = db
+                        .close_statement(&stmt, fresh_cleanup_deadline(timeout))
+                        .await;
                     err
                 }
                 Err(err) => Some(HostApiError::from(err)),
@@ -3301,31 +3316,34 @@ pub(in crate::application) async fn sql_explain(
                 if let Ok(op) = db.start_execute(&end_stmt, &[]) {
                     let _ = op.run(deadline).await;
                 }
-                let _ = db.close_statement(&end_stmt, cleanup_deadline).await;
+                let _ = db
+                    .close_statement(&end_stmt, fresh_cleanup_deadline(timeout))
+                    .await;
             }
 
             if let Some(err) = target_err {
-                if let Ok(drop_stmt) = db.prepare(drop_sql, StatementKind::Change, cleanup_deadline).await {
+                let drop_cleanup = fresh_cleanup_deadline(timeout);
+                if let Ok(drop_stmt) = db.prepare(drop_sql, StatementKind::Change, drop_cleanup).await {
                     if let Ok(op) = db.start_execute(&drop_stmt, &[]) {
-                        let _ = op.run(cleanup_deadline).await;
+                        let _ = op.run(drop_cleanup).await;
                     }
-                    let _ = db.close_statement(&drop_stmt, cleanup_deadline).await;
+                    let _ = db.close_statement(&drop_stmt, drop_cleanup).await;
                 }
-                let _ = db.close(cleanup_deadline).await;
+                let _ = db.close(fresh_cleanup_deadline(timeout)).await;
                 return Err(err);
             }
 
             // Read all monitor records from QTEMP.TS5250EX, drop the temp table, and select the target QQUCNT.
             let fetch_res =
-                fetch_dbmon_records(&mut db, select_sql, max_rows, deadline, cleanup_deadline)
-                    .await;
-            if let Ok(drop_stmt) = db.prepare(drop_sql, StatementKind::Change, cleanup_deadline).await {
+                fetch_dbmon_records(&mut db, select_sql, max_rows, deadline, timeout).await;
+            let drop_cleanup = fresh_cleanup_deadline(timeout);
+            if let Ok(drop_stmt) = db.prepare(drop_sql, StatementKind::Change, drop_cleanup).await {
                 if let Ok(op) = db.start_execute(&drop_stmt, &[]) {
-                    let _ = op.run(cleanup_deadline).await;
+                    let _ = op.run(drop_cleanup).await;
                 }
-                let _ = db.close_statement(&drop_stmt, cleanup_deadline).await;
+                let _ = db.close_statement(&drop_stmt, drop_cleanup).await;
             }
-            let _ = db.close(cleanup_deadline).await;
+            let _ = db.close(fresh_cleanup_deadline(timeout)).await;
             let records = fetch_res?;
 
             // Pick the non-zero QQUCNT with the highest number of plan records (skipping QQUCNT="0" and ENDDBMON).
@@ -3473,9 +3491,6 @@ pub(in crate::application) async fn list_members(
                 DatabaseOptions::new(MAX_SQL_CCSID, DatabaseLimits::default(), CommitmentControl::None)
                     .map_err(|_| ApiError::BadRequest)?;
             let deadline = Deadline::after(timeout).map_err(|_| ApiError::BadRequest)?;
-            let cleanup_deadline =
-                Deadline::after(timeout.min(std::time::Duration::from_secs(5)))
-                    .map_err(|_| ApiError::BadRequest)?;
             let mut db = Database::open(conn, db_opts, deadline).await?;
             let stmt = db.prepare(sql, StatementKind::Query, deadline).await?;
             let exec_res = match db.start_execute(&stmt, &[]) {
@@ -3488,8 +3503,9 @@ pub(in crate::application) async fn list_members(
             let exec = match exec_res {
                 Ok(exec) => exec,
                 Err(err) => {
-                    let _ = db.close_statement(&stmt, cleanup_deadline).await;
-                    let _ = db.close(cleanup_deadline).await;
+                    let cleanup = fresh_cleanup_deadline(timeout);
+                    let _ = db.close_statement(&stmt, cleanup).await;
+                    let _ = db.close(cleanup).await;
                     return Err(err);
                 }
             };
@@ -3510,9 +3526,10 @@ pub(in crate::application) async fn list_members(
                     let batch = match batch_res {
                         Ok(b) => b,
                         Err(err) => {
-                            let _ = db.close_result(result, cleanup_deadline).await;
-                            let _ = db.close_statement(&stmt, cleanup_deadline).await;
-                            let _ = db.close(cleanup_deadline).await;
+                            let cleanup = fresh_cleanup_deadline(timeout);
+                            let _ = db.close_result(result, cleanup).await;
+                            let _ = db.close_statement(&stmt, cleanup).await;
+                            let _ = db.close(cleanup).await;
                             return Err(err);
                         }
                     };
@@ -3529,10 +3546,13 @@ pub(in crate::application) async fn list_members(
                         break;
                     }
                 }
-                let _ = db.close_result(result, cleanup_deadline).await;
+                let _ = db
+                    .close_result(result, fresh_cleanup_deadline(timeout))
+                    .await;
             }
-            let _ = db.close_statement(&stmt, cleanup_deadline).await;
-            let _ = db.close(cleanup_deadline).await;
+            let cleanup = fresh_cleanup_deadline(timeout);
+            let _ = db.close_statement(&stmt, cleanup).await;
+            let _ = db.close(cleanup).await;
             Ok(ListMembersResponse {
                 library: lib.expose().to_owned(),
                 file: file.expose().to_owned(),
@@ -3930,9 +3950,6 @@ pub(in crate::application) async fn messages_list(
                 DatabaseOptions::new(MAX_SQL_CCSID, DatabaseLimits::default(), CommitmentControl::None)
                     .map_err(|_| ApiError::BadRequest)?;
             let deadline = Deadline::after(timeout).map_err(|_| ApiError::BadRequest)?;
-            let cleanup_deadline =
-                Deadline::after(timeout.min(std::time::Duration::from_secs(5)))
-                    .map_err(|_| ApiError::BadRequest)?;
             let mut db = Database::open(conn, db_opts, deadline).await?;
             let stmt = db.prepare(sql, StatementKind::Query, deadline).await?;
             let exec_res = match db.start_execute(&stmt, &[]) {
@@ -3942,8 +3959,9 @@ pub(in crate::application) async fn messages_list(
             let exec = match exec_res {
                 Ok(exec) => exec,
                 Err(err) => {
-                    let _ = db.close_statement(&stmt, cleanup_deadline).await;
-                    let _ = db.close(cleanup_deadline).await;
+                    let cleanup = fresh_cleanup_deadline(timeout);
+                    let _ = db.close_statement(&stmt, cleanup).await;
+                    let _ = db.close(cleanup).await;
                     return Err(err);
                 }
             };
@@ -3961,9 +3979,10 @@ pub(in crate::application) async fn messages_list(
                     let batch = match batch_res {
                         Ok(b) => b,
                         Err(err) => {
-                            let _ = db.close_result(result, cleanup_deadline).await;
-                            let _ = db.close_statement(&stmt, cleanup_deadline).await;
-                            let _ = db.close(cleanup_deadline).await;
+                            let cleanup = fresh_cleanup_deadline(timeout);
+                            let _ = db.close_result(result, cleanup).await;
+                            let _ = db.close_statement(&stmt, cleanup).await;
+                            let _ = db.close(cleanup).await;
                             return Err(err);
                         }
                     };
@@ -3985,10 +4004,13 @@ pub(in crate::application) async fn messages_list(
                         break;
                     }
                 }
-                let _ = db.close_result(result, cleanup_deadline).await;
+                let _ = db
+                    .close_result(result, fresh_cleanup_deadline(timeout))
+                    .await;
             }
-            let _ = db.close_statement(&stmt, cleanup_deadline).await;
-            let _ = db.close(cleanup_deadline).await;
+            let cleanup = fresh_cleanup_deadline(timeout);
+            let _ = db.close_statement(&stmt, cleanup).await;
+            let _ = db.close(cleanup).await;
             Ok(MessagesListResponse {
                 library: lib,
                 queue: q,
@@ -4450,14 +4472,10 @@ pub(in crate::application) async fn sql_upload(
                 DatabaseOptions::new(MAX_SQL_CCSID, DatabaseLimits::default(), CommitmentControl::None)
                     .map_err(|_| ApiError::BadRequest)?;
             let deadline = Deadline::after(timeout).map_err(|_| ApiError::BadRequest)?;
-            let cleanup_deadline =
-                Deadline::after(timeout.min(std::time::Duration::from_secs(5)))
-                    .map_err(|_| ApiError::BadRequest)?;
             let mut db = Database::open(conn, db_opts, deadline).await?;
             let report =
-                execute_batch_insert(&mut db, insert_sql, &sql_rows, deadline, cleanup_deadline)
-                    .await;
-            let _ = db.close(cleanup_deadline).await;
+                execute_batch_insert(&mut db, insert_sql, &sql_rows, deadline, deadline).await;
+            let _ = db.close(fresh_cleanup_deadline(timeout)).await;
             match report {
                 Ok(r) => Ok(SqlUploadResponse {
                     committed_rows: r.committed_rows,

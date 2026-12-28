@@ -6,12 +6,12 @@
 - **検証方式**: GitHub Actions `.github/workflows/macos-ci.yml` による自動ビルド・自動検証（移行元 `../ts5250` の `macos-latest` CI と同等の検証範囲）
 
 ## 2. 実行時ランタイム要件と Node.js 非依存境界
-- **Node.js 実行依存なし**: `ts5250-server` / `ts5250-desktop` の起動、および配布アーカイブの導入・更新・削除のいずれにも Node.js は不要である。
+- **Node.js 実行依存なし**: `rs5250-server` / `rs5250-desktop` の起動、および配布アーカイブの導入・更新・削除のいずれにも Node.js は不要である。
 - **フロントエンド資産（`share/web/`）**: 既存 Vue（`ui/`）を Bun で Node なしビルドした `ui/dist` を同梱する。
 - **導入・更新・削除スクリプト（`install.sh` / `uninstall.sh`）**: POSIX `/bin/sh` と macOS 標準コマンド（`shasum -a 256`、`mkdir`、`cp`、`mv`、`rm`、`chmod`、`dirname`、`sort`）のみで動作する。
 
 ## 3. 配置境界と導入・更新・削除手順
-- `--prefix <absolute-dir>` に `bin/ts5250-server`、`bin/ts5250-desktop`、`share/web/`、`VERSION`、`MANIFEST.sha256`、`RUNTIME-REQUIREMENTS.md`、`uninstall.sh` を配置する。
+- `--prefix <absolute-dir>` に `bin/rs5250-server`、`bin/rs5250-desktop`、`share/web/`、`VERSION`、`MANIFEST.sha256`、`RUNTIME-REQUIREMENTS.md`、`uninstall.sh` を配置する。
 - 利用者データ（アカウント・接続設定・外観・暗号化マクロ等）は `--state-dir <dir>` に分離して保存し、`install.sh` / `uninstall.sh` は `--state-dir` を一切変更・削除しない。
 - 更新時は `MANIFEST.sha256` 検証を先に行い、改ざん・破損アーカイブでは既存の `--prefix` と `--state-dir` を保全したまま失敗終了する。
 
