@@ -2131,10 +2131,7 @@ pub(in crate::application) async fn dtaq_receive(
                     let text = req
                         .decode_ccsid
                         .and_then(|ccsid| decode_ebcdic_text(body, ccsid));
-                    let sender_ccsid = req
-                        .decode_ccsid
-                        .or(req.ccsid)
-                        .unwrap_or(DEFAULT_DTAQ_CCSID);
+                    let sender_ccsid = req.ccsid.unwrap_or(DEFAULT_DTAQ_CCSID);
                     let sender_id = entry.expose_sender().and_then(|raw| {
                         decode_ebcdic_text(raw, sender_ccsid)
                             .or_else(|| {
