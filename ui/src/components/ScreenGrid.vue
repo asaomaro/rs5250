@@ -3110,6 +3110,12 @@ function rejectExit(t: { f: Field; el: HTMLInputElement }): boolean {
  * 桁単位で寄せると対を壊す。実機に DBCS ＋ ADJUST の構成を確認できていないので、
  * 分からないものを整形しない側へ倒す。
  */
+function emittedFieldValue(f: Field, e: EditState): string {
+  const raw = editValue(e);
+  if (isDbcsEdit(f)) return widenNul(trimPad(f, raw));
+  return usesNulPad(f) ? wrapWire(raw) : raw.replace(/ +$/, "");
+}
+
 function fieldExitKey(): void {
   const t = currentEditTarget();
   if (!t || !edit) {
@@ -3117,7 +3123,7 @@ function fieldExitKey(): void {
     return;
   }
   if (rejectExit(t)) return;
-  const beforeCompletion = editValue(edit).replace(/ +$/, "");
+  const beforeCompletion = emittedFieldValue(t.f, edit);
   const base = exitedBase(t.f, edit); // 満杯まで打った直後なら最終桁は消さない（ACS `fieldExited`）
   // 満杯まで打った直後（`fieldExited`）は ACS が `eraseToEOF` を通らない＝MDT も立てない。それ以外は消す（消えるものが無くても）ので MDT
   const erases = fieldExitedIndex !== t.f.index;
@@ -3126,7 +3132,7 @@ function fieldExitKey(): void {
   edit = isDbcsEdit(t.f) ? eraseToEndDbcs(t.f, edit) : fieldExit(base, t.f);
   if (erases) fillFollowingSegments(t.f, " "); // 継続欄は続く区間も消える（ACS `eraseToEOF_Work`）。右寄せはカーソルの区間だけ（上の `fieldExit`）
   sync(t.el, t.f); // 値が変わるか、消す操作をしたら emit("edit") が出る＝MDT が立つ
-  emit("field-completion", t.f.index, beforeCompletion, editValue(edit).replace(/ +$/, ""), base.cursor, "exit");
+  emit("field-completion", t.f.index, beforeCompletion, emittedFieldValue(t.f, edit), base.cursor, "exit");
   // AUTO_ENTER 欄は**次欄へ移らず Enter を送る**（原典は Field Exit / Field± / Dup の
   // すべてで同じ形。GNU tn5250 `display.c:1637`）。FER 欄でも Field Exit なら出られるので、
   // ここは advanceIfFull と違って FER を見ない。
@@ -3165,7 +3171,7 @@ function fieldSignKey(negative: boolean): void {
     emit("notice", MSG_FIELD_MINUS_INVALID);
     return;
   }
-  const beforeCompletion = editValue(edit).replace(/ +$/, "");
+  const beforeCompletion = emittedFieldValue(t.f, edit);
   const base = exitedBase(t.f, edit); // Field Exit と同じく、満杯まで打った直後なら最終桁は消さない
   const erases = fieldExitedIndex !== t.f.index; // Field Exit と同じ（`fieldExited` のときは `eraseToEOF` を通らない）
   mdtKeyed = erases;
@@ -3173,7 +3179,7 @@ function fieldSignKey(negative: boolean): void {
   edit = isDbcsEdit(t.f) ? eraseToEndDbcs(t.f, edit) : fieldSign(base, { ...t.f, numericOnly }, negative);
   if (erases) fillFollowingSegments(t.f, " "); // 継続欄は続く区間も消える（Field+。Field− は継続欄では上で拒否する）
   sync(t.el, t.f);
-  emit("field-completion", t.f.index, beforeCompletion, editValue(edit).replace(/ +$/, ""), base.cursor, negative ? "minus" : "plus");
+  emit("field-completion", t.f.index, beforeCompletion, emittedFieldValue(t.f, edit), base.cursor, negative ? "minus" : "plus");
   if (t.f.autoEnter) {
     emit("aid", "Enter");
     return;

@@ -947,6 +947,7 @@ async fn poll_msgq_once(
         }
     };
     let mut new_entries = Vec::new();
+    let mut fetch_failed = false;
     if let Some(result) = exec.current_result() {
         const MAX_MSGQ_ROWS: usize = 20;
         const MAX_MSGQ_BATCHES: usize = 10;
@@ -957,9 +958,11 @@ async fn poll_msgq_once(
                 break;
             };
             let Ok(pf) = db.start_fetch(result, batch_size) else {
+                fetch_failed = true;
                 break;
             };
             let Ok(batch) = pf.run(deadline).await else {
+                fetch_failed = true;
                 break;
             };
             let row_count = batch.row_count();
@@ -1008,6 +1011,9 @@ async fn poll_msgq_once(
     let cleanup = fresh_cleanup_deadline(timeout);
     let _ = db.close_statement(&stmt, cleanup).await;
     let _ = db.close(cleanup).await;
+    if fetch_failed {
+        return Err(());
+    }
 
     if !seed_only {
         for (summary, sender, message) in new_entries.into_iter().rev() {
