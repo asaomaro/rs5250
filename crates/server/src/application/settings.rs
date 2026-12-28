@@ -424,6 +424,8 @@ pub(super) struct HostTarget {
     pub(super) host: hostserver::Host,
     pub(super) security: HostSecurity,
     pub(super) stored_password: Option<PlainSecret>,
+    pub(super) ccsid: Option<u32>,
+    pub(super) spool_ccsid: Option<u32>,
 }
 
 /// Resolve an authorized saved system for `/api/host/*` without exposing `Endpoint.port` or leaking secrets.
@@ -476,6 +478,8 @@ pub(super) async fn resolve_host_target(
             host,
             security,
             stored_password,
+            ccsid: system.ccsid,
+            spool_ccsid: system.spool_ccsid,
         })
     })
     .await

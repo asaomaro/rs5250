@@ -10,6 +10,7 @@ import { unreadForTab } from "../watchScope.js";
 import { systemsStore } from "../stores/systems.js";
 import { paneLabelOf, isPaneTab } from "../paneLabels.js";
 import { closeSession } from "../session-controller.js";
+import { viewSettings } from "../stores/viewSettings.js";
 import { msgCloseTabGroup } from "../composables/opMessages.js";
 import SessionInfo from "./SessionInfo.vue";
 import TabGroupMenu from "./TabGroupMenu.vue";
@@ -176,8 +177,12 @@ function unreadTitle(id: string): string {
  * 以前は `list:*` がこの分岐から漏れており、切断処理へ流れていた。
  */
 function closeTab(id: string): void {
-  if (isPane(id)) workspaceStore.closeSession(id);
-  else closeSession(id);
+  if (isPane(id)) {
+    workspaceStore.closeSession(id);
+    viewSettings.clearAll(id);
+  } else {
+    closeSession(id);
+  }
 }
 // タブエリアが現在ドロップ対象か（末尾追加のハイライト用）
 const stripActive = ref(false);

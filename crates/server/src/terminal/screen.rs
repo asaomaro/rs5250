@@ -58,6 +58,8 @@ pub(super) struct View {
     alarm_count: u64,
     pub has_mouse_definitions: bool,
     pub cleared: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub restored: bool,
 }
 
 #[derive(Serialize)]
@@ -549,6 +551,7 @@ impl View {
             alarm_count: indicators.alarm_count,
             has_mouse_definitions: screen.has_mouse_definitions(),
             cleared: screen.cleared(),
+            restored: screen.restored(),
         })
     }
 }
@@ -794,5 +797,122 @@ mod vue_metadata_tests {
         };
         let view = View::project(&update, "3".to_owned(), indicators).unwrap();
         assert!(view.cleared);
+        assert!(!view.restored);
+        assert!(serde_json::to_value(&view).unwrap().get("restored").is_none());
+    }
+
+    #[test]
+    fn view_projects_restored_on_restore_screen_and_clears_flags_on_write_and_input() {
+        use ts5250_tn5250::{
+            datastream::{
+                DisplayConfig, DisplayState,
+                effects::Effect,
+                input::{InputAction, InputKey},
+                limits::DisplayLimits,
+            },
+            protocol::gds::{RecordOptions, build_record, parse_record},
+            terminal_type::ScreenSize,
+        };
+
+        let mut state = DisplayState::new(
+            DisplayConfig {
+                ccsid: 37,
+                alternate: ScreenSize::Size24x80,
+            },
+            DisplayLimits::default(),
+        )
+        .unwrap();
+        let indicators = Indicators {
+            alarm_count: 0,
+            message_waiting: false,
+            error_message: false,
+        };
+
+        // Clear Unit + WTD -> cleared = true, restored = false
+        let clear_wtd = build_record(
+            2,
+            &[0x04, 0x40, 0x04, 0x11, 0x00, 0x08, 0xc1],
+            RecordOptions::default(),
+        )
+        .unwrap();
+        let applied = state.apply_record(&clear_wtd).unwrap();
+        assert!(applied.screen.cleared());
+        assert!(!applied.screen.restored());
+
+        // Local input clears stale `cleared` flag
+        let input_applied = state.input(InputAction::Key(InputKey::Home)).unwrap();
+        assert!(!input_applied.applied.screen.cleared());
+        assert!(!input_applied.applied.screen.restored());
+
+        // Save Screen (0x02) -> extract saved restore command bytes from SendRecord reply
+        let save_rec = build_record(2, &[0x04, 0x02], RecordOptions::default()).unwrap();
+        let saved = state.apply_record(&save_rec).unwrap();
+        let reply = saved
+            .effects
+            .iter()
+            .find_map(|e| match e {
+                Effect::SendRecord(bytes) => Some(bytes.as_slice()),
+                _ => None,
+            })
+            .expect("Save Screen should emit SendRecord");
+        let parsed_reply = parse_record(reply).unwrap();
+        // Save Screen reply data begins directly with ESC 0x12 <saved payload>
+        let restore_body = parsed_reply.data;
+        assert!(restore_body.starts_with(&[0x04, 0x12]));
+
+        // Clear Unit again so cleared = true before Restore Screen
+        let cleared_before = state.apply_record(&clear_wtd).unwrap();
+        assert!(cleared_before.screen.cleared());
+
+        // Restore Screen (0x12) -> restored = true, cleared = false
+        let restore_rec = build_record(2, restore_body, RecordOptions::default()).unwrap();
+        let restored = state.apply_record(&restore_rec).unwrap();
+        assert!(restored.screen.restored());
+        assert!(!restored.screen.cleared());
+        let public = restored.screen.snapshot(&ScreenLimits::default()).unwrap();
+        assert!(public.restored());
+        assert!(!public.cleared());
+        let update = DisplayUpdate {
+            version: None,
+            screen: restored.screen,
+            status: restored.status,
+            input_fields: state.input_fields().collect(),
+            ccsid: 37,
+            progress: restored.progress,
+            aid: restored.aid,
+        };
+        let view = View::project(&update, "4".to_owned(), indicators).unwrap();
+        assert!(view.restored);
+        assert!(!view.cleared);
+        assert_eq!(serde_json::to_value(&view).unwrap()["restored"], true);
+
+        // Local input clears stale `restored` flag
+        let after_input = state.input(InputAction::Key(InputKey::Home)).unwrap();
+        assert!(!after_input.applied.screen.restored());
+        assert!(!after_input.applied.screen.cleared());
+
+        // Restore again, then WTD clears `restored`
+        let restored2 = state.apply_record(&restore_rec).unwrap();
+        assert!(restored2.screen.restored());
+        let wtd_rec = build_record(
+            2,
+            &[0x04, 0x11, 0x00, 0x00, 0xc2],
+            RecordOptions::default(),
+        )
+        .unwrap();
+        let after_wtd = state.apply_record(&wtd_rec).unwrap();
+        assert!(!after_wtd.screen.restored());
+        let update = DisplayUpdate {
+            version: None,
+            screen: after_wtd.screen,
+            status: after_wtd.status,
+            input_fields: state.input_fields().collect(),
+            ccsid: 37,
+            progress: after_wtd.progress,
+            aid: after_wtd.aid,
+        };
+        let view = View::project(&update, "5".to_owned(), indicators).unwrap();
+        assert!(!view.restored);
+        assert!(serde_json::to_value(&view).unwrap().get("restored").is_none());
     }
 }

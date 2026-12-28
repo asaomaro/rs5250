@@ -103,11 +103,9 @@ export function defaultPortForConnection(
   security: Rs5250Security,
   protocol?: Rs5250Protocol
 ): number {
+  void protocol;
   if (kind === "spool" || kind === "sql" || kind === "ifs") {
     return security === "tls" ? 9476 : 9470;
-  }
-  if (kind === "display" && protocol === "vt") {
-    return security === "tls" ? 22 : 23;
   }
   return security === "tls" ? 992 : 23;
 }

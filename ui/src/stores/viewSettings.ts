@@ -1,6 +1,7 @@
-import { reactive } from "vue";
+import { reactive, watch } from "vue";
 import type { ColumnSeparatorStyle } from "@ts5250/tn5250/browser";
 import type { ScreenFontId } from "../composables/screenFonts.js";
+import { authStore } from "./auth.js";
 
 /**
  * エミュレーター「画面表示」設定。**単一の設定を保存**（localStorage）し、全画面に適用する。
@@ -423,6 +424,14 @@ const state = reactive({
   settings: { ...FALLBACK } as ViewSettings,
   overrides: {} as Record<string, Partial<ViewSettings>>
 });
+
+watch(
+  () => authStore.identity,
+  () => {
+    state.overrides = {};
+  },
+  { flush: "sync" }
+);
 
 function persist(): void {
   try {

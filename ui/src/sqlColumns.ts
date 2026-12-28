@@ -7,7 +7,9 @@
  * 打鍵のたびにホストへ行かないよう、**接続先＋対象ごとに 1 度だけ引いて覚える**。
  * 表の列もライブラリーの表も SQL を書いている最中に変わらないので、寿命はタブと同じでよい。
  */
+import { watch } from "vue";
 import type { TableRef } from "./sqlRefs.js";
+import { authStore } from "./stores/auth.js";
 import { hostCredentialsStore } from "./stores/hostCredentials.js";
 import { nativeHostApi } from "./native/host-api.js";
 
@@ -26,6 +28,16 @@ export type CandidateKind = "column" | "table";
 type Entry = { items: Candidate[] };
 
 const cache = new Map<string, Promise<Entry>>();
+let cacheEpoch = 0;
+
+watch(
+  () => authStore.identity,
+  () => {
+    cacheEpoch++;
+    cache.clear();
+  },
+  { flush: "sync" }
+);
 
 /** SQL の文字列リテラルに埋める。**`'` は 2 つに増やす** */
 function quote(s: string): string {
@@ -40,6 +52,7 @@ function quote(s: string): string {
 function once(key: string, run: () => Promise<Candidate[]>): Promise<Candidate[]> {
   const hit = cache.get(key);
   if (hit) return hit.then((e) => e.items);
+  const epoch = cacheEpoch;
   const task = (async (): Promise<Entry> => {
     try {
       return { items: await run() };
@@ -47,7 +60,14 @@ function once(key: string, run: () => Promise<Candidate[]>): Promise<Candidate[]
       return { items: [] };
     }
   })();
-  cache.set(key, task);
+  if (epoch === cacheEpoch) {
+    cache.set(key, task);
+    void task.finally(() => {
+      if (epoch !== cacheEpoch && cache.get(key) === task) {
+        cache.delete(key);
+      }
+    });
+  }
   return task.then((e) => e.items);
 }
 
@@ -149,5 +169,6 @@ export async function fetchTables(source: string, schema: string): Promise<Candi
 
 /** テスト用。**接続や表を切り替えたときに前の結果を引きずらない**ようにするため */
 export function clearColumnCache(): void {
+  cacheEpoch++;
   cache.clear();
 }

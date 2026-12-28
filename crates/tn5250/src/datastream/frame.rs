@@ -122,6 +122,7 @@ pub(super) struct Controls {
     pub(super) preprocessed: bool,
     pub(super) cleared: bool,
     pub(super) cleared_in_record: bool,
+    pub(super) restored: bool,
 }
 impl Controls {
     /// Host snapshots retain AID byte codes but never a live input request identity.
@@ -734,6 +735,7 @@ impl Frame {
                 preprocessed: false,
                 cleared: false,
                 cleared_in_record: false,
+                restored: false,
             },
         })
     }

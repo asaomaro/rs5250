@@ -1,4 +1,4 @@
-import { ref, type Ref } from "vue";
+import { ref, watch, type Ref } from "vue";
 import { authStore } from "../stores/auth.js";
 import { systemsStore } from "../stores/systems.js";
 import { sessionsStore } from "../stores/sessions.js";
@@ -55,6 +55,17 @@ export function focusSession(sessionId: string): void {
  */
 const connecting = ref("");
 const openError = ref("");
+let openGen = 0;
+
+watch(
+  () => authStore.identity,
+  () => {
+    openGen++;
+    connecting.value = "";
+    openError.value = "";
+  },
+  { flush: "sync" }
+);
 
 export function useOpenConfigured(): {
   connecting: Ref<string>;
@@ -67,6 +78,7 @@ export function useOpenConfigured(): {
 /** セッション設定から接続する。**資格情報は送らない**——サーバーが参照から解決する */
 async function open(ref: string, force = false): Promise<void> {
   const identity = authStore.identity;
+  const gen = openGen;
   // 二重クリックで同じ装置名のセッションを 2 本開くと、2 本目がホスト側で弾かれる
   if (connecting.value) return;
   // **選択中システムで絞らない**——サービス一覧には別システムのプリンターも並ぶ。
@@ -100,7 +112,7 @@ async function open(ref: string, force = false): Promise<void> {
       }
       openWatchConsole(s.system);
     } finally {
-      connecting.value = "";
+      if (gen === openGen) connecting.value = "";
     }
     return;
   }
@@ -151,7 +163,7 @@ async function open(ref: string, force = false): Promise<void> {
     if (authStore.identity !== identity) return;
     openError.value = e instanceof Error ? e.message : String(e);
   } finally {
-    connecting.value = "";
+    if (gen === openGen) connecting.value = "";
   }
 }
 
