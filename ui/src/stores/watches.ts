@@ -62,6 +62,7 @@ const state = reactive({
 
 let pollTimer: ReturnType<typeof setInterval> | undefined;
 let polling = false;
+let watchesEpoch = 0;
 const lastReceived = new Map<string, number>();
 
 function toWatchState(raw: string | undefined): ServiceState {
@@ -123,6 +124,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 async function fetchEvents(id: string): Promise<void> {
+  const epoch = watchesEpoch;
   const encoded = encodeURIComponent(id);
   let events: NativeWatchEvent[] = [];
   try {
@@ -130,12 +132,15 @@ async function fetchEvents(id: string): Promise<void> {
       credentials: "same-origin",
       cache: "no-store"
     });
+    if (epoch !== watchesEpoch) return;
     if (res.status === 404) {
       // Fallback to GET /api/watches/{id} returning { watch, events }
       const detail = await fetchJson<{ events?: NativeWatchEvent[] }>(`/api/watches/${encoded}`);
+      if (epoch !== watchesEpoch) return;
       events = Array.isArray(detail?.events) ? detail.events : [];
     } else if (res.ok) {
       const body = (await res.json().catch(() => null)) as NativeWatchEvent[] | { events?: NativeWatchEvent[] } | null;
+      if (epoch !== watchesEpoch) return;
       events = Array.isArray(body) ? body : (body?.events ?? []);
     } else {
       return;
@@ -143,15 +148,18 @@ async function fetchEvents(id: string): Promise<void> {
   } catch {
     return;
   }
+  if (epoch !== watchesEpoch) return;
   const normalized = events.slice(-HISTORY_LIMIT).map(normalizeEvent);
   state.histories.set(id, normalized);
 }
 
 async function refresh(): Promise<void> {
   if (polling) return;
+  const epoch = watchesEpoch;
   polling = true;
   try {
     const data = await fetchJson<{ watches?: NativeWatchRow[] } | NativeWatchRow[]>("/api/watches");
+    if (epoch !== watchesEpoch) return;
     const rows = Array.isArray(data) ? data : (data?.watches ?? []);
     const next = rows.map(normalizeWatch);
     const ids = new Set(next.map((w) => w.id));
@@ -181,11 +189,13 @@ async function refresh(): Promise<void> {
 
     if (toFetchEvents.length > 0) {
       await Promise.all(toFetchEvents.map((id) => fetchEvents(id)));
+      if (epoch !== watchesEpoch) return;
     }
   } catch (e) {
+    if (epoch !== watchesEpoch) return;
     state.error = e instanceof Error ? e.message : String(e);
   } finally {
-    polling = false;
+    if (epoch === watchesEpoch) polling = false;
   }
 }
 
@@ -226,12 +236,15 @@ export const watchesStore = reactive({
 
   /** REST ポーリングを開始して一覧を同期する（冪等） */
   async connect(): Promise<void> {
+    const epoch = watchesEpoch;
     await refresh();
+    if (epoch !== watchesEpoch) return;
     pollTimer ??= setInterval(() => void refresh(), POLL_MS);
   },
 
   /** ポーリングタイマーを停止して切断状態にする */
   disconnect(): void {
+    watchesEpoch++;
     if (pollTimer !== undefined) {
       clearInterval(pollTimer);
       pollTimer = undefined;
@@ -241,15 +254,18 @@ export const watchesStore = reactive({
 
   /** セッション設定参照から監視を始める（`POST /api/watches`） */
   async start(ref: string): Promise<void> {
+    const epoch = watchesEpoch;
     state.error = "";
     try {
       if (!state.connected) {
         await refresh();
+        if (epoch !== watchesEpoch) return;
       }
       const existing = state.watches.find((w) => w.ref === ref);
       if (existing) {
         if (existing.state === "stopped" || existing.state === "error") {
           await this.resume(existing.id);
+          if (epoch !== watchesEpoch) return;
         }
         return;
       }
@@ -277,10 +293,8 @@ export const watchesStore = reactive({
         : {};
       let payload: CreateWatchRequest;
       if (saved?.dtaqWatch && parsedSys) {
-        const ccsid =
-          saved.dtaqWatch.encoding === "ebcdic" || saved.dtaqWatch.encoding === undefined
-            ? (saved.ccsid ?? sys?.ccsid)
-            : undefined;
+        const encoding = saved.dtaqWatch.encoding ?? "utf8";
+        const ccsid = encoding === "ebcdic" ? (saved.ccsid ?? sys?.ccsid) : undefined;
         payload = {
           kind: "dtaq",
           system: parsedSys.id,
@@ -292,7 +306,7 @@ export const watchesStore = reactive({
           ...(parsedSession ? { session_id: parsedSession.id } : {}),
           ...(credUser !== undefined ? { user: credUser } : {}),
           ...(credPassword !== undefined ? { password: credPassword } : {}),
-          ...(saved.dtaqWatch.encoding !== undefined ? { encoding: saved.dtaqWatch.encoding } : {}),
+          encoding,
           ...(ccsid !== undefined ? { ccsid } : {}),
           ...webhookOptions
         };
@@ -321,41 +335,52 @@ export const watchesStore = reactive({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload)
       });
+      if (epoch !== watchesEpoch) return;
       await this.connect();
     } catch (e) {
+      if (epoch !== watchesEpoch) return;
       state.error = e instanceof Error ? e.message : String(e);
     }
   },
 
   /** 稼働中の監視を停止する（`POST /api/watches/{id}/stop`） */
   async stop(id: string): Promise<void> {
+    const epoch = watchesEpoch;
     state.error = "";
     try {
       await fetchJson(`/api/watches/${encodeURIComponent(id)}/stop`, { method: "POST" });
+      if (epoch !== watchesEpoch) return;
       await refresh();
     } catch (e) {
+      if (epoch !== watchesEpoch) return;
       state.error = e instanceof Error ? e.message : String(e);
     }
   },
 
   /** 停止中の監視を再開する（`POST /api/watches/{id}/resume`） */
   async resume(id: string): Promise<void> {
+    const epoch = watchesEpoch;
     state.error = "";
     try {
       await fetchJson(`/api/watches/${encodeURIComponent(id)}/resume`, { method: "POST" });
+      if (epoch !== watchesEpoch) return;
       await refresh();
     } catch (e) {
+      if (epoch !== watchesEpoch) return;
       state.error = e instanceof Error ? e.message : String(e);
     }
   },
 
   /** 監視を削除する（`DELETE /api/watches/{id}`） */
   async remove(id: string): Promise<void> {
+    const epoch = watchesEpoch;
     state.error = "";
     try {
       await fetchJson(`/api/watches/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (epoch !== watchesEpoch) return;
       await refresh();
     } catch (e) {
+      if (epoch !== watchesEpoch) return;
       state.error = e instanceof Error ? e.message : String(e);
     }
   },
@@ -369,6 +394,8 @@ export const watchesStore = reactive({
   /** テスト用の初期化 */
   reset(): void {
     this.disconnect();
+    watchesEpoch++;
+    polling = false;
     state.watches = [];
     state.histories.clear();
     state.unread.clear();

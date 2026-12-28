@@ -4108,6 +4108,29 @@ fn validate_tousr(user: &str) -> Result<String, ApiError> {
     }
 }
 
+/// Format a validated message queue target for IBM i CL commands.
+/// Special values `*SYSOPR` and `*REQUESTER` cannot be qualified with a library in CL.
+fn format_cl_msgq(lib: &str, q: &str) -> String {
+    if q.eq_ignore_ascii_case("*SYSOPR") {
+        "QSYS/QSYSOPR".to_owned()
+    } else if q.eq_ignore_ascii_case("*REQUESTER") {
+        "*REQUESTER".to_owned()
+    } else {
+        format!("{lib}/{q}")
+    }
+}
+
+/// Normalize a validated message queue target for QMHRMVM (20-char qualified name).
+fn normalize_remove_msgq(lib: String, q: String) -> Result<(String, String), ApiError> {
+    if q.eq_ignore_ascii_case("*SYSOPR") {
+        Ok(("QSYS".to_owned(), "QSYSOPR".to_owned()))
+    } else if q.eq_ignore_ascii_case("*REQUESTER") {
+        Err(ApiError::BadRequest)
+    } else {
+        Ok((lib, q))
+    }
+}
+
 fn build_sndmsg_command(req: &MessageSendRequest) -> Result<String, ApiError> {
     if req.text.is_empty() {
         return Err(ApiError::BadRequest);
@@ -4120,7 +4143,7 @@ fn build_sndmsg_command(req: &MessageSendRequest) -> Result<String, ApiError> {
         }
         (None, Some(queue)) => {
             let (lib, q) = validate_msgq_target(req.library.as_deref().unwrap_or("*LIBL"), queue)?;
-            format!("TOMSGQ({lib}/{q})")
+            format!("TOMSGQ({})", format_cl_msgq(&lib, &q))
         }
         _ => return Err(ApiError::BadRequest),
     };
@@ -4128,7 +4151,7 @@ fn build_sndmsg_command(req: &MessageSendRequest) -> Result<String, ApiError> {
     let rpymsgq = match (req.reply_queue.as_deref(), req.reply_library.as_deref()) {
         (Some(rq), rlib) => {
             let (lib, q) = validate_msgq_target(rlib.unwrap_or("*LIBL"), rq)?;
-            format!(" RPYMSGQ({lib}/{q})")
+            format!(" RPYMSGQ({})", format_cl_msgq(&lib, &q))
         }
         (None, Some(_)) => return Err(ApiError::BadRequest),
         (None, None) => String::new(),
@@ -4180,9 +4203,10 @@ pub(in crate::application) async fn messages_reply(
         |req, target| async move {
             let timeout = resolve_timeout(req.timeout_ms)?;
             let (lib, q) = validate_msgq_target(&req.library, &req.queue)?;
+            let msgq = format_cl_msgq(&lib, &q);
             let key = validate_msg_key_hex(&req.message_key_hex)?;
             let rpy = quote_cl_string(&req.reply)?;
-            let cl = format!("SNDRPY MSGKEY(X'{key}') MSGQ({lib}/{q}) RPY({rpy})");
+            let cl = format!("SNDRPY MSGKEY(X'{key}') MSGQ({msgq}) RPY({rpy})");
             run_cl_action(target, req.ports.as_ref(), req.credentials, timeout, cl).await
         },
     )
@@ -4207,7 +4231,8 @@ pub(in crate::application) async fn messages_clear(
         |req, target| async move {
             let timeout = resolve_timeout(req.timeout_ms)?;
             let (lib, q) = validate_msgq_target(&req.library, &req.queue)?;
-            let cl = format!("CLRMSGQ MSGQ({lib}/{q})");
+            let msgq = format_cl_msgq(&lib, &q);
+            let cl = format!("CLRMSGQ MSGQ({msgq})");
             run_cl_action(target, req.ports.as_ref(), req.credentials, timeout, cl).await
         },
     )
@@ -4225,7 +4250,8 @@ pub(in crate::application) async fn messages_remove(
         request,
         |req: &MessageRemoveRequest| {
             let _ = resolve_timeout(req.timeout_ms)?;
-            let _ = validate_msgq_target(&req.library, &req.queue)?;
+            let (lib, q) = validate_msgq_target(&req.library, &req.queue)?;
+            let _ = normalize_remove_msgq(lib, q)?;
             let _ = validate_msg_key_hex(&req.message_key_hex)?;
             let use_stored = req.credentials.validate()?;
             Ok((req.system.clone(), req.selection.clone(), use_stored))
@@ -4233,6 +4259,7 @@ pub(in crate::application) async fn messages_remove(
         |req, target| async move {
             let timeout = resolve_timeout(req.timeout_ms)?;
             let (lib, q) = validate_msgq_target(&req.library, &req.queue)?;
+            let (lib, q) = normalize_remove_msgq(lib, q)?;
             let key = validate_msg_key_hex(&req.message_key_hex)?;
             let qual = format!("{:<10}{:<10}", q, lib);
             let cl = format!("CALL PGM(QSYS/QMHRMVM) PARM('{qual}' X'{key}' '*BYKEY' X'00000000')");
@@ -5250,5 +5277,54 @@ mod tests {
             &mut budget,
         )
         .is_err());
+    }
+
+    #[test]
+    fn format_cl_msgq_and_sndmsg_normalize_sysopr_and_requester() {
+        assert_eq!(format_cl_msgq("*LIBL", "*SYSOPR"), "QSYS/QSYSOPR");
+        assert_eq!(format_cl_msgq("QSYS", "*sysopr"), "QSYS/QSYSOPR");
+        assert_eq!(format_cl_msgq("*LIBL", "*REQUESTER"), "*REQUESTER");
+        assert_eq!(format_cl_msgq("QGPL", "*requester"), "*REQUESTER");
+        assert_eq!(format_cl_msgq("QGPL", "MYMSGQ"), "QGPL/MYMSGQ");
+
+        assert_eq!(
+            normalize_remove_msgq("*LIBL".into(), "*SYSOPR".into()).ok(),
+            Some(("QSYS".into(), "QSYSOPR".into()))
+        );
+        assert!(matches!(
+            normalize_remove_msgq("*LIBL".into(), "*REQUESTER".into()),
+            Err(ApiError::BadRequest)
+        ));
+        assert_eq!(
+            normalize_remove_msgq("QGPL".into(), "MYMSGQ".into()).ok(),
+            Some(("QGPL".into(), "MYMSGQ".into()))
+        );
+
+        let sysopr_req: MessageSendRequest = serde_json::from_value(serde_json::json!({
+            "system": "sys1",
+            "credentials": { "user": "USER1", "use_stored_credential": true },
+            "text": "hello",
+            "queue": "*sysopr",
+            "reply_queue": "*requester",
+            "inquiry": true
+        }))
+        .unwrap();
+        assert_eq!(
+            build_sndmsg_command(&sysopr_req).ok().as_deref(),
+            Some("SNDMSG MSG('hello') TOMSGQ(QSYS/QSYSOPR) MSGTYPE(*INQ) RPYMSGQ(*REQUESTER)")
+        );
+
+        let requester_req: MessageSendRequest = serde_json::from_value(serde_json::json!({
+            "system": "sys1",
+            "credentials": { "user": "USER1", "use_stored_credential": true },
+            "text": "ping",
+            "library": "QGPL",
+            "queue": "*REQUESTER"
+        }))
+        .unwrap();
+        assert_eq!(
+            build_sndmsg_command(&requester_req).ok().as_deref(),
+            Some("SNDMSG MSG('ping') TOMSGQ(*REQUESTER) MSGTYPE(*INFO)")
+        );
     }
 }

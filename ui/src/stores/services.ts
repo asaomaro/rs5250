@@ -70,6 +70,7 @@ const state = reactive({
 const watchMeta = new Map<string, NativeWatchItem>();
 let timer: ReturnType<typeof setInterval> | undefined;
 let servicesEpoch = 0;
+let openSeq = 0;
 
 /** 一覧の再取得間隔。 */
 const POLL_MS = 4000;
@@ -244,14 +245,16 @@ export const servicesStore = reactive({
   /** ペインを開いたとき。定期的に引き直す（サーバー側の変化は push で来ないため） */
   async open(): Promise<void> {
     const epoch = servicesEpoch;
+    const seq = ++openSeq;
     state.error = "";
     await this.refresh();
-    if (epoch !== servicesEpoch) return;
+    if (epoch !== servicesEpoch || seq !== openSeq) return;
     timer ??= setInterval(() => void this.refresh(), POLL_MS);
   },
 
   /** ペインを閉じたとき。定期取得を止める */
   close(): void {
+    openSeq++;
     if (timer !== undefined) clearInterval(timer);
     timer = undefined;
   },
@@ -330,6 +333,7 @@ export const servicesStore = reactive({
   /** テスト用の初期化 */
   reset(): void {
     servicesEpoch++;
+    openSeq++;
     state.printers = [];
     state.watches = [];
     state.editable = false;
