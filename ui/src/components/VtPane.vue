@@ -212,6 +212,7 @@ function send(msg: Omit<WsVtInput, "type">): void {
 
 function onKeydown(e: KeyboardEvent): void {
   if (composing.value) return;
+  if (e.metaKey) return;
   // コピー・貼り付けの逃げ道はブラウザに任せる
   if (e.ctrlKey && e.shiftKey && (e.key === "C" || e.key === "V" || e.key === "c" || e.key === "v")) return;
 
@@ -439,7 +440,7 @@ onBeforeUnmount(() => {
   >
     <div ref="scroller" class="vt-scroll" @scroll="onScroll">
       <!-- 桁と行の実寸を測る見本。**画面と同じフォントで描く**必要があるので DOM に置く -->
-      <div ref="probe" class="vt-probe" aria-hidden="true">00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000</div>
+      <div ref="probe" class="vt-probe" aria-hidden="true">0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000</div>
       <div ref="body" class="vt-body">
         <div v-for="row in rows" :key="row.key" class="vt-line">
           <span

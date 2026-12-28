@@ -331,7 +331,12 @@ const canEditPrinter = computed(
  * `canEditPrinter` と同じ形——**新しい認可条件を作らない**（散らすと食い違う）。
  */
 const canEditWebhook = computed(
-  () => nativeSettingsCapabilities.trusted && props.kind === "session" && isServer.value && systemsStore.editable && sesForm.sessionType === "dtaqwatch"
+  () =>
+    nativeSettingsCapabilities.trusted &&
+    props.kind === "session" &&
+    isServer.value &&
+    systemsStore.editable &&
+    (sesForm.sessionType === "dtaqwatch" || sesForm.sessionType === "msgwatch")
 );
 /** PC コマンドは 5250 画面の標識で届くので、**表示セッションだけ**が持つ */
 const canEditPcCommand = computed(
@@ -1447,10 +1452,13 @@ const infoRows = computed(() => {
             ><span class="cap" title="この回数まで再試行して、届かなければ諦めます">諦めるまで</span
             ><input v-model.number="hookForm.maxAttempts" type="number" min="1" max="20" placeholder="5（回）"
           /></label>
-          <p class="warn">
+          <p v-if="sesForm.sessionType === 'dtaqwatch'" class="warn">
             ⚠ 監視はエントリを<strong>取り出して消します</strong>。転送に失敗したぶんは
             <strong>元に戻せません</strong>（諦めた件数は「サービス」画面に出ます）。
             サーバーの停止・再起動で未送分は失われます。
+          </p>
+          <p v-else class="warn">
+            ⚠ サーバーの停止・再起動で未送の再試行分は失われます（諦めた件数は「サービス」画面に出ます）。
           </p>
         </template>
       </div>

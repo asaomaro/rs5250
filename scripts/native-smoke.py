@@ -154,10 +154,13 @@ def verify_http(url):
         assert path.startswith('/assets/')
         status, headers, body = request(url, path)
         assert status == 200 and body and 'text/html' not in headers['content-type']
+    status, headers, body = request(url, '/api/version')
+    assert status == 200 and json.loads(body)['name'] == 'rs5250-server'
+    assert headers['content-type'] == 'application/json'
     for method, path, expected in [
         ('GET', '/api/unknown', 404), ('POST', '/api/systems', 404),
         ('GET', '/api/me', 404), ('GET', '/api/systems', 404),
-        ('GET', '/api/sessions-config', 404), ('GET', '/api/version', 404),
+        ('GET', '/api/sessions-config', 404),
         ('GET', '/ws', 501), ('GET', '/assets/missing.js', 404),
         ('GET', '/assets/%2e%2e/.env', 400),
     ]:

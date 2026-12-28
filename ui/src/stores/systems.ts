@@ -389,7 +389,14 @@ export const systemsStore = reactive({
   async updateSession(ref: string, form: SessionConfigForm): Promise<PublicSession> {
     const {scope, id} = selectedRef(ref), parent = selectedRef(form.system);
     if (parent.scope !== scope) throw new NativeRequestError(0, 'INVALID_SETTINGS_REFERENCE');
-    const previousSession = snapshots.get(scope)?.configuration.sessions.find(row => row.id === id);
+    const base = snapshots.get(scope);
+    if (!base || !authStore.loaded || authStore.needsLogin) throw new NativeRequestError(0, 'INVALID_STATE');
+    if (scope === 'shared' && authStore.enabled && !authStore.isAdmin) throw new NativeRequestError(403, 'FORBIDDEN');
+    if (writing) throw new NativeRequestError(0, 'BUSY');
+    const previousSession = base.configuration.sessions.find(row => row.id === id);
+    if (!previousSession || !base.configuration.systems.some(row => row.id === parent.id)) {
+      throw new NativeRequestError(0, 'STALE_SETTINGS');
+    }
     const autoPdfDir = scope === 'shared' && form.sessionType === 'printer'
       ? form.printer?.autoPdfDir?.trim() || undefined
       : undefined;
@@ -399,9 +406,10 @@ export const systemsStore = reactive({
     if (scope === 'shared' && form.sessionType === 'printer') {
       validatePrinterPolicyInput(autoPdfDir, autoPrintPrinter);
     }
+    sessionToNative(id, parent.id, scope, form, previousSession);
     if (
       scope === "shared" &&
-      previousSession?.webhook !== undefined &&
+      previousSession.webhook !== undefined &&
       !((form.sessionType === "dtaqwatch" || form.sessionType === "msgwatch") && form.webhook)
     ) {
       await api.deleteWebhookSecret(id).catch((err) => {

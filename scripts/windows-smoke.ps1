@@ -279,13 +279,14 @@ function Verify-Http([string]$Url) {
         $asset = Invoke-OwnedRequest $Url $path
         Assert-Check ($asset.Status -eq 200 -and $asset.Body.Length -gt 0 -and $asset.Headers['content-type'] -notlike 'text/html*') 'asset_contract_mismatch'
     }
+    $version = Read-JsonResponse (Invoke-OwnedRequest $Url '/api/version') 200
+    Assert-Check ((Read-Property $version 'name') -ceq 'rs5250-server') 'version_shape_mismatch'
     foreach ($item in @(
         @{ Method = 'GET'; Path = '/api/unknown'; Status = 404 },
         @{ Method = 'POST'; Path = '/api/systems'; Status = 404 },
         @{ Method = 'GET'; Path = '/api/me'; Status = 404 },
         @{ Method = 'GET'; Path = '/api/systems'; Status = 404 },
         @{ Method = 'GET'; Path = '/api/sessions-config'; Status = 404 },
-        @{ Method = 'GET'; Path = '/api/version'; Status = 404 },
         @{ Method = 'GET'; Path = '/ws'; Status = 501 },
         @{ Method = 'GET'; Path = '/assets/missing.js'; Status = 404 },
         @{ Method = 'GET'; Path = '/assets/%2e%2e/.env'; Status = 400 }
