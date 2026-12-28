@@ -475,11 +475,24 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
 }
 
 const pendingResets = new Map<string, Promise<void>>();
+const pendingSysReqCancels = new Map<string, Promise<void>>();
+const sysReqGeneration = new Map<string, number>();
 
-/** Await any in-flight native Reset for the given session before issuing subsequent input. */
+/** Await any in-flight native SysReq cancel or Reset for the given session before issuing subsequent input. */
 export async function awaitPendingReset(sessionId: string): Promise<void> {
-  const pending = pendingResets.get(sessionId);
-  if (pending) await pending;
+  for (;;) {
+    const pendingCancel = pendingSysReqCancels.get(sessionId);
+    if (pendingCancel) {
+      await pendingCancel;
+      continue;
+    }
+    const pendingReset = pendingResets.get(sessionId);
+    if (pendingReset) {
+      await pendingReset;
+      continue;
+    }
+    return;
+  }
 }
 
 /** Send native Reset to clear host error_mode, insert mode, or an open SysReq overlay. */
@@ -521,6 +534,7 @@ const pendingSysReqOpens = new Map<string, Promise<void>>();
 
 /** Open the native SysReq line overlay on the server. */
 export function sendNativeSysReqOpen(sessionId: string): void {
+  sysReqGeneration.set(sessionId, (sysReqGeneration.get(sessionId) ?? 0) + 1);
   if (pendingSysReqOpens.has(sessionId)) return;
   const state = sessionsStore.get(sessionId);
   if (!state || state.client.kind !== "native") return;
@@ -552,13 +566,23 @@ export function sendNativeSysReqOpen(sessionId: string): void {
 }
 
 /** Cancel an open or opening native SysReq overlay by waiting for any in-flight open and sending Reset if active. */
-export async function cancelNativeSysReq(sessionId: string): Promise<void> {
-  const pendingOpen = pendingSysReqOpens.get(sessionId);
-  if (pendingOpen) await pendingOpen;
-  const live = sessionsStore.get(sessionId);
-  if (live?.client.kind === "native" && live.nativeView?.sysreq) {
-    await sendNativeReset(sessionId);
-  }
+export function cancelNativeSysReq(sessionId: string): Promise<void> {
+  const gen = sysReqGeneration.get(sessionId) ?? 0;
+  const previous = pendingSysReqCancels.get(sessionId);
+  const p = (async () => {
+    if (previous) await previous;
+    const pendingOpen = pendingSysReqOpens.get(sessionId);
+    if (pendingOpen) await pendingOpen;
+    if ((sysReqGeneration.get(sessionId) ?? 0) !== gen) return;
+    const live = sessionsStore.get(sessionId);
+    if (live?.client.kind === "native" && live.nativeView?.sysreq) {
+      await sendNativeReset(sessionId);
+    }
+  })().finally(() => {
+    if (pendingSysReqCancels.get(sessionId) === p) pendingSysReqCancels.delete(sessionId);
+  });
+  pendingSysReqCancels.set(sessionId, p);
+  return p;
 }
 
 /** Submit optional SysReq text through the native SysReq overlay, then send Enter. */
@@ -2104,6 +2128,8 @@ export function closeSession(sessionId: string): void {
   pendingGuiActivate.delete(sessionId);
   preSysReqLayout.delete(sessionId);
   pendingSysReqOpens.delete(sessionId);
+  pendingSysReqCancels.delete(sessionId);
+  sysReqGeneration.delete(sessionId);
   pendingResets.delete(sessionId);
   if (s.client.kind === "native" || s.client.kind === "native-printer") { retireNativeSession(sessionId); return; }
   else { s.client.send({ type: "close" }); s.client.close(); }

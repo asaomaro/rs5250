@@ -6,10 +6,10 @@
 
 ## 2. 実行時ランタイム要件と Node.js 非依存境界
 - **Node.js 実行依存なし**: 製品バイナリの起動、配布物の導入・更新・削除のいずれにも Node.js は不要である。フロントエンド（既存 Vue 再利用資産 `ui/dist/`）のビルド時ツールチェーンは製品実行環境から分離されている。
-- **`ts5250-server.exe`**（HTTP サーバーおよび内蔵サブコマンド `account-init` / `mcp-stdio` / `tui`）:
+- **`rs5250-server.exe`**（HTTP サーバーおよび内蔵サブコマンド `account-init` / `mcp-stdio` / `tui`）:
   - Windows 標準の Win32 DLL と MSVC ランタイム（UCRT）のみで動作する。
   - Microsoft Edge WebView2 Runtime、OpenSSL、Node.js は不要（TLS は `rustls`）。
-- **`ts5250-desktop.exe`**（Tauri v2 / WebView2 埋め込みデスクトップアプリ）:
+- **`rs5250-desktop.exe`**（Tauri v2 / WebView2 埋め込みデスクトップアプリ）:
   - 上記に加え、Microsoft Edge WebView2 Runtime（Evergreen）および Windows デスクトップ環境が必要。
   - Node.js は不要。
 - **導入・更新・削除スクリプト（`install.ps1` / `uninstall.ps1`）**:
@@ -17,7 +17,7 @@
 
 ## 3. 配置境界（`-Prefix` と `--state-dir` の分離）
 - **導入先（`-Prefix <abs-dir>`）**:
-  - `bin\ts5250-server.exe`, `bin\ts5250-desktop.exe`, `share\web\`, `VERSION`, `MANIFEST.sha256`, `RUNTIME-REQUIREMENTS.md`, `uninstall.ps1` を配置する。
+  - `bin\rs5250-server.exe`, `bin\rs5250-desktop.exe`, `share\web\`, `VERSION`, `MANIFEST.sha256`, `RUNTIME-REQUIREMENTS.md`, `uninstall.ps1` を配置する。
   - `install.ps1` / `uninstall.ps1` が管理するのは `-Prefix` 配下の配布物のみである。
 - **保存データ領域（`--state-dir <dir>`）**:
   - 認証アカウント、システム定義、セッション定義、外観設定、暗号化マクロ、設定暗号鍵などの利用者データは `--state-dir` に保存される。
@@ -29,8 +29,8 @@
 ```powershell
 py -3 -I scripts\package-windows.py `
   --version 0.1.0 `
-  --server-bin "$env:TEMP\rs5250-win-target\debug\ts5250-server.exe" `
-  --desktop-bin "$env:TEMP\rs5250-win-target\debug\ts5250-desktop.exe" `
+  --server-bin "$env:TEMP\rs5250-win-target\debug\rs5250-server.exe" `
+  --desktop-bin "$env:TEMP\rs5250-win-target\debug\rs5250-desktop.exe" `
   --web-root ui\dist `
   --output "$env:TEMP\rs5250-0.1.0-windows-x86_64.zip"
 ```
@@ -50,8 +50,8 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
 
 ### 起動（サーバー / デスクトップ）
 ```powershell
-& "C:\Program Files\rs5250\bin\ts5250-server.exe" --web-root "C:\Program Files\rs5250\share\web" --state-dir "$env:LOCALAPPDATA\rs5250"
-& "C:\Program Files\rs5250\bin\ts5250-desktop.exe" --web-root "C:\Program Files\rs5250\share\web" --state-dir "$env:LOCALAPPDATA\rs5250"
+& "C:\Program Files\rs5250\bin\rs5250-server.exe" --web-root "C:\Program Files\rs5250\share\web" --state-dir "$env:LOCALAPPDATA\rs5250"
+& "C:\Program Files\rs5250\bin\rs5250-desktop.exe" --web-root "C:\Program Files\rs5250\share\web" --state-dir "$env:LOCALAPPDATA\rs5250"
 ```
 
 ### 削除

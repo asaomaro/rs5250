@@ -77,7 +77,6 @@ export function useOpenConfigured(): {
 
 /** セッション設定から接続する。**資格情報は送らない**——サーバーが参照から解決する */
 async function open(ref: string, force = false): Promise<void> {
-  const identity = authStore.identity;
   const gen = openGen;
   // 二重クリックで同じ装置名のセッションを 2 本開くと、2 本目がホスト側で弾かれる
   if (connecting.value) return;
@@ -99,16 +98,16 @@ async function open(ref: string, force = false): Promise<void> {
     openError.value = "";
     try {
       await watchesStore.connect();
-      if (authStore.identity !== identity) return;
+      if (gen !== openGen) return;
       const existing = watchesStore.watches.find((w) => w.ref === s.ref);
       if (existing) {
         if (existing.state === "stopped" || existing.state === "error") {
           await watchesStore.resume(existing.id);
-          if (authStore.identity !== identity) return;
+          if (gen !== openGen) return;
         }
       } else {
         await watchesStore.start(s.ref);
-        if (authStore.identity !== identity) return;
+        if (gen !== openGen) return;
       }
       openWatchConsole(s.system);
     } finally {
@@ -157,10 +156,10 @@ async function open(ref: string, force = false): Promise<void> {
     } else {
       throw new Error(MSG_NATIVE_UNAVAILABLE);
     }
-    if (authStore.identity !== identity) return;
+    if (gen !== openGen) return;
     workspaceStore.showLauncher = false;
   } catch (e) {
-    if (authStore.identity !== identity) return;
+    if (gen !== openGen) return;
     openError.value = e instanceof Error ? e.message : String(e);
   } finally {
     if (gen === openGen) connecting.value = "";

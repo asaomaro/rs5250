@@ -8,6 +8,7 @@ import type { PrinterRow, ServiceState, WatchKind, WatchRow } from "@ts5250/serv
 import { parseSettingsRef } from "../native/settings.js";
 import { authStore } from "./auth.js";
 import { systemsStore } from "./systems.js";
+import { watchesStore } from "./watches.js";
 
 interface NativePrinterItem {
   handle?: string;
@@ -21,6 +22,7 @@ interface NativePrinterItem {
   state?: string;
   jobs?: unknown[] | number;
   error?: string;
+  failure?: string | null;
   service?: boolean;
   autoStart?: boolean;
   hasOutput?: boolean;
@@ -33,6 +35,7 @@ interface NativePrinterItem {
 
 interface NativeWatchItem {
   id: string;
+  ref?: string;
   kind: WatchKind;
   label?: string;
   system: string;
@@ -77,7 +80,15 @@ const POLL_MS = 4000;
 
 function toServiceState(raw: string | undefined): ServiceState {
   const s = (raw ?? "").toLowerCase();
-  if (s === "listening" || s === "running" || s === "active" || s === "connected" || s === "ready") {
+  if (
+    s === "listening" ||
+    s === "running" ||
+    s === "active" ||
+    s === "connected" ||
+    s === "ready" ||
+    s === "waiting_for_output" ||
+    s === "resolving_output"
+  ) {
     return "listening";
   }
   if (s === "reconnecting" || s === "connecting" || s === "starting") {
@@ -93,6 +104,8 @@ function normalizePrinter(raw: NativePrinterItem, index: number): PrinterRow {
   const handle = raw.handle ?? raw.id;
   const ref = raw.ref ?? raw.session_ref ?? handle ?? `printer-${index}`;
   const name = raw.label ?? raw.name ?? raw.device ?? ref;
+  const error = raw.error ?? (raw.failure ?? undefined);
+  const held = raw.held === true || (raw.state ?? "").toLowerCase() === "waiting_for_output";
   const jobsCount = Array.isArray(raw.jobs)
     ? raw.jobs.length
     : typeof raw.jobs === "number"
@@ -106,9 +119,9 @@ function normalizePrinter(raw: NativePrinterItem, index: number): PrinterRow {
     autoStart: raw.autoStart ?? false,
     hasOutput: raw.hasOutput ?? false,
     ...(handle !== undefined ? { id: handle } : {}),
-    ...(raw.error !== undefined ? { error: raw.error } : {}),
+    ...(error !== undefined ? { error } : {}),
     ...(raw.stale ? { stale: true } : {}),
-    ...(raw.held ? { held: true } : {}),
+    ...(held ? { held: true } : {}),
     ...(jobsCount !== undefined ? { receivedTotal: jobsCount } : {}),
     ...(raw.buffered !== undefined
       ? { buffered: raw.buffered }
@@ -123,7 +136,7 @@ function normalizeWatch(raw: NativeWatchItem): WatchRow {
   watchMeta.set(raw.id, raw);
   const targetLabel = `${raw.library}/${raw.name}`;
   return {
-    ref: raw.id,
+    ref: raw.ref ?? raw.id,
     id: raw.id,
     name: raw.label?.trim() ? raw.label : targetLabel,
     kind: raw.kind,
@@ -231,8 +244,53 @@ export const servicesStore = reactive({
         }
       }
 
+      // 保存済み監視設定と稼働中の監視一覧を統合し、未起動の監視も ref 付きで一覧に出す
+      const savedWatches = systemsStore.sessions.filter(
+        (s) => s.sessionType === "dtaqwatch" || s.sessionType === "msgwatch"
+      );
+      const matchedRunningWatches = new Set<number>();
+      const combinedWatches: WatchRow[] = [];
+
+      for (const saved of savedWatches) {
+        const matchIdx = watchItems.findIndex(
+          (item, idx) => !matchedRunningWatches.has(idx) && item.ref === saved.ref
+        );
+        if (matchIdx >= 0) {
+          matchedRunningWatches.add(matchIdx);
+          const running = normalizeWatch(watchItems[matchIdx]!);
+          combinedWatches.push({
+            ...running,
+            ref: saved.ref,
+            name: saved.name,
+            autoStart: saved.autoStart !== false,
+            hasWebhook: Boolean(saved.webhook?.url) || Boolean(running.hasWebhook)
+          });
+        } else {
+          const queue = saved.sessionType === "msgwatch" ? saved.msgWatch : saved.dtaqWatch;
+          const label = queue ? `${queue.library}/${queue.name}` : undefined;
+          combinedWatches.push({
+            ref: saved.ref,
+            name: saved.name,
+            kind: saved.sessionType === "msgwatch" ? "msgq" : "dtaq",
+            ...(label !== undefined ? { label } : {}),
+            state: "stopped",
+            service: true,
+            autoStart: saved.autoStart !== false,
+            hasWebhook: Boolean(saved.webhook?.url),
+            undelivered: 0,
+            received: 0
+          });
+        }
+      }
+
+      for (let i = 0; i < watchItems.length; i++) {
+        if (!matchedRunningWatches.has(i)) {
+          combinedWatches.push(normalizeWatch(watchItems[i]!));
+        }
+      }
+
       state.printers = combinedPrinters;
-      state.watches = watchItems.map(normalizeWatch);
+      state.watches = combinedWatches;
       state.editable = Boolean(wRaw?.editable ?? (!Array.isArray(pRaw) ? pRaw?.editable : false));
       state.loaded = true;
       state.error = "";
@@ -296,12 +354,18 @@ export const servicesStore = reactive({
     });
   },
 
-  /** 停止中の監視を再開する（`POST /api/watches/{id}/resume`）。 */
+  /** 停止中の監視を再開する（`POST /api/watches/{id}/resume`）、または未起動の保存済み監視を開始する。 */
   async startWatch(row: WatchRow): Promise<void> {
-    if (row.id === undefined) return;
-    const id = encodeURIComponent(row.id);
+    if (row.id !== undefined) {
+      const id = encodeURIComponent(row.id);
+      await this.operate(row.ref, async () => {
+        await fetchJson(`/api/watches/${id}/resume`, { method: "POST" });
+      });
+      return;
+    }
     await this.operate(row.ref, async () => {
-      await fetchJson(`/api/watches/${id}/resume`, { method: "POST" });
+      await watchesStore.start(row.ref);
+      if (watchesStore.error) throw new Error(watchesStore.error);
     });
   },
 
