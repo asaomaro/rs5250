@@ -4,8 +4,8 @@
 Verifies:
   1. Tarball build (v0.1.0 and v0.1.1) via scripts/package-linux.py without Node.js.
   2. Clean install outside the repository under a Node-free minimal PATH, first-run
-     ts5250-server + synthetic TN5250 host connection & Enter (0xF1) round-trip,
-     first-run ts5250-desktop on Xvfb (DISPLAY=:98, Node-free PATH), and clean uninstall
+     rs5250-server + synthetic TN5250 host connection & Enter (0xF1) round-trip,
+     first-run rs5250-desktop on Xvfb (DISPLAY=:98, Node-free PATH), and clean uninstall
      while preserving --state-dir byte-for-byte.
   3. Upgrade (v0.1.0 -> v0.1.1) with account/system/session/appearance/encrypted-macro
      persistence, fail-closed preservation on tampered archive (Step 1), read-only
@@ -283,7 +283,7 @@ def start_installed_server(
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=5)
-        raise RuntimeError(f"ts5250-server did not report listen port; stderr={lines!r}")
+        raise RuntimeError(f"rs5250-server did not report listen port; stderr={lines!r}")
     return proc, port
 
 
@@ -295,9 +295,9 @@ def stop_server(proc: subprocess.Popen[str]) -> None:
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=5)
-            raise RuntimeError("ts5250-server did not exit cleanly on SIGTERM")
+            raise RuntimeError("rs5250-server did not exit cleanly on SIGTERM")
         if rc != 0:
-            raise RuntimeError(f"ts5250-server exited non-zero on SIGTERM: {rc}")
+            raise RuntimeError(f"rs5250-server exited non-zero on SIGTERM: {rc}")
 
 
 def verify_desktop_first_run(desktop_bin: Path, web_root: Path, state_dir: Path) -> dict:
@@ -337,7 +337,7 @@ def verify_desktop_first_run(desktop_bin: Path, web_root: Path, state_dir: Path)
     )
     if proc.returncode != 0:
         raise RuntimeError(
-            f"installed ts5250-desktop failed (rc={proc.returncode}): stderr={proc.stderr!r}"
+            f"installed rs5250-desktop failed (rc={proc.returncode}): stderr={proc.stderr!r}"
         )
     events: list[dict] = []
     for line in proc.stdout.splitlines():
@@ -367,9 +367,9 @@ def package_version(version: str, output: Path) -> dict:
             "--version",
             version,
             "--server-bin",
-            str(ROOT / "target/debug/ts5250-server"),
+            str(ROOT / "target/debug/rs5250-server"),
             "--desktop-bin",
-            str(ROOT / "target/debug/ts5250-desktop"),
+            str(ROOT / "target/debug/rs5250-desktop"),
             "--web-root",
             str(ROOT / "ui/dist"),
             "--requirements-doc",
@@ -441,9 +441,9 @@ def main() -> int:
         if chk.returncode != 0:
             raise RuntimeError(f"post-install manifest check failed: {chk.stderr}")
 
-        # First-run installed ts5250-server + synthetic TN5250 host connect & Enter (0xF1)
+        # First-run installed rs5250-server + synthetic TN5250 host connect & Enter (0xF1)
         srv, port = start_installed_server(
-            clean_prefix / "bin/ts5250-server",
+            clean_prefix / "bin/rs5250-server",
             clean_prefix / "share/web",
             clean_state,
         )
@@ -554,9 +554,9 @@ def main() -> int:
         finally:
             stop_server(srv)
 
-        # First-run installed ts5250-desktop on Xvfb :98 under Node-free PATH
+        # First-run installed rs5250-desktop on Xvfb :98 under Node-free PATH
         desktop_res = verify_desktop_first_run(
-            clean_prefix / "bin/ts5250-desktop",
+            clean_prefix / "bin/rs5250-desktop",
             clean_prefix / "share/web",
             clean_state,
         )
@@ -587,7 +587,7 @@ def main() -> int:
         # Initialize admin account using installed v1 binary under Node-free PATH
         init_res = subprocess.run(
             [
-                str(upd_prefix / "bin/ts5250-server"),
+                str(upd_prefix / "bin/rs5250-server"),
                 "account-init",
                 "--state-dir",
                 str(upd_state),
@@ -606,7 +606,7 @@ def main() -> int:
 
         # Save product data under v1: system, session, appearance, encrypted macro
         srv_v1, port_v1 = start_installed_server(
-            upd_prefix / "bin/ts5250-server",
+            upd_prefix / "bin/rs5250-server",
             upd_prefix / "share/web",
             upd_state,
             accounts=True,
@@ -771,7 +771,7 @@ def main() -> int:
 
         # Restart v2 server and verify all v1 product data survived intact
         srv_v2, port_v2 = start_installed_server(
-            upd_prefix / "bin/ts5250-server",
+            upd_prefix / "bin/rs5250-server",
             upd_prefix / "share/web",
             upd_state,
             accounts=True,

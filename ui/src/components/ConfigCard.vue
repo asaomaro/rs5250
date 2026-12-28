@@ -757,8 +757,10 @@ async function save(): Promise<void> {
           if (hookForm.secret) w.secret = hookForm.secret;
           if (hookForm.secretEnv.trim()) w.secretEnv = hookForm.secretEnv.trim();
           if (hookForm.secretHeader.trim()) w.secretHeader = hookForm.secretHeader.trim();
-          if (hookForm.timeoutSec !== undefined) w.timeoutMs = Math.round(hookForm.timeoutSec * 1000);
-          if (hookForm.maxAttempts !== undefined) w.maxAttempts = hookForm.maxAttempts;
+          const timeoutSec = normalizeOptionalNumber(hookForm.timeoutSec);
+          const maxAttempts = normalizeOptionalNumber(hookForm.maxAttempts);
+          if (timeoutSec !== undefined) w.timeoutMs = Math.round(timeoutSec * 1000);
+          if (maxAttempts !== undefined) w.maxAttempts = maxAttempts;
           form.webhook = w;
         }
         // URL が空＝転送しない。**キーごと送らない**（更新は置き換えなので消える）
@@ -1430,7 +1432,7 @@ const infoRows = computed(() => {
             ><input
               v-model="hookForm.secret"
               type="password"
-              :placeholder="hookForm.hasSecret ? '設定済み（変更しない）' : '未設定'"
+              :placeholder="hookForm.hasSecret ? '設定済み（空欄のままなら変更しない）' : '未設定'"
           /></label>
           <label class="row"
             ><span class="cap" title="秘密を環境変数から取る場合の変数名。設定ファイルには名前だけが残ります"

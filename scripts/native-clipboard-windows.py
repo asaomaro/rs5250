@@ -621,7 +621,7 @@ def run_round(desktop_bin: Path, web_root: Path, round_idx: int) -> dict:
 def main() -> int:
     if sys.platform != "win32":
         raise SystemExit("Windows only")
-    default_desktop = Path(tempfile.gettempdir()) / "rs5250-win-target" / "debug" / "ts5250-desktop.exe"
+    default_desktop = Path(tempfile.gettempdir()) / "rs5250-win-target" / "debug" / "rs5250-desktop.exe"
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--desktop", type=Path, default=default_desktop)
     parser.add_argument("--web-root", type=Path, default=ROOT / "ui" / "dist")

@@ -19,7 +19,7 @@ pub(crate) use disk::WriteFault;
 pub(crate) use model::DisplaySpec;
 pub use model::{
     Configuration, DevicePattern, DisplayHost, Endpoint, Identifier, Label, SavedDisplayOptions,
-    Security, Session, SessionKind, System, VtEncoding,
+    SavedWebhook, Security, Session, SessionKind, System, VtEncoding,
 };
 pub(crate) use printer::SCS_LIMITS;
 pub use printer::{PrinterOutputMode, SavedPrinterOptions};

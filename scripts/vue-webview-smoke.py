@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cross-platform (Linux WebKitGTK 4.1 / Windows Edge WebView2 CDP) E2E smoke for reused Vue (ui/dist).
 
-Drives unmodified `ts5250-server` (Node-free PATH) serving unmodified `ui/dist/` against synthetic
+Drives unmodified `rs5250-server` (Node-free PATH) serving unmodified `ui/dist/` against synthetic
 loopback 5250/3270/VT/Printer peers covering all acceptance paths migrated from `web/`.
 """
 from __future__ import annotations
@@ -375,8 +375,8 @@ def start_server(binary: Path, web_root: Path, state_dir: Path, env: dict):
             origin = line.split(" ", 1)[1]
             break
         if proc.poll() is not None:
-            raise RuntimeError("ts5250-server exited early")
-    assert origin is not None, "ts5250-server did not print listen URL"
+            raise RuntimeError("rs5250-server exited early")
+    assert origin is not None, "rs5250-server did not print listen URL"
     return proc, origin
 
 
@@ -456,7 +456,7 @@ def close_active_tab(driver) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--server", type=Path, default=ROOT / ("target/debug/ts5250-server.exe" if sys.platform == "win32" else "target/debug/ts5250-server"))
+    parser.add_argument("--server", type=Path, default=ROOT / ("target/debug/rs5250-server.exe" if sys.platform == "win32" else "target/debug/rs5250-server"))
     parser.add_argument("--web-root", type=Path, default=ROOT / "ui/dist")
     args = parser.parse_args()
 

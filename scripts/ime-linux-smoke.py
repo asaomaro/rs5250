@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real Linux OS Japanese IME (fcitx5 + mozc) E2E smoke on existing Vue UI (`ui/dist/`).
 
-Verifies T5.ime-linux end-to-end through unmodified `target/debug/ts5250-desktop`
+Verifies T5.ime-linux end-to-end through unmodified `target/debug/rs5250-desktop`
 (`--web-root ui/dist`, Node.js-free PATH) on `Xvfb :98` with an isolated
 `dbus-run-session` + `fcitx5` (`mozc`) + X11/Xtst keystrokes against a synthetic
 CCSID 939 TN5250 host:
@@ -588,7 +588,7 @@ def run_round(desktop_bin: Path, web_root: Path, display_name: str, round_idx: i
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Linux real OS Japanese IME E2E smoke (T5.ime-linux)")
-    parser.add_argument("--desktop-bin", type=Path, default=ROOT / "target/debug/ts5250-desktop")
+    parser.add_argument("--desktop-bin", type=Path, default=ROOT / "target/debug/rs5250-desktop")
     parser.add_argument("--web-root", type=Path, default=ROOT / "ui/dist")
     parser.add_argument("--display", default=os.environ.get("DISPLAY", ":98"))
     parser.add_argument("--rounds", type=int, default=2)

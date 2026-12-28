@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real Linux WebKitGTK 4.1 end-to-end smoke for reused Vue customization UI (T13.customization-linux).
 
-Runs unmodified `ts5250-server` (Node-free PATH, with TS5250_STATE_KEY) serving unmodified `ui/dist/`
+Runs unmodified `rs5250-server` (Node-free PATH, with TS5250_STATE_KEY) serving unmodified `ui/dist/`
 against a synthetic loopback TN5250 host peer, verifying:
   1. DesignMenu.vue appearance (theme server persistence across restart, skin, tab system name)
   2. KeybindingsPanel.vue custom keybinding add/reload/delete + macro:<id> keybinding firing
@@ -513,9 +513,9 @@ Harness = _WindowsEdgeHarness if sys.platform == "win32" else _LinuxWebKitHarnes
 
 def main() -> int:
     if sys.platform == "win32":
-        bin_path = Path(tempfile.gettempdir()) / "rs5250-win-target" / "debug" / "ts5250-server.exe"
+        bin_path = Path(tempfile.gettempdir()) / "rs5250-win-target" / "debug" / "rs5250-server.exe"
     else:
-        bin_path = ROOT / "target/debug/ts5250-server"
+        bin_path = ROOT / "target/debug/rs5250-server"
     if not bin_path.is_file():
         raise RuntimeError(f"missing server binary: {bin_path}")
     peer = SyntheticTn5250Peer()

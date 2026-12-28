@@ -349,8 +349,8 @@ try {
     Assert-Check ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) 'windows_required'
     $BinaryRoot = [IO.Path]::GetFullPath($BinaryRoot)
     $WebRoot = [IO.Path]::GetFullPath($WebRoot)
-    $serverBinary = Join-Path $BinaryRoot 'ts5250-server.exe'
-    $desktopBinary = Join-Path $BinaryRoot 'ts5250-desktop.exe'
+    $serverBinary = Join-Path $BinaryRoot 'rs5250-server.exe'
+    $desktopBinary = Join-Path $BinaryRoot 'rs5250-desktop.exe'
     Assert-Check ([IO.File]::Exists($serverBinary) -and [IO.File]::Exists($desktopBinary)) 'binaries_missing'
     Assert-Check ([IO.File]::Exists((Join-Path $WebRoot 'index.html'))) 'web_root_missing'
     $ownedRoot = Join-Path ([IO.Path]::GetTempPath()) ('ts5250-settings-smoke-' + [Guid]::NewGuid().ToString('N'))

@@ -2169,14 +2169,14 @@ def check(binary, web, profile, display_name, scrollbars, account_binary=None, m
 
 def main():
     parser = argparse.ArgumentParser(
-        description='Exercise ts5250-desktop with the reused Vue (ui/dist) login, saved 5250 terminal, edit, and close path. '
+        description='Exercise rs5250-desktop with the reused Vue (ui/dist) login, saved 5250 terminal, edit, and close path. '
                     'For full 5250 extended / TN3270 / VT / printer / associated-printer Vue WebView E2E, run scripts/vue-webview-smoke.py.'
     )
     parser.add_argument('--binary', type=Path, required=True)
     parser.add_argument('--web-root', type=Path, default=ROOT / 'ui/dist')
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
     parser.add_argument('--account-server', type=Path, required=True,
-                        help='ts5250-server binary used to initialize synthetic accounts')
+                        help='rs5250-server binary used to initialize synthetic accounts')
     parser.add_argument('--vue', action='store_true', default=True,
                         help='reused Vue mode (always enabled; kept for CLI compatibility)')
     args = parser.parse_args()

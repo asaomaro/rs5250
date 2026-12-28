@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Real Windows native DLL (`ts5250hllapi.dll` via `ctypes.WinDLL`) E2E smoke (T13.hllapi).
+"""Real Windows native DLL (`rs5250hllapi.dll` via `ctypes.WinDLL`) E2E smoke (T13.hllapi).
 
-Boots `ts5250-server.exe` under a Node-free PATH with `--accounts`, connects a TN5250
+Boots `rs5250-server.exe` under a Node-free PATH with `--accounts`, connects a TN5250
 display session to a synthetic loopback host (visible field + non-display password field),
 and drives `WinHLLAPI` / `hllapi` directly through the compiled Windows DLL.
 """
@@ -168,10 +168,10 @@ def dll_call(fn, func_num: int, data: bytes = b"", buf_cap: int | None = None, p
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Windows native ts5250hllapi.dll E2E smoke")
+    parser = argparse.ArgumentParser(description="Windows native rs5250hllapi.dll E2E smoke")
     default_target = Path(os.environ.get("TEMP", r"C:\Temp")) / "rs5250-win-target" / "debug"
-    parser.add_argument("--server-bin", type=Path, default=default_target / "ts5250-server.exe")
-    parser.add_argument("--dll-path", type=Path, default=default_target / "ts5250hllapi.dll")
+    parser.add_argument("--server-bin", type=Path, default=default_target / "rs5250-server.exe")
+    parser.add_argument("--dll-path", type=Path, default=default_target / "rs5250hllapi.dll")
     args = parser.parse_args()
 
     if not args.server_bin.is_file():
@@ -233,7 +233,7 @@ def main() -> int:
             if line.startswith("listen http://127.0.0.1:"):
                 origin = line.split(" ", 1)[1].rstrip("/")
                 break
-        assert origin is not None, "ts5250-server.exe did not report ready URL"
+        assert origin is not None, "rs5250-server.exe did not report ready URL"
 
         # Sign in admin, create alice & bob, mint bearer tokens
         st, _, admin_cookie = http_json(origin, "POST", "/api/access/sessions", {"id": "testadmin", "password": "AdminPassphrase123!"})

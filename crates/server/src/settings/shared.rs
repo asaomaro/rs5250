@@ -3,7 +3,10 @@ use super::{
     secret::{MAX_CREDENTIAL_BYTES, Sealed},
 };
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeSet, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
 
 pub(super) const DOCUMENT: &[u8] = b"server-settings";
 
@@ -87,6 +90,8 @@ pub(super) struct SharedConfiguration {
     pub configuration: Configuration,
     pub credentials: Vec<CredentialRecord>,
     pub printers: Vec<PrinterRecord>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub webhook_secrets: BTreeMap<Identifier, Sealed>,
     pub key_check: Option<Sealed>,
 }
 
@@ -99,6 +104,13 @@ impl SharedConfiguration {
             .sessions
             .iter()
             .filter(|session| session.kind == super::SessionKind::Printer)
+            .map(|s| &s.id)
+            .collect();
+        let webhook_sessions: BTreeSet<_> = self
+            .configuration
+            .sessions
+            .iter()
+            .filter(|session| session.webhook.is_some())
             .map(|s| &s.id)
             .collect();
         let mut owners = BTreeSet::new();
@@ -115,6 +127,12 @@ impl SharedConfiguration {
             }
             record.policy.validate()?;
         }
+        for (session_id, sealed) in &self.webhook_secrets {
+            if !webhook_sessions.contains(session_id) {
+                return Err(SettingsError::InvalidTrustedSetting);
+            }
+            sealed.validate(MAX_CREDENTIAL_BYTES)?;
+        }
         if self.has_ciphertext() != self.key_check.is_some() {
             return Err(SettingsError::InvalidStorage);
         }
@@ -125,9 +143,11 @@ impl SharedConfiguration {
     }
 
     pub fn has_ciphertext(&self) -> bool {
-        self.credentials
-            .iter()
-            .any(|record| matches!(record.credential, Credential::Ciphertext(_)))
+        !self.webhook_secrets.is_empty()
+            || self
+                .credentials
+                .iter()
+                .any(|record| matches!(record.credential, Credential::Ciphertext(_)))
     }
 }
 

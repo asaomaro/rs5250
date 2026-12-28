@@ -434,6 +434,14 @@ async fn release_reservation(
     let handle_id = entry.handle();
     api.hllapi.force_release_handle(handle_id);
     let _ = api.terminals.set_reserved(handle_id, None);
+    if let Ok(audit_actor) = api.authority.actor(&actor) {
+        api.audit.record(
+            &audit_actor,
+            "terminal.reserve.release",
+            Some(handle_id.to_owned()),
+            "ok",
+        );
+    }
     let reply = json(StatusCode::OK, serde_json::json!({ "released": true }));
     publish_entry(&api, &actor, &entry, reply)
 }

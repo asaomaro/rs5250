@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Real Linux X11 + GTK3 FileChooserDialog E2E smoke for ts5250-desktop (T5.save-dialog-linux).
+"""Real Linux X11 + GTK3 FileChooserDialog E2E smoke for rs5250-desktop (T5.save-dialog-linux).
 
-Runs unmodified `target/debug/ts5250-desktop` under Node-free PATH on Xvfb (`DISPLAY=:98`)
+Runs unmodified `target/debug/rs5250-desktop` under Node-free PATH on Xvfb (`DISPLAY=:98`)
 and drives the real OS GTK3 Save dialog via X11/Xtst keystrokes across all 3 paths:
   1. Cancel (Escape) -> existing.txt preserved byte-for-byte, no clobber, input focus returns
   2. Confirm (Return) -> saved.txt written with expected content, input focus returns
@@ -374,7 +374,7 @@ window.addEventListener('keydown', (ev) => {
 
 
 def main() -> int:
-    bin_path = ROOT / "target/debug/ts5250-desktop"
+    bin_path = ROOT / "target/debug/rs5250-desktop"
     if not bin_path.is_file():
         raise RuntimeError(f"missing desktop binary: {bin_path}")
     if os.geteuid() == 0:

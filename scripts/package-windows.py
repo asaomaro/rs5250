@@ -81,8 +81,8 @@ function Parse-And-ValidateManifest([string[]]$ManifestLines, [bool]$RequireAll)
       }
     }
     switch -Wildcard ($rel) {
-      "bin/ts5250-server.exe" { $hasServer = $true }
-      "bin/ts5250-desktop.exe" { $hasDesktop = $true }
+      "bin/rs5250-server.exe" { $hasServer = $true }
+      "bin/rs5250-desktop.exe" { $hasDesktop = $true }
       "share/web/index.html" { $hasIndex = $true }
       "share/web/*" { }
       "VERSION" { $hasVersion = $true }
@@ -174,8 +174,8 @@ $SwapItems = @(
   "MANIFEST.sha256",
   "uninstall.ps1",
   "share\web",
-  "bin\ts5250-server.exe",
-  "bin\ts5250-desktop.exe"
+  "bin\rs5250-server.exe",
+  "bin\rs5250-desktop.exe"
 )
 
 $BackedUp = New-Object System.Collections.Generic.HashSet[string]
@@ -280,8 +280,8 @@ foreach ($line in $Lines) {
     }
   }
   switch -Wildcard ($rel) {
-    "bin/ts5250-server.exe" { }
-    "bin/ts5250-desktop.exe" { }
+    "bin/rs5250-server.exe" { }
+    "bin/rs5250-desktop.exe" { }
     "share/web/*" { }
     "VERSION" { }
     "RUNTIME-REQUIREMENTS.md" { }
@@ -385,8 +385,8 @@ def build_zip(
     web_items = collect_web_files(web_root)
 
     payload: list[tuple[str, bytes]] = [
-        ("bin/ts5250-server.exe", server_bytes),
-        ("bin/ts5250-desktop.exe", desktop_bytes),
+        ("bin/rs5250-server.exe", server_bytes),
+        ("bin/rs5250-desktop.exe", desktop_bytes),
         ("VERSION", f"{version}\n".encode("utf-8")),
         ("RUNTIME-REQUIREMENTS.md", reqdoc_bytes),
         ("uninstall.ps1", UNINSTALL_PS1.encode("utf-8")),
@@ -438,8 +438,8 @@ def main(argv: list[str] | None = None) -> int:
         description="Package rs5250 Windows x86_64 distribution zip archive."
     )
     parser.add_argument("--version", required=True, help="Distribution version (e.g. 0.1.0)")
-    parser.add_argument("--server-bin", required=True, help="Path to ts5250-server.exe")
-    parser.add_argument("--desktop-bin", required=True, help="Path to ts5250-desktop.exe")
+    parser.add_argument("--server-bin", required=True, help="Path to rs5250-server.exe")
+    parser.add_argument("--desktop-bin", required=True, help="Path to rs5250-desktop.exe")
     parser.add_argument("--web-root", default="ui/dist", help="Path to built static web assets")
     parser.add_argument(
         "--requirements-doc",

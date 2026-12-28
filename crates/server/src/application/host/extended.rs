@@ -1061,7 +1061,7 @@ pub(in crate::application) async fn spool_html(
                     host: SbcsReading::Kana,
                     initial: None,
                 }),
-                939 | 1399 | 5035 => Some(SpoolSbcsToggle {
+                931 | 939 | 1399 | 5035 => Some(SpoolSbcsToggle {
                     host: SbcsReading::Latin,
                     initial: None,
                 }),

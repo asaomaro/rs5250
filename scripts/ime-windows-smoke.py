@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real Windows 11 OS Japanese IME (Microsoft IME) E2E smoke on existing Vue UI (`ui/dist/`).
 
-Verifies T5.ime-windows end-to-end through unmodified `ts5250-desktop.exe`
+Verifies T5.ime-windows end-to-end through unmodified `rs5250-desktop.exe`
 (`--web-root ui/dist`, Node.js-free PATH) on Windows 11 with real Microsoft
 Japanese IME (`HKL 0x4110411`, `ImmIsIME == 1`, controlled via
 `ImmGetDefaultIMEWnd` + `WM_IME_CONTROL`) and Win32 `SendInput` trusted native
@@ -630,7 +630,7 @@ def run_round(desktop_bin: Path, web_root: Path, round_idx: int) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Windows 11 real OS Japanese IME E2E smoke (T5.ime-windows)")
-    default_bin = Path(os.environ.get("TEMP", r"C:\Temp")) / "rs5250-win-target" / "debug" / "ts5250-desktop.exe"
+    default_bin = Path(os.environ.get("TEMP", r"C:\Temp")) / "rs5250-win-target" / "debug" / "rs5250-desktop.exe"
     parser.add_argument("--desktop-bin", type=Path, default=default_bin)
     parser.add_argument("--web-root", type=Path, default=ROOT / "ui" / "dist")
     parser.add_argument("--rounds", type=int, default=2)

@@ -81,10 +81,22 @@ async function open(ref: string, force = false): Promise<void> {
   // 誤って「使用中」に見えるうえ、そもそも 1 装置 1 接続の制約が無い（research F5）。
   // 監視はサーバーのレジストリが所有するので、セッションとしては開かない
   if (s.sessionType === "dtaqwatch" || s.sessionType === "msgwatch") {
+    connecting.value = s.ref;
     openError.value = "";
-    void watchesStore.connect();
-    void watchesStore.start(s.ref);
-    openWatchConsole(s.system);
+    try {
+      await watchesStore.connect();
+      const existing = watchesStore.watches.find((w) => w.ref === s.ref);
+      if (existing) {
+        if (existing.state === "stopped" || existing.state === "error") {
+          await watchesStore.resume(existing.id);
+        }
+      } else {
+        await watchesStore.start(s.ref);
+      }
+      openWatchConsole(s.system);
+    } finally {
+      connecting.value = "";
+    }
     return;
   }
   const busyLabel = deviceNameInUse(s.deviceName);
@@ -99,7 +111,7 @@ async function open(ref: string, force = false): Promise<void> {
   try {
     const sys = systemsStore.systems.find((x) => x.ref === s.system);
     const ccsid = s.ccsid ?? sys?.ccsid;
-    const katakanaVariant = s.katakanaVariant ?? sys?.katakanaVariant;
+    const katakanaVariant = s.ccsid === undefined ? (s.katakanaVariant ?? sys?.katakanaVariant) : s.katakanaVariant;
     const meta = {
       // **そのセッション自身のシステムから引く**（選択中システムではない）。
       // サービス一覧は別システムのプリンターも並べるので、選択中を見ると別の機械の名前が付く

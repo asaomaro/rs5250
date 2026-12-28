@@ -375,6 +375,12 @@ export const systemsStore = reactive({
         });
       }
     }
+    if (scope === 'shared' && (form.sessionType === 'dtaqwatch' || form.sessionType === 'msgwatch')) {
+      if (form.webhook && form.webhook.secret !== undefined && form.webhook.secret.length > 0) {
+        await api.putWebhookSecret(id, form.webhook.secret);
+        await this.refresh();
+      }
+    }
     const result = this.sessions.find(row => row.ref === settingsRef(scope, id));
     if (!result) throw new NativeRequestError(0, 'SETTINGS_UNAVAILABLE');
     return result;
@@ -383,6 +389,7 @@ export const systemsStore = reactive({
   async updateSession(ref: string, form: SessionConfigForm): Promise<PublicSession> {
     const {scope, id} = selectedRef(ref), parent = selectedRef(form.system);
     if (parent.scope !== scope) throw new NativeRequestError(0, 'INVALID_SETTINGS_REFERENCE');
+    const previousSession = snapshots.get(scope)?.configuration.sessions.find(row => row.id === id);
     const autoPdfDir = scope === 'shared' && form.sessionType === 'printer'
       ? form.printer?.autoPdfDir?.trim() || undefined
       : undefined;
@@ -406,6 +413,23 @@ export const systemsStore = reactive({
         });
       } else {
         await api.removePrinterPolicy(id).catch((err) => {
+          if (err instanceof NativeRequestError && err.status === 404) return;
+          throw err;
+        });
+      }
+    }
+    if (scope === 'shared') {
+      if ((form.sessionType === 'dtaqwatch' || form.sessionType === 'msgwatch') && form.webhook) {
+        if (form.webhook.secret !== undefined && form.webhook.secret.length > 0) {
+          await api.putWebhookSecret(id, form.webhook.secret);
+          await this.refresh();
+        }
+      } else if (
+        previousSession?.kind === 'dtaq_watch' ||
+        previousSession?.kind === 'msg_watch' ||
+        previousSession?.webhook !== undefined
+      ) {
+        await api.deleteWebhookSecret(id).catch((err) => {
           if (err instanceof NativeRequestError && err.status === 404) return;
           throw err;
         });
@@ -437,6 +461,12 @@ export const systemsStore = reactive({
       });
       if (referencedByDisplay) throw new NativeRequestError(409, 'SESSION_IN_USE');
       await api.removePrinterPolicy(id).catch((err) => {
+        if (err instanceof NativeRequestError && err.status === 404) return;
+        throw err;
+      });
+    }
+    if (scope === 'shared' && (existing.kind === 'dtaq_watch' || existing.kind === 'msg_watch' || existing.webhook !== undefined)) {
+      await api.deleteWebhookSecret(id).catch((err) => {
         if (err instanceof NativeRequestError && err.status === 404) return;
         throw err;
       });

@@ -241,6 +241,7 @@ where
         Ok(slot) => slot,
         Err(error) => return error.into_response(),
     };
+    let action = request.uri().path().to_owned();
     let body: Req = match decode_with_limit(request, MAX_HOST_BODY).await {
         Ok(body) => body,
         Err(error) => return error.into_response(),
@@ -249,6 +250,7 @@ where
         Ok(info) => info,
         Err(error) => return api.publish(&principal, error.into_response()),
     };
+    let target_system = system_id.as_str().to_owned();
     let target = match settings::resolve_host_target(
         api,
         &principal,
@@ -284,6 +286,15 @@ where
             }
         }
     };
+
+    if let Ok(actor) = api.authority.actor(&principal) {
+        api.audit.record(
+            &actor,
+            &action,
+            Some(target_system),
+            if outcome.is_ok() { "ok" } else { "error" },
+        );
+    }
 
     let reply = match outcome {
         Ok(value) => json(StatusCode::OK, value),

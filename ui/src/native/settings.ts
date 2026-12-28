@@ -1,6 +1,6 @@
 /** The existing Vue menus use their internal view model; only native resources cross HTTP. */
 import type {PublicSystem, PublicSession, Watermark, IdleTimeout} from '@ts5250/server';
-import {NativeRequestError, type NativeScope, type NativeSettings, type NativeSystem, type NativeSession} from './api.js';
+import {NativeRequestError, type NativeSavedWebhook, type NativeScope, type NativeSettings, type NativeSystem, type NativeSession} from './api.js';
 import type {SystemForm, SessionConfigForm} from '../stores/systems.js';
 
 export function settingsRef(scope: NativeScope, id: string): string { return scope + ':' + id; }
@@ -70,7 +70,7 @@ export function sessionToNative(
   let printer_options: Record<string, unknown> | undefined = previous?.printer_options ? {...previous.printer_options} : undefined;
   let dtaq_watch: Record<string, unknown> | undefined;
   let msg_watch: Record<string, unknown> | undefined;
-  let webhook: Record<string, unknown> | undefined;
+  let webhook: NativeSavedWebhook | undefined;
 
   if (kind === 'display') {
     const device = form.associatedPrinter?.trim();
@@ -181,11 +181,10 @@ export function sessionToNative(
       dtaq_watch = dw;
     }
     if (form.webhook) {
-      const w: Record<string, unknown> = {url: form.webhook.url};
-      if (form.webhook.secret !== undefined && form.webhook.secret !== '') w.secret = form.webhook.secret;
-      if (form.webhook.secretEnv !== undefined && form.webhook.secretEnv !== '') w.secret_env = form.webhook.secretEnv;
+      const w: NativeSavedWebhook = {url: form.webhook.url};
       if (form.webhook.secretHeader !== undefined && form.webhook.secretHeader !== '') w.secret_header = form.webhook.secretHeader;
-      if (form.webhook.timeoutMs !== undefined) w.timeout_ms = form.webhook.timeoutMs;
+      if (form.webhook.secretEnv !== undefined && form.webhook.secretEnv !== '') w.secret_env = form.webhook.secretEnv;
+      if (form.webhook.timeoutMs !== undefined) w.timeout_sec = Math.max(1, Math.round(form.webhook.timeoutMs / 1000));
       if (form.webhook.maxAttempts !== undefined) w.max_attempts = form.webhook.maxAttempts;
       webhook = w;
     }
@@ -202,11 +201,10 @@ export function sessionToNative(
       msg_watch = mw;
     }
     if (form.webhook) {
-      const w: Record<string, unknown> = {url: form.webhook.url};
-      if (form.webhook.secret !== undefined && form.webhook.secret !== '') w.secret = form.webhook.secret;
-      if (form.webhook.secretEnv !== undefined && form.webhook.secretEnv !== '') w.secret_env = form.webhook.secretEnv;
+      const w: NativeSavedWebhook = {url: form.webhook.url};
       if (form.webhook.secretHeader !== undefined && form.webhook.secretHeader !== '') w.secret_header = form.webhook.secretHeader;
-      if (form.webhook.timeoutMs !== undefined) w.timeout_ms = form.webhook.timeoutMs;
+      if (form.webhook.secretEnv !== undefined && form.webhook.secretEnv !== '') w.secret_env = form.webhook.secretEnv;
+      if (form.webhook.timeoutMs !== undefined) w.timeout_sec = Math.max(1, Math.round(form.webhook.timeoutMs / 1000));
       if (form.webhook.maxAttempts !== undefined) w.max_attempts = form.webhook.maxAttempts;
       webhook = w;
     }
@@ -422,25 +420,17 @@ export function settingsForVue(settings: NativeSettings, scope: NativeScope): {s
         if (typeof raw.url === 'string' && raw.url !== '') {
           const secretEnv = typeof raw.secret_env === 'string' && raw.secret_env !== ''
             ? raw.secret_env
-            : typeof raw.secretEnv === 'string' && raw.secretEnv !== ''
-              ? raw.secretEnv
-              : undefined;
+            : undefined;
           const secretHeader = typeof raw.secret_header === 'string' && raw.secret_header !== ''
             ? raw.secret_header
-            : typeof raw.secretHeader === 'string' && raw.secretHeader !== ''
-              ? raw.secretHeader
-              : undefined;
-          const timeoutMs = typeof raw.timeout_ms === 'number'
-            ? raw.timeout_ms
-            : typeof raw.timeoutMs === 'number'
-              ? raw.timeoutMs
-              : undefined;
+            : undefined;
+          const timeoutMs = typeof raw.timeout_sec === 'number'
+            ? raw.timeout_sec * 1000
+            : undefined;
           const maxAttempts = typeof raw.max_attempts === 'number'
             ? raw.max_attempts
-            : typeof raw.maxAttempts === 'number'
-              ? raw.maxAttempts
-              : undefined;
-          const hasSecret = raw.has_secret === true || raw.hasSecret === true || (typeof raw.secret === 'string' && raw.secret !== '');
+            : undefined;
+          const hasSecret = Boolean(raw.has_secret);
           webhook = {
             url: raw.url,
             hasSecret,

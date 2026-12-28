@@ -604,6 +604,25 @@ impl Entry {
         Ok(publish())
     }
 
+    pub(crate) fn publish_available_job<T>(
+        &self,
+        job: u64,
+        publish: impl FnOnce() -> T,
+    ) -> Result<T, Error> {
+        let current = self.state.lock().map_err(|_| Error::Unavailable)?;
+        if current.closing || current.hidden || !*self.claimed.borrow() {
+            return Err(Error::Missing);
+        }
+        if !current
+            .reports
+            .iter()
+            .any(|r| r.summary.id == job && r.summary.available)
+        {
+            return Err(Error::Missing);
+        }
+        Ok(publish())
+    }
+
     pub(crate) async fn wait_closed(&self) {
         let _ = self
             .finished

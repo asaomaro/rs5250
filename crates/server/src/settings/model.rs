@@ -284,6 +284,27 @@ pub(crate) enum DisplaySpec {
     Vt(Config),
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// Saved webhook delivery settings for watch sessions; plaintext secrets are rejected.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedWebhook {
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secret_header: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secret_env: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_sec: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_attempts: Option<u32>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub has_secret: bool,
+}
+
 /// Session inputs contain only settings that can be used in either scope.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -333,7 +354,7 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub msg_watch: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub webhook: Option<serde_json::Value>,
+    pub webhook: Option<SavedWebhook>,
 }
 
 impl Session {
@@ -351,9 +372,15 @@ impl Session {
                 return Ok(None);
             }
             (SessionKind::Display, configured) => {
+                // Only inherit the system katakana variant when the session inherits the system CCSID.
+                let inherited_katakana = self
+                    .ccsid
+                    .is_none()
+                    .then(|| system.katakana_variant.clone())
+                    .flatten();
                 let (associated_printer, enhanced, screen_size, katakana_variant) = match configured
                 {
-                    None => (None, false, None, system.katakana_variant.clone()),
+                    None => (None, false, None, inherited_katakana),
                     Some(SavedDisplayOptions::Tn5250 {
                         associated_printer,
                         enhanced,
@@ -364,7 +391,7 @@ impl Session {
                         associated_printer,
                         enhanced,
                         screen_size,
-                        katakana_variant.or_else(|| system.katakana_variant.clone()),
+                        katakana_variant.or(inherited_katakana),
                     ),
                     _ => return Err(SettingsError::InvalidDisplayOptions),
                 };
@@ -648,5 +675,137 @@ mod tests {
             with_printer_opts.validate(),
             Err(SettingsError::InvalidPrinterOptions)
         ));
+    }
+
+    #[test]
+    fn saved_webhook_rejects_plaintext_secret_and_unknown_fields() {
+        let with_plaintext_secret: Result<Configuration, _> = serde_json::from_value(
+            serde_json::json!({
+                "systems": [{
+                    "id": "ibmi",
+                    "label": "IBM i",
+                    "endpoint": { "host": "127.0.0.1", "port": 23, "security": "plaintext" }
+                }],
+                "sessions": [{
+                    "id": "dq1",
+                    "label": "DTAQ Watch",
+                    "system": "ibmi",
+                    "kind": "dtaq_watch",
+                    "ccsid": null,
+                    "device": null,
+                    "webhook": {
+                        "url": "https://example.test/hook",
+                        "secret": "plaintext-must-fail"
+                    }
+                }]
+            }),
+        );
+        assert!(with_plaintext_secret.is_err());
+
+        let valid: SavedWebhook = serde_json::from_value(serde_json::json!({
+            "url": "https://example.test/hook",
+            "secret_header": "X-Custom-Secret",
+            "secret_env": "MY_HOOK_SECRET",
+            "timeout_sec": 10,
+            "max_attempts": 3
+        }))
+        .unwrap();
+        assert!(!valid.has_secret);
+        let serialized = serde_json::to_value(&valid).unwrap();
+        assert!(serialized.get("has_secret").is_none());
+    }
+
+    #[test]
+    fn katakana_variant_only_inherits_from_system_when_session_ccsid_is_none() {
+        let system = System {
+            id: Identifier::new("ibmi").unwrap(),
+            label: Label::new("IBM i").unwrap(),
+            endpoint: Endpoint::new("127.0.0.1", 23, Security::Plaintext).unwrap(),
+            ccsid: Some(930),
+            spool_ccsid: None,
+            katakana_variant: Some("katakana".to_owned()),
+            ifs_path: None,
+            sql_initial: None,
+            color: None,
+            signon_user: None,
+            auto_signon: None,
+        };
+        let make_session = |ccsid: Option<u16>, variant: Option<&str>| Session {
+            id: Identifier::new("s1").unwrap(),
+            label: Label::new("Disp").unwrap(),
+            system: Identifier::new("ibmi").unwrap(),
+            kind: SessionKind::Display,
+            ccsid: ccsid.and_then(NonZeroU16::new),
+            device: None,
+            display_options: variant.map(|v| SavedDisplayOptions::Tn5250 {
+                associated_printer: None,
+                enhanced: false,
+                screen_size: None,
+                katakana_variant: Some(v.to_owned()),
+                device_name_retry: None,
+                associated_printer_timeout: None,
+                close_associated_printer_with_last_session: None,
+            }),
+            printer_options: None,
+            keep_alive: None,
+            keep_alive_options: None,
+            idle_timeout: None,
+            connection_hold: None,
+            watermark: None,
+            rescue_action: None,
+            auto_start: None,
+            device_name_retry: None,
+            pc_command: None,
+            associated_printer_timeout: None,
+            close_associated_printer_with_last_session: None,
+            dtaq_watch: None,
+            msg_watch: None,
+            webhook: None,
+        };
+
+        // Inherit system.katakana_variant when session.ccsid is None.
+        let DisplaySpec::Tn5250 {
+            ccsid,
+            katakana_variant,
+            ..
+        } = make_session(None, None)
+            .display_spec(&system)
+            .unwrap()
+            .unwrap()
+        else {
+            panic!("expected tn5250");
+        };
+        assert_eq!(ccsid, 930);
+        assert_eq!(katakana_variant.as_deref(), Some("katakana"));
+
+        // Do NOT inherit system.katakana_variant when session.ccsid is explicitly set.
+        let DisplaySpec::Tn5250 {
+            ccsid,
+            katakana_variant,
+            ..
+        } = make_session(Some(37), None)
+            .display_spec(&system)
+            .unwrap()
+            .unwrap()
+        else {
+            panic!("expected tn5250");
+        };
+        assert_eq!(ccsid, 37);
+        assert_eq!(katakana_variant, None);
+
+        // Explicit session katakana_variant is preserved even when session.ccsid is set.
+        let DisplaySpec::Tn5250 {
+            ccsid,
+            katakana_variant,
+            ..
+        } = make_session(Some(930), Some("katakana-ex"))
+            .display_spec(&system)
+            .unwrap()
+            .unwrap()
+        else {
+            panic!("expected tn5250");
+        };
+        assert_eq!(ccsid, 930);
+        assert_eq!(katakana_variant.as_deref(), Some("katakana-ex"));
     }
 }

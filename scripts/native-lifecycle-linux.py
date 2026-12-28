@@ -392,8 +392,8 @@ def main():
     if not sys.platform.startswith('linux'):
         raise SystemExit('Linux only')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--desktop', type=Path, default=ROOT / 'target/debug/ts5250-desktop')
-    parser.add_argument('--server', type=Path, default=ROOT / 'target/debug/ts5250-server')
+    parser.add_argument('--desktop', type=Path, default=ROOT / 'target/debug/rs5250-desktop')
+    parser.add_argument('--server', type=Path, default=ROOT / 'target/debug/rs5250-server')
     parser.add_argument('--web-root', type=Path, default=ROOT / 'ui/dist')
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
     parser.add_argument('--rounds', type=int, default=2)

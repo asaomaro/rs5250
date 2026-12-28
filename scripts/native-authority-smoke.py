@@ -171,7 +171,7 @@ def check(binary, scratch):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--binary', default=ROOT / 'target/debug/ts5250-server', type=Path)
+    parser.add_argument('--binary', default=ROOT / 'target/debug/rs5250-server', type=Path)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='ts5250-authority-smoke-') as scratch:
         print(json.dumps(check(args.binary.resolve(), Path(scratch))), flush=True)

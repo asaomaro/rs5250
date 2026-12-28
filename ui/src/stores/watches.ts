@@ -8,7 +8,9 @@
 import { reactive, watch } from "vue";
 import type { ServiceState, WatchEntryView, WatchKind, WatchView } from "@ts5250/server";
 import { authStore } from "./auth.js";
+import { hostCredentialsStore } from "./hostCredentials.js";
 import { systemsStore } from "./systems.js";
+import type { CreateWatchRequest } from "../native/api.js";
 import { parseSettingsRef } from "../native/settings.js";
 
 /** 履歴の保持件数（画面側）。サーバー側の上限（200）と同じにして食い違いを作らない */
@@ -241,10 +243,41 @@ export const watchesStore = reactive({
   async start(ref: string): Promise<void> {
     state.error = "";
     try {
+      if (!state.connected) {
+        await refresh();
+      }
+      const existing = state.watches.find((w) => w.ref === ref);
+      if (existing) {
+        if (existing.state === "stopped" || existing.state === "error") {
+          await this.resume(existing.id);
+        }
+        return;
+      }
       const saved = systemsStore.sessions.find((s) => s.ref === ref);
       const parsedSys = saved ? parseSettingsRef(saved.system) : undefined;
-      let payload: Record<string, unknown>;
+      const parsedSession = saved ? parseSettingsRef(saved.ref) : undefined;
+      const sys = saved ? systemsStore.systems.find((x) => x.ref === saved.system) : undefined;
+      const creds = saved && hostCredentialsStore.isReady(saved.system)
+        ? hostCredentialsStore.forSystem(saved.system)
+        : undefined;
+      const credUser = creds?.user.trim() || undefined;
+      const credPassword = creds && !creds.useStored && creds.password.length > 0 ? creds.password : undefined;
+      const webhookOptions: Partial<CreateWatchRequest> = saved?.webhook?.url
+        ? {
+            webhook_url: saved.webhook.url,
+            ...(saved.webhook.secretHeader ? { webhook_secret_header: saved.webhook.secretHeader } : {}),
+            ...(saved.webhook.secretEnv ? { webhook_secret_env: saved.webhook.secretEnv } : {}),
+            ...(saved.webhook.timeoutMs !== undefined
+              ? { webhook_timeout_sec: Math.max(1, Math.round(saved.webhook.timeoutMs / 1000)) }
+              : {}),
+            ...(saved.webhook.maxAttempts !== undefined
+              ? { webhook_max_attempts: saved.webhook.maxAttempts }
+              : {})
+          }
+        : {};
+      let payload: CreateWatchRequest;
       if (saved?.dtaqWatch && parsedSys) {
+        const ccsid = saved.ccsid ?? sys?.ccsid;
         payload = {
           kind: "dtaq",
           system: parsedSys.id,
@@ -253,8 +286,12 @@ export const watchesStore = reactive({
           name: saved.dtaqWatch.name,
           label: saved.name,
           ref,
+          ...(parsedSession ? { session_id: parsedSession.id } : {}),
+          ...(credUser !== undefined ? { user: credUser } : {}),
+          ...(credPassword !== undefined ? { password: credPassword } : {}),
           ...(saved.dtaqWatch.encoding !== undefined ? { encoding: saved.dtaqWatch.encoding } : {}),
-          ...(saved.webhook?.url ? { webhook_url: saved.webhook.url } : {})
+          ...(ccsid !== undefined ? { ccsid } : {}),
+          ...webhookOptions
         };
       } else if (saved?.msgWatch && parsedSys) {
         payload = {
@@ -265,8 +302,12 @@ export const watchesStore = reactive({
           name: saved.msgWatch.name,
           label: saved.name,
           ref,
+          ...(parsedSession ? { session_id: parsedSession.id } : {}),
+          ...(credUser !== undefined ? { user: credUser } : {}),
+          ...(credPassword !== undefined ? { password: credPassword } : {}),
           ...(saved.msgWatch.onlyInquiry !== undefined ? { only_inquiry: saved.msgWatch.onlyInquiry } : {}),
-          ...(saved.webhook?.url ? { webhook_url: saved.webhook.url } : {})
+          ...(saved.msgWatch.includeExisting !== undefined ? { include_existing: saved.msgWatch.includeExisting } : {}),
+          ...webhookOptions
         };
       } else {
         state.error = "監視の定義情報が見つかりません";
