@@ -169,7 +169,7 @@ def verify_http(url):
 
 
 def standalone(web_root, state_root):
-    child = Process(ROOT / 'target/debug/ts5250-server',
+    child = Process(ROOT / 'target/debug/rs5250-server',
                     ['--web-root', web_root, '--state-dir', state_root])
     try:
         ready = child.event('server-ready')
@@ -188,7 +188,7 @@ def desktop(web_root, mode, state_root=None):
         arguments.extend(['--state-dir', state_root])
     if mode == 'window-close':
         arguments.append('--smoke-close')
-    child = Process(ROOT / 'target/debug/ts5250-desktop', arguments)
+    child = Process(ROOT / 'target/debug/rs5250-desktop', arguments)
     try:
         if mode == 'early-exit':
             child.event('window-ready')

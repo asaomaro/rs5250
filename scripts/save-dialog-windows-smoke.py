@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Real Windows 11 WebView2 + Win32 GetSaveFileNameW E2E smoke for ts5250-desktop (T5.save-dialog-windows).
+"""Real Windows 11 WebView2 + Win32 GetSaveFileNameW E2E smoke for rs5250-desktop (T5.save-dialog-windows).
 
-Runs unmodified `ts5250-desktop.exe` under a Node-free PATH (without `--fixture-downloads`),
+Runs unmodified `rs5250-desktop.exe` under a Node-free PATH (without `--fixture-downloads`),
 sends trusted keyboard input via WebView2 CDP `Input.dispatchKeyEvent` (works reliably even
 when the Windows desktop session has no foreground lock), and drives the real OS Win32 Save
 dialog (`#32770` / "保存先を選択") across all 3 paths:
@@ -489,7 +489,7 @@ def run_round(desktop_bin: Path, round_idx: int) -> dict:
     existing_file.write_bytes(existing_bytes)
     readonly_file.write_bytes(readonly_bytes)
     # Deny write via NTFS ACL rather than FILE_ATTRIBUTE_READONLY so Explorer's GetSaveFileNameW
-    # returns the chosen path to ts5250-desktop.exe and exercises check_destination_writable().
+    # returns the chosen path to rs5250-desktop.exe and exercises check_destination_writable().
     subprocess.run(
         ["icacls", str(readonly_file), "/deny", "*S-1-1-0:(WD,AD)"],
         check=True,
@@ -675,7 +675,7 @@ def main() -> int:
         default=Path(os.environ.get("TEMP", r"C:\Temp"))
         / "rs5250-win-target"
         / "debug"
-        / "ts5250-desktop.exe",
+        / "rs5250-desktop.exe",
     )
     parser.add_argument("--rounds", type=int, default=2)
     args = parser.parse_args()

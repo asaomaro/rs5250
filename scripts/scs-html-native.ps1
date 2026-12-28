@@ -585,7 +585,7 @@ function Invoke-SCSFixture([string]$Kind, [int]$ExpectedSteps, [string]$ProbeSou
         $port = Get-CDPCandidatePort
         $profile = Join-Path $ownedRoot 'profile'
         $script:Stage = $Kind + '-launch'
-        $child = Start-SCSProcess (Join-Path $BinaryRoot 'ts5250-desktop.exe') @('--web-root', $webRoot, '--smoke-test') $profile $port
+        $child = Start-SCSProcess (Join-Path $BinaryRoot 'rs5250-desktop.exe') @('--web-root', $webRoot, '--smoke-test') $profile $port
         $ready = Wait-Event $child 'server-ready'
         [void](Wait-Event $child 'window-ready')
         $target = Wait-SCSCDPTarget $child $ready.url $port
@@ -647,7 +647,7 @@ try {
     $BinaryRoot = [IO.Path]::GetFullPath($BinaryRoot)
     if ($FixtureBinary -eq '') { $FixtureBinary = Join-Path $BinaryRoot 'examples\scs_html_fixture.exe' }
     $FixtureBinary = [IO.Path]::GetFullPath($FixtureBinary)
-    Assert-Check ([IO.File]::Exists((Join-Path $BinaryRoot 'ts5250-desktop.exe')) -and [IO.File]::Exists($FixtureBinary)) 'compiled_binaries_missing'
+    Assert-Check ([IO.File]::Exists((Join-Path $BinaryRoot 'rs5250-desktop.exe')) -and [IO.File]::Exists($FixtureBinary)) 'compiled_binaries_missing'
     $probePath = Join-Path $PSScriptRoot 'scs-html-native-probe.js'
     Assert-Check ([IO.File]::Exists($probePath) -and ([IO.FileInfo]::new($probePath)).Length -le 1048576) 'shared_probe_missing_or_large'
     $probeSource = [IO.File]::ReadAllText($probePath, [Text.UTF8Encoding]::new($false, $true))

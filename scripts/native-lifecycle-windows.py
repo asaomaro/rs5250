@@ -470,8 +470,8 @@ def main() -> int:
         raise SystemExit("Windows only")
     default_target = Path(tempfile.gettempdir()) / "rs5250-win-target" / "debug"
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--desktop", type=Path, default=default_target / "ts5250-desktop.exe")
-    parser.add_argument("--server", type=Path, default=default_target / "ts5250-server.exe")
+    parser.add_argument("--desktop", type=Path, default=default_target / "rs5250-desktop.exe")
+    parser.add_argument("--server", type=Path, default=default_target / "rs5250-server.exe")
     parser.add_argument("--web-root", type=Path, default=ROOT / "ui" / "dist")
     parser.add_argument("--rounds", type=int, default=2)
     args = parser.parse_args()

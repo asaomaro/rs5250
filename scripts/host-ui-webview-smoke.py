@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real Linux WebKitGTK WebView end-to-end smoke for reused Vue host service panes (T13.host-ui-linux).
 
-Runs unmodified `ts5250-server` (Node-free PATH) serving unmodified `ui/dist/` against synthetic
+Runs unmodified `rs5250-server` (Node-free PATH) serving unmodified `ui/dist/` against synthetic
 loopback IBM i Hostserver peers via a test-only port-injecting reverse proxy.
 """
 import argparse
@@ -805,9 +805,9 @@ WebViewDriver = _WindowsEdgeDriver if sys.platform == "win32" else _LinuxWebKitD
 
 def main():
     default_server = (
-        Path(tempfile.gettempdir()) / "rs5250-win-target" / "debug" / "ts5250-server.exe"
+        Path(tempfile.gettempdir()) / "rs5250-win-target" / "debug" / "rs5250-server.exe"
         if sys.platform == "win32"
-        else ROOT / "target/debug/ts5250-server"
+        else ROOT / "target/debug/rs5250-server"
     )
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server", type=Path, default=default_server)

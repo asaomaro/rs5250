@@ -323,7 +323,9 @@ async fn create(
     let has_secrets = stored.steps.iter().any(|step| !step.secrets.is_empty());
     let payload = encode_stored(&stored)?;
     let summary = MacroSummary { id, label };
+    let target = Some(summary.id.as_str().to_owned());
     let public = to_public(&summary, stored);
+    let audit = api.audit.clone();
     write(api, access, move |_, store, actor| {
         let scope = personal_scope(actor);
         let result = if has_secrets {
@@ -331,6 +333,12 @@ async fn create(
         } else {
             store.save_plain_macro(actor, &scope, summary, &payload)
         };
+        audit.record(
+            actor,
+            "macro.create",
+            target,
+            if result.is_ok() { "ok" } else { "error" },
+        );
         let _ = result.map_err(super::Error::from)?;
         Ok(json(
             StatusCode::CREATED,
@@ -349,23 +357,35 @@ async fn rename(
     let id = parse_id(id)?;
     let form: RenameMacroForm = decode_with_limit(request, MAX_RENAME_BODY).await?;
     let label = Label::new(form.name.trim()).map_err(|_| ApiError::BadRequest)?;
+    let audit = api.audit.clone();
     write(api, access, move |_, store, actor| {
         let scope = personal_scope(actor);
-        let existing = store
-            .resolve_macro(actor, &scope, &id)
-            .map_err(super::Error::from)?;
-        let mut stored = decode_stored(&existing)?;
-        stored.updated_at = now_millis();
-        let has_secrets = stored.steps.iter().any(|step| !step.secrets.is_empty());
-        let payload = encode_stored(&stored)?;
-        let summary = MacroSummary { id, label };
-        let public = to_public(&summary, stored);
-        let result = if has_secrets {
-            store.save_macro(actor, &scope, summary, &payload)
-        } else {
-            store.save_plain_macro(actor, &scope, summary, &payload)
-        };
-        let _ = result.map_err(super::Error::from)?;
+        let target = Some(id.as_str().to_owned());
+        let outcome: Result<PublicMacro, ApiError> = (|| {
+            let existing = store
+                .resolve_macro(actor, &scope, &id)
+                .map_err(super::Error::from)?;
+            let mut stored = decode_stored(&existing)?;
+            stored.updated_at = now_millis();
+            let has_secrets = stored.steps.iter().any(|step| !step.secrets.is_empty());
+            let payload = encode_stored(&stored)?;
+            let summary = MacroSummary { id, label };
+            let public = to_public(&summary, stored);
+            let result = if has_secrets {
+                store.save_macro(actor, &scope, summary, &payload)
+            } else {
+                store.save_plain_macro(actor, &scope, summary, &payload)
+            };
+            let _ = result.map_err(super::Error::from)?;
+            Ok(public)
+        })();
+        audit.record(
+            actor,
+            "macro.rename",
+            target,
+            if outcome.is_ok() { "ok" } else { "error" },
+        );
+        let public = outcome?;
         Ok(json(StatusCode::OK, serde_json::json!({ "macro": public })))
     })
     .await
@@ -377,11 +397,18 @@ async fn remove(
     id: Result<Path<String>, PathRejection>,
 ) -> Result<Response, ApiError> {
     let id = parse_id(id)?;
+    let audit = api.audit.clone();
     write(api, access, move |_, store, actor| {
         let scope = personal_scope(actor);
-        let _ = store
-            .remove_macro(actor, &scope, &id)
-            .map_err(super::Error::from)?;
+        let target = Some(id.as_str().to_owned());
+        let result = store.remove_macro(actor, &scope, &id);
+        audit.record(
+            actor,
+            "macro.delete",
+            target,
+            if result.is_ok() { "ok" } else { "error" },
+        );
+        let _ = result.map_err(super::Error::from)?;
         Ok(axum::response::IntoResponse::into_response(
             StatusCode::NO_CONTENT,
         ))

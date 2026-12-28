@@ -7,6 +7,7 @@
 import { reactive, watch } from "vue";
 import { authStore } from "./auth.js";
 import { workspaceStore } from "./workspace.js";
+import { isPaneTab } from "../paneLabels.js";
 import {
   buildHostCredentials,
   parseHostTarget,
@@ -18,8 +19,6 @@ export interface HostCredentialDraft {
   password: string;
   useStored: boolean;
 }
-
-const HOST_TAB_PREFIXES = ["list:", "sql:", "ifs:", "spool:", "cmd:", "plan:", "transfer:", "msg:", "dtaq:", "pgm:", "pcml:"] as const;
 
 const entries = reactive<Record<string, HostCredentialDraft>>({});
 const inflight = new Set<AbortController>();
@@ -99,7 +98,7 @@ export const hostCredentialsStore = {
 function closeHostTabs(): void {
   const tabs = workspaceStore.groups().flatMap((g) => [...g.tabs]);
   for (const tab of tabs) {
-    if (HOST_TAB_PREFIXES.some((prefix) => tab.startsWith(prefix))) {
+    if (isPaneTab(tab)) {
       workspaceStore.closeSession(tab);
     }
   }

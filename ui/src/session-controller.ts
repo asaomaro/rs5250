@@ -269,7 +269,12 @@ export function sendNativePointer(
 ): void {
   const s = sessionsStore.get(sessionId);
   if (!s || s.client.kind !== "native" || inputInhibited(s) || refuseIfDisconnected(s) || blocksManualInput(sessionId)) return;
-  if (s.edits.size > 0 && phase !== "double_click" && !isNativeGuiWidgetAt(s.nativeView, row, column)) {
+  if (
+    s.edits.size > 0 &&
+    phase !== "double_click" &&
+    !s.nativeView?.has_mouse_definitions &&
+    !isNativeGuiWidgetAt(s.nativeView, row, column)
+  ) {
     return;
   }
   if (phase === "press") {
@@ -464,12 +469,7 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
 export async function sendNativeReset(sessionId: string): Promise<void> {
   const state = sessionsStore.get(sessionId);
   if (!state || state.client.kind !== "native") return;
-  const wasSysReq = state.nativeView?.sysreq === true;
-  if (wasSysReq) {
-    await sendNativeActionPreservingEdits(state, {type: "key", key: "reset"}, false);
-    return;
-  }
-  await sendNativeAction(state, {type: "key", key: "reset"}, false);
+  await sendNativeActionPreservingEdits(state, {type: "key", key: "reset"}, false);
 }
 
 /** Send native AcknowledgeMessage to release a held message continuation. */

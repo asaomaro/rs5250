@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure full Linux process-tree resources (RSS, PSS, FDs, threads, startup) for ts5250-desktop across idle, active, and multi-connection long-run scenarios."""
+"""Measure full Linux process-tree resources (RSS, PSS, FDs, threads, startup) for rs5250-desktop across idle, active, and multi-connection long-run scenarios."""
 import argparse
 import importlib.util
 import json
@@ -710,8 +710,8 @@ def main():
     if not sys.platform.startswith('linux'):
         raise SystemExit('Linux only')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--desktop', type=Path, default=ROOT / 'target/debug/ts5250-desktop')
-    parser.add_argument('--server', type=Path, default=ROOT / 'target/debug/ts5250-server')
+    parser.add_argument('--desktop', type=Path, default=ROOT / 'target/debug/rs5250-desktop')
+    parser.add_argument('--server', type=Path, default=ROOT / 'target/debug/rs5250-server')
     parser.add_argument('--web-root', type=Path, default=ROOT / 'ui/dist')
     parser.add_argument('--xvfb', default=shutil.which('Xvfb'))
     parser.add_argument('--idle-rounds', type=int, default=3)

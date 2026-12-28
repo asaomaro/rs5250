@@ -73,7 +73,7 @@ pub(super) struct ReportContext {
 fn sbcs_toggle_for_ccsid(ccsid: u32) -> Option<SpoolSbcsToggle> {
     let host = match ccsid {
         930 | 5026 => SbcsReading::Kana,
-        939 | 1399 | 5035 => SbcsReading::Latin,
+        931 | 939 | 1399 | 5035 => SbcsReading::Latin,
         _ => return None,
     };
     Some(SpoolSbcsToggle {
@@ -321,5 +321,27 @@ impl Report {
 
     pub(super) fn bytes(&self) -> usize {
         self.artifact.as_ref().map_or(0, Bytes::len)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sbcs_toggle_for_ccsid_covers_kana_and_latin_japanese_ccsids() {
+        for ccsid in [930, 5026] {
+            let toggle = sbcs_toggle_for_ccsid(ccsid).expect("kana toggle");
+            assert_eq!(toggle.host, SbcsReading::Kana);
+            assert!(toggle.initial.is_none());
+        }
+        for ccsid in [931, 939, 1399, 5035] {
+            let toggle = sbcs_toggle_for_ccsid(ccsid).expect("latin toggle");
+            assert_eq!(toggle.host, SbcsReading::Latin);
+            assert!(toggle.initial.is_none());
+        }
+        for ccsid in [37, 500, 1140] {
+            assert!(sbcs_toggle_for_ccsid(ccsid).is_none());
+        }
     }
 }

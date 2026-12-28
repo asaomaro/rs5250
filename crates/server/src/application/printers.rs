@@ -202,7 +202,7 @@ async fn pdf_file(
     .map_err(|_| ApiError::Unavailable)?;
     let bytes = Bytes::from(rendered.into_boxed_slice());
     let reply = pdf_response(bytes, permit, job_id);
-    Ok(entry.publish_receipt(|| api.publish_for(&actor, &[entry.creator()], reply))?)
+    Ok(entry.publish_available_job(job_id, || api.publish_for(&actor, &[entry.creator()], reply))?)
 }
 
 fn report(api: &Api, access: Access, job: Job, preview: bool) -> Result<Response, ApiError> {

@@ -4454,6 +4454,7 @@ dependencies = [
  "subtle",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "ts5250-hostserver",
  "ts5250-scs",
  "ts5250-tn3270",

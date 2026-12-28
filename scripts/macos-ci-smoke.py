@@ -138,8 +138,8 @@ def start_server(binary: Path, web_root: Path, state_dir: Path, env: dict):
             origin = line.split(" ", 1)[1]
             break
         if proc.poll() is not None:
-            raise RuntimeError("ts5250-server exited early")
-    assert origin is not None, "ts5250-server did not print listen URL"
+            raise RuntimeError("rs5250-server exited early")
+    assert origin is not None, "rs5250-server did not print listen URL"
     return proc, origin
 
 
@@ -184,8 +184,8 @@ def extract_tarball(tar_path: Path, dest: Path) -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--server", type=Path, default=ROOT / "target/debug/ts5250-server")
-    parser.add_argument("--desktop", type=Path, default=ROOT / "target/debug/ts5250-desktop")
+    parser.add_argument("--server", type=Path, default=ROOT / "target/debug/rs5250-server")
+    parser.add_argument("--desktop", type=Path, default=ROOT / "target/debug/rs5250-desktop")
     parser.add_argument("--web-root", type=Path, default=ROOT / "ui/dist")
     args = parser.parse_args()
 
@@ -218,7 +218,7 @@ def main() -> int:
         stage_v1 = extract_tarball(tar_v1, tmp_path / "extract-v1")
         subprocess.run(["/bin/sh", str(stage_v1 / "install.sh"), "--prefix", str(prefix)], check=True)
         assert (prefix / "VERSION").read_text(encoding="utf-8").strip() == "0.1.0-macos"
-        installed_server = prefix / "bin/ts5250-server"
+        installed_server = prefix / "bin/rs5250-server"
         installed_web = prefix / "share/web"
 
         # 3. Node-free account-init, server start, Vue static serving, settings save, synthetic 5250 E2E
@@ -340,7 +340,7 @@ def main() -> int:
 
         # 6. Uninstall removes prefix payload only and preserves --state-dir
         subprocess.run(["/bin/sh", str(prefix / "uninstall.sh"), "--prefix", str(prefix)], check=True)
-        assert not (prefix / "bin/ts5250-server").exists()
+        assert not (prefix / "bin/rs5250-server").exists()
         assert (state_dir / "settings.lock").exists()
 
     print(json.dumps({

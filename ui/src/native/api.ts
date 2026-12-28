@@ -28,6 +28,40 @@ export interface NativePrinterPolicy {
   auto_print: boolean;
   auto_print_printer?: string | null;
 }
+export interface NativeSavedWebhook {
+  url: string;
+  secret_header?: string;
+  secret_env?: string;
+  timeout_sec?: number;
+  max_attempts?: number;
+  has_secret?: boolean;
+}
+export interface CreateWatchRequest {
+  kind: 'dtaq' | 'msgq';
+  system?: string;
+  selection?: {scope: NativeScope};
+  ref?: string;
+  library: string;
+  name: string;
+  label?: string;
+  interval_ms?: number;
+  poll_interval_ms?: number;
+  host?: string;
+  port?: number;
+  tls?: boolean;
+  user?: string;
+  password?: string;
+  encoding?: string;
+  ccsid?: number;
+  only_inquiry?: boolean;
+  include_existing?: boolean;
+  session_id?: string;
+  webhook_url?: string;
+  webhook_secret_header?: string;
+  webhook_secret_env?: string;
+  webhook_timeout_sec?: number;
+  webhook_max_attempts?: number;
+}
 export type NativeSessionKind = 'display' | 'tn3270' | 'vt' | 'printer' | 'dtaq_watch' | 'msg_watch';
 export interface NativeSession {
   id: string;
@@ -40,7 +74,7 @@ export interface NativeSession {
   printer_options?: Record<string, unknown>;
   dtaq_watch?: Record<string, unknown>;
   msg_watch?: Record<string, unknown>;
-  webhook?: Record<string, unknown>;
+  webhook?: NativeSavedWebhook;
   device_name_retry?: boolean;
   keep_alive?: boolean;
   keep_alive_options?: Record<string, unknown>;
@@ -196,7 +230,16 @@ function session(value: unknown): NativeSession {
     out.msg_watch = row.msg_watch as Record<string, unknown>;
   }
   if (row.webhook && typeof row.webhook === 'object' && !Array.isArray(row.webhook)) {
-    out.webhook = row.webhook as Record<string, unknown>;
+    const w = row.webhook as JsonObject;
+    if (typeof w.url === 'string' && w.url.length > 0) {
+      const webhook: NativeSavedWebhook = {url: w.url};
+      if (typeof w.secret_header === 'string' && w.secret_header.length > 0) webhook.secret_header = w.secret_header;
+      if (typeof w.secret_env === 'string' && w.secret_env.length > 0) webhook.secret_env = w.secret_env;
+      if (typeof w.timeout_sec === 'number' && Number.isInteger(w.timeout_sec)) webhook.timeout_sec = w.timeout_sec;
+      if (typeof w.max_attempts === 'number' && Number.isInteger(w.max_attempts)) webhook.max_attempts = w.max_attempts;
+      if (typeof w.has_secret === 'boolean') webhook.has_secret = w.has_secret;
+      out.webhook = webhook;
+    }
   }
   if (typeof row.device_name_retry === 'boolean') out.device_name_retry = row.device_name_retry;
   if (typeof row.keep_alive === 'boolean') out.keep_alive = row.keep_alive;
@@ -293,6 +336,12 @@ export class NativeApi {
   }
   async removeCredential(id: string, signal?: AbortSignal): Promise<void> {
     await this.request('DELETE', '/settings/credentials/' + identifier(id), undefined, signal);
+  }
+  async putWebhookSecret(sessionId: string, secret: string, signal?: AbortSignal): Promise<void> {
+    await this.request('PUT', '/settings/webhook-secret/' + identifier(sessionId), {secret}, signal);
+  }
+  async deleteWebhookSecret(sessionId: string, signal?: AbortSignal): Promise<void> {
+    await this.request('DELETE', '/settings/webhook-secret/' + identifier(sessionId), undefined, signal);
   }
   async setPrinterPolicy(id: string, policy: NativePrinterPolicy, signal?: AbortSignal): Promise<void> {
     await this.request('PUT', '/settings/printer-policy/' + identifier(id), policy, signal);

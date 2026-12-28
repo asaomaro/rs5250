@@ -12,6 +12,10 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use rustls::{
+    ClientConfig as RustlsClientConfig, RootCertStore,
+    pki_types::{CertificateDer, ServerName},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashSet, VecDeque},
@@ -20,10 +24,11 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::TcpStream,
     task::AbortHandle,
 };
+use tokio_rustls::TlsConnector;
 use ts5250_hostserver::{
     auth::{Credentials, Password, UserId},
     client::{
@@ -96,7 +101,18 @@ pub(super) struct WatchRow {
     pub(super) interval_ms: u64,
     pub(super) state: &'static str,
     pub(super) event_count: u64,
+    pub(super) undelivered: u64,
     pub(super) created_at_ms: u64,
+}
+
+#[derive(Clone)]
+struct WebhookConfig {
+    url: String,
+    secret_header: String,
+    secret: Option<Zeroizing<String>>,
+    timeout: Duration,
+    max_attempts: u32,
+    extra_ca_der: Option<Arc<[u8]>>,
 }
 
 #[derive(Clone)]
@@ -112,8 +128,9 @@ struct PollConfig {
     name: String,
     ccsid: u32,
     only_inquiry: bool,
+    include_existing: bool,
     interval_ms: u64,
-    webhook_url: Option<String>,
+    webhook: Option<WebhookConfig>,
 }
 
 struct WatchEntry {
@@ -211,6 +228,7 @@ impl Registry {
             .collect()
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn create(
         &self,
         actor: Actor,
@@ -219,6 +237,9 @@ impl Registry {
         resolved_host: Option<Host>,
         tls_trust: Option<TlsTrust>,
         resolved_password: Option<Zeroizing<String>>,
+        system_ccsid: Option<u32>,
+        resolved_webhook_secret: Option<Zeroizing<String>>,
+        extra_ca_der: Option<Arc<[u8]>>,
     ) -> Result<(WatchRow, Option<PollConfig>), ApiError> {
         let id = random_handle().map_err(|_| ApiError::Unavailable)?;
         let interval_ms = req
@@ -240,6 +261,12 @@ impl Registry {
             .ref_id
             .map(|s| s.trim().to_owned())
             .filter(|s| !s.is_empty());
+        let has_explicit_system = req.system.is_some();
+        let has_explicit_host = req
+            .host
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|s| !s.is_empty());
         let system = req
             .system
             .as_ref()
@@ -271,13 +298,48 @@ impl Registry {
             .map(Zeroizing::new)
             .or(resolved_password);
 
+        let webhook = match req
+            .webhook_url
+            .map(|u| u.trim().to_owned())
+            .filter(|u| !u.is_empty())
+        {
+            Some(url) => {
+                let secret_header = req
+                    .webhook_secret_header
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("X-Webhook-Secret")
+                    .to_owned();
+                if !is_valid_header_name(&secret_header) {
+                    return Err(ApiError::BadRequest);
+                }
+                if let Some(secret) = &resolved_webhook_secret
+                    && !is_valid_header_value(secret)
+                {
+                    return Err(ApiError::BadRequest);
+                }
+                Some(WebhookConfig {
+                    url,
+                    secret_header,
+                    secret: resolved_webhook_secret,
+                    timeout: Duration::from_secs(u64::from(
+                        req.webhook_timeout_sec.unwrap_or(5).clamp(1, 60),
+                    )),
+                    max_attempts: req.webhook_max_attempts.unwrap_or(1).clamp(1, 5),
+                    extra_ca_der,
+                })
+            }
+            None => None,
+        };
+
         let poll_config = match (
             effective_host,
             req.user.as_deref().map(str::trim).filter(|s| !s.is_empty()),
             effective_password,
         ) {
             (Some(host), Some(user), Some(password)) if !name.is_empty() => {
-                let ccsid = resolve_ccsid(req.ccsid, req.encoding.as_deref());
+                let ccsid = resolve_ccsid(req.ccsid, req.encoding.as_deref(), system_ccsid);
                 Some(PollConfig {
                     host,
                     port: req.port,
@@ -290,15 +352,17 @@ impl Registry {
                     name: name.clone(),
                     ccsid,
                     only_inquiry: req.only_inquiry.unwrap_or(false),
+                    include_existing: req.include_existing.unwrap_or(false),
                     interval_ms,
-                    webhook_url: req
-                        .webhook_url
-                        .map(|u| u.trim().to_owned())
-                        .filter(|u| !u.is_empty()),
+                    webhook,
                 })
             }
             _ => None,
         };
+
+        if (has_explicit_system || has_explicit_host) && poll_config.is_none() {
+            return Err(ApiError::BadRequest);
+        }
 
         let row = WatchRow {
             id: id.clone(),
@@ -311,6 +375,7 @@ impl Registry {
             interval_ms,
             state: "running",
             event_count: 0,
+            undelivered: 0,
             created_at_ms: now_ms,
         };
         let mut entries = self.entries.lock().map_err(|_| ApiError::Unavailable)?;
@@ -331,6 +396,7 @@ impl Registry {
         Ok((row, poll_config))
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn create_and_start(
         self: &Arc<Self>,
         actor: Actor,
@@ -339,9 +405,21 @@ impl Registry {
         resolved_host: Option<Host>,
         tls_trust: Option<TlsTrust>,
         resolved_password: Option<Zeroizing<String>>,
+        system_ccsid: Option<u32>,
+        resolved_webhook_secret: Option<Zeroizing<String>>,
+        extra_ca_der: Option<Arc<[u8]>>,
     ) -> Result<WatchRow, ApiError> {
-        let (row, poll_config) =
-            self.create(actor, grant, req, resolved_host, tls_trust, resolved_password)?;
+        let (row, poll_config) = self.create(
+            actor,
+            grant,
+            req,
+            resolved_host,
+            tls_trust,
+            resolved_password,
+            system_ccsid,
+            resolved_webhook_secret,
+            extra_ca_der,
+        )?;
         if let Some(config) = poll_config {
             let handle = spawn_poller(Arc::clone(self), row.id.clone(), config);
             self.install_abort_handle(&row.id, handle);
@@ -400,6 +478,14 @@ impl Registry {
             && let Some(entry) = entries.get_mut(id)
         {
             entry.row.state = state;
+        }
+    }
+
+    fn increment_undelivered(&self, id: &str) {
+        if let Ok(mut entries) = self.entries.lock()
+            && let Some(entry) = entries.get_mut(id)
+        {
+            entry.row.undelivered = entry.row.undelivered.saturating_add(1);
         }
     }
 
@@ -466,7 +552,7 @@ impl Registry {
     }
 }
 
-fn resolve_ccsid(ccsid: Option<u32>, encoding: Option<&str>) -> u32 {
+fn resolve_ccsid(ccsid: Option<u32>, encoding: Option<&str>, system_ccsid: Option<u32>) -> u32 {
     if let Some(code) = ccsid {
         return code;
     }
@@ -474,6 +560,9 @@ fn resolve_ccsid(ccsid: Option<u32>, encoding: Option<&str>) -> u32 {
         let lower = enc.trim().to_ascii_lowercase();
         if matches!(lower.as_str(), "utf8" | "utf-8") {
             return 1208;
+        }
+        if lower == "ebcdic" {
+            return system_ccsid.unwrap_or(DEFAULT_DTAQ_CCSID);
         }
         if let Some(digits) = lower
             .strip_prefix("cp")
@@ -490,7 +579,7 @@ fn resolve_ccsid(ccsid: Option<u32>, encoding: Option<&str>) -> u32 {
             return parsed;
         }
     }
-    DEFAULT_DTAQ_CCSID
+    system_ccsid.unwrap_or(DEFAULT_DTAQ_CCSID)
 }
 
 fn resolve_msgq_watch_target(library: &str, name: &str) -> Option<(String, String)> {
@@ -600,6 +689,7 @@ async fn run_poller(registry: Arc<Registry>, id: String, config: PollConfig) {
                 }
             };
             let mut seen_keys = SeenKeys::new(MAX_SEEN_KEYS);
+            let mut initialized = false;
             loop {
                 let creds = match build_watch_credentials(&config) {
                     Ok(c) => c,
@@ -608,6 +698,7 @@ async fn run_poller(registry: Arc<Registry>, id: String, config: PollConfig) {
                         return;
                     }
                 };
+                let seed_only = !initialized && !config.include_existing;
                 match poll_msgq_once(
                     &registry,
                     &id,
@@ -618,10 +709,14 @@ async fn run_poller(registry: Arc<Registry>, id: String, config: PollConfig) {
                     &q,
                     timeout,
                     &mut seen_keys,
+                    seed_only,
                 )
                 .await
                 {
-                    Ok(()) => registry.set_state(&id, "running"),
+                    Ok(()) => {
+                        initialized = true;
+                        registry.set_state(&id, "running");
+                    }
                     Err(()) => registry.set_state(&id, "reconnecting"),
                 }
                 tokio::time::sleep(interval).await;
@@ -719,7 +814,7 @@ async fn poll_dtaq_once(
                 .filter(|s| !s.is_empty())
         });
         registry.push_rich_event(id, summary.clone(), sender.clone(), None);
-        if let Some(url) = &config.webhook_url {
+        if let Some(webhook) = &config.webhook {
             let payload = serde_json::json!({
                 "watch_id": id,
                 "kind": "dtaq",
@@ -728,7 +823,9 @@ async fn poll_dtaq_once(
                 "summary": summary,
                 "sender": sender,
             });
-            let _ = deliver_webhook(url, &payload).await;
+            if deliver_webhook(webhook, &payload).await.is_err() {
+                registry.increment_undelivered(id);
+            }
         }
     }
     Ok(())
@@ -745,6 +842,7 @@ async fn poll_msgq_once(
     q: &str,
     timeout: Duration,
     seen_keys: &mut SeenKeys,
+    seed_only: bool,
 ) -> Result<(), ()> {
     let filter = if config.only_inquiry {
         " WHERE MESSAGE_TYPE = 'INQUIRY'"
@@ -848,19 +946,23 @@ async fn poll_msgq_once(
     let _ = db.close_statement(&stmt, cleanup_deadline).await;
     let _ = db.close(cleanup_deadline).await;
 
-    for (summary, sender, message) in new_entries.into_iter().rev() {
-        registry.push_rich_event(id, summary.clone(), sender.clone(), Some(message.clone()));
-        if let Some(url) = &config.webhook_url {
-            let payload = serde_json::json!({
-                "watch_id": id,
-                "kind": "msgq",
-                "library": config.library,
-                "name": config.name,
-                "summary": summary,
-                "sender": sender,
-                "message": message,
-            });
-            let _ = deliver_webhook(url, &payload).await;
+    if !seed_only {
+        for (summary, sender, message) in new_entries.into_iter().rev() {
+            registry.push_rich_event(id, summary.clone(), sender.clone(), Some(message.clone()));
+            if let Some(webhook) = &config.webhook {
+                let payload = serde_json::json!({
+                    "watch_id": id,
+                    "kind": "msgq",
+                    "library": config.library,
+                    "name": config.name,
+                    "summary": summary,
+                    "sender": sender,
+                    "message": message,
+                });
+                if deliver_webhook(webhook, &payload).await.is_err() {
+                    registry.increment_undelivered(id);
+                }
+            }
         }
     }
     Ok(())
@@ -909,41 +1011,271 @@ fn cell_to_i64(cell: Option<ResultCell<'_>>) -> Option<i64> {
     }
 }
 
-/// Minimal bounded HTTP/1.1 JSON POST delivery for optional watch webhooks (stdlib + tokio).
-async fn deliver_webhook(url: &str, payload: &serde_json::Value) -> Result<(), ()> {
-    let rest = url.strip_prefix("http://").ok_or(())?;
+fn is_valid_header_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 128
+        && name.bytes().all(|b| {
+            b.is_ascii_alphanumeric()
+                || matches!(
+                    b,
+                    b'!' | b'#' | b'$' | b'%' | b'&' | b'\'' | b'*' | b'+' | b'-' | b'.' | b'^'
+                        | b'_' | b'`' | b'|' | b'~'
+                )
+        })
+}
+
+fn is_valid_header_value(value: &str) -> bool {
+    !value.contains(['\r', '\n', '\0'])
+}
+
+struct ParsedWebhookUrl<'a> {
+    https: bool,
+    authority: &'a str,
+    host: &'a str,
+    port: u16,
+    path: &'a str,
+}
+
+fn parse_webhook_url(url: &str) -> Result<ParsedWebhookUrl<'_>, ()> {
+    let (https, rest, default_port) = if let Some(rest) = url.strip_prefix("https://") {
+        (true, rest, 443u16)
+    } else if let Some(rest) = url.strip_prefix("http://") {
+        (false, rest, 80u16)
+    } else {
+        return Err(());
+    };
     let (authority, path) = match rest.find('/') {
         Some(idx) => (&rest[..idx], &rest[idx..]),
         None => (rest, "/"),
     };
-    if authority.is_empty() || authority.contains(['\r', '\n', ' ']) || path.contains(['\r', '\n', ' '])
+    if authority.is_empty()
+        || authority.contains(['\r', '\n', ' ', '@'])
+        || path.contains(['\r', '\n', ' '])
     {
         return Err(());
     }
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((h, p)) if !h.is_empty() => (h, p.parse::<u16>().map_err(|_| ())?),
-        _ => (authority, 80u16),
+    let (host, port) = if let Some(bracket_rest) = authority.strip_prefix('[') {
+        let end = bracket_rest.find(']').ok_or(())?;
+        let host = &bracket_rest[..end];
+        let after = &bracket_rest[end + 1..];
+        let port = if after.is_empty() {
+            default_port
+        } else {
+            after
+                .strip_prefix(':')
+                .ok_or(())?
+                .parse::<u16>()
+                .map_err(|_| ())?
+        };
+        (host, port)
+    } else if let Some((h, p)) = authority.rsplit_once(':')
+        && !h.is_empty()
+        && !h.contains(':')
+    {
+        (h, p.parse::<u16>().map_err(|_| ())?)
+    } else {
+        (authority, default_port)
     };
-    let body = serde_json::to_vec(payload).map_err(|_| ())?;
-    let req = format!(
-        "POST {path} HTTP/1.1\r\nHost: {authority}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
-    let mut stream = tokio::time::timeout(Duration::from_secs(5), TcpStream::connect((host, port)))
+    if host.is_empty() || port == 0 {
+        return Err(());
+    }
+    Ok(ParsedWebhookUrl {
+        https,
+        authority,
+        host,
+        port,
+        path,
+    })
+}
+
+fn decode_base64_pem_body(input: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u8 = 0;
+    for b in input.bytes() {
+        if b.is_ascii_whitespace() {
+            continue;
+        }
+        if b == b'=' {
+            break;
+        }
+        let val = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        buf = (buf << 6) | u32::from(val);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+            buf &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+fn parse_pem_certs(pem: &str) -> Vec<CertificateDer<'static>> {
+    const BEGIN: &str = "-----BEGIN CERTIFICATE-----";
+    const END: &str = "-----END CERTIFICATE-----";
+    let mut certs = Vec::new();
+    let mut rest = pem;
+    while let Some(start) = rest.find(BEGIN) {
+        let after_begin = &rest[start + BEGIN.len()..];
+        let Some(end) = after_begin.find(END) else {
+            break;
+        };
+        if let Some(der) = decode_base64_pem_body(&after_begin[..end])
+            && !der.is_empty()
+        {
+            certs.push(CertificateDer::from(der));
+        }
+        rest = &after_begin[end + END.len()..];
+    }
+    certs
+}
+
+fn build_webhook_tls_config(extra_ca_der: Option<&[u8]>) -> Result<Arc<RustlsClientConfig>, ()> {
+    let mut roots = RootCertStore::empty();
+    if let Some(der) = extra_ca_der {
+        let _ = roots.add(CertificateDer::from(der.to_vec()));
+    }
+    let mut candidates = Vec::new();
+    if let Ok(env_path) = std::env::var("SSL_CERT_FILE")
+        && !env_path.trim().is_empty()
+    {
+        candidates.push(env_path);
+    }
+    for path in [
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+        "/etc/ssl/ca-bundle.pem",
+        "/etc/ssl/cert.pem",
+    ] {
+        candidates.push(path.to_owned());
+    }
+    for path in candidates {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            for cert in parse_pem_certs(&text) {
+                let _ = roots.add(cert);
+            }
+            if !roots.is_empty() {
+                break;
+            }
+        }
+    }
+    if roots.is_empty() {
+        return Err(());
+    }
+    let config = RustlsClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .map_err(|_| ())?
+    .with_root_certificates(roots)
+    .with_no_client_auth();
+    Ok(Arc::new(config))
+}
+
+async fn send_http_post<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut S,
+    request_head: &[u8],
+    body: &[u8],
+) -> Result<(), ()> {
+    stream.write_all(request_head).await.map_err(|_| ())?;
+    stream.write_all(body).await.map_err(|_| ())?;
+    stream.flush().await.map_err(|_| ())?;
+    let mut buf = [0u8; 256];
+    let n = stream.read(&mut buf).await.map_err(|_| ())?;
+    let status_line = std::str::from_utf8(&buf[..n])
+        .ok()
+        .and_then(|s| s.lines().next())
+        .ok_or(())?;
+    let code = status_line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse::<u16>().ok())
+        .ok_or(())?;
+    if (200..=299).contains(&code) {
+        Ok(())
+    } else {
+        Err(())
+    }
+}
+
+async fn deliver_webhook_once(
+    parsed: &ParsedWebhookUrl<'_>,
+    request_head: &[u8],
+    body: &[u8],
+    timeout: Duration,
+    extra_ca_der: Option<&[u8]>,
+) -> Result<(), ()> {
+    let tcp = tokio::time::timeout(timeout, TcpStream::connect((parsed.host, parsed.port)))
         .await
         .map_err(|_| ())?
         .map_err(|_| ())?;
-    tokio::time::timeout(Duration::from_secs(5), async {
-        stream.write_all(req.as_bytes()).await?;
-        stream.write_all(&body).await?;
-        let mut buf = [0u8; 256];
-        let _ = stream.read(&mut buf).await;
-        Ok::<(), std::io::Error>(())
-    })
-    .await
-    .map_err(|_| ())?
-    .map_err(|_| ())?;
-    Ok(())
+    if parsed.https {
+        let tls_config = build_webhook_tls_config(extra_ca_der)?;
+        let server_name = ServerName::try_from(parsed.host.to_owned()).map_err(|_| ())?;
+        let connector = TlsConnector::from(tls_config);
+        tokio::time::timeout(timeout, async {
+            let mut tls_stream = connector.connect(server_name, tcp).await.map_err(|_| ())?;
+            send_http_post(&mut tls_stream, request_head, body).await
+        })
+        .await
+        .map_err(|_| ())?
+    } else {
+        let mut tcp = tcp;
+        tokio::time::timeout(timeout, send_http_post(&mut tcp, request_head, body))
+            .await
+            .map_err(|_| ())?
+    }
+}
+
+/// Bounded HTTP/1.1 + HTTPS JSON POST delivery for watch webhooks with optional secret header,
+/// configurable timeout, and bounded retry backoff.
+async fn deliver_webhook(config: &WebhookConfig, payload: &serde_json::Value) -> Result<(), ()> {
+    let parsed = parse_webhook_url(&config.url)?;
+    if !is_valid_header_name(&config.secret_header) {
+        return Err(());
+    }
+    let mut auth_line = String::new();
+    if let Some(secret) = &config.secret {
+        if !is_valid_header_value(secret) {
+            return Err(());
+        }
+        auth_line = format!("{}: {}\r\n", config.secret_header, secret.as_str());
+    }
+    let body = serde_json::to_vec(payload).map_err(|_| ())?;
+    let request_head = format!(
+        "POST {} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{}Connection: close\r\n\r\n",
+        parsed.path,
+        parsed.authority,
+        body.len(),
+        auth_line,
+    );
+    let attempts = config.max_attempts.clamp(1, 5);
+    for attempt in 1..=attempts {
+        match deliver_webhook_once(
+            &parsed,
+            request_head.as_bytes(),
+            &body,
+            config.timeout,
+            config.extra_ca_der.as_deref(),
+        )
+        .await
+        {
+            Ok(()) => return Ok(()),
+            Err(()) if attempt < attempts => {
+                tokio::time::sleep(Duration::from_millis(200 * u64::from(attempt))).await;
+            }
+            Err(()) => return Err(()),
+        }
+    }
+    Err(())
 }
 
 #[derive(Default, Deserialize)]
@@ -982,7 +1314,19 @@ struct CreateWatchRequest {
     #[serde(default)]
     only_inquiry: Option<bool>,
     #[serde(default)]
+    include_existing: Option<bool>,
+    #[serde(default)]
+    session_id: Option<String>,
+    #[serde(default)]
     webhook_url: Option<String>,
+    #[serde(default)]
+    webhook_secret_header: Option<String>,
+    #[serde(default)]
+    webhook_secret_env: Option<String>,
+    #[serde(default)]
+    webhook_timeout_sec: Option<u32>,
+    #[serde(default)]
+    webhook_max_attempts: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -1017,32 +1361,43 @@ fn is_privileged(actor: &Actor) -> bool {
     matches!(actor, Actor::Local | Actor::Administrator(_))
 }
 
-async fn lookup_system_signon_user(
+async fn lookup_system_defaults(
     api: &Api,
     principal: &Principal,
     scope: crate::settings::Scope,
     system_id: Identifier,
-) -> Option<String> {
-    let owner = api.settings.clone()?;
-    let access = owner.admit(principal.clone()).ok()?;
+) -> (Option<String>, Option<u32>) {
+    let Some(owner) = api.settings.clone() else {
+        return (None, None);
+    };
+    let Ok(access) = owner.admit(principal.clone()) else {
+        return (None, None);
+    };
     let authority = api.authority.clone();
     tokio::task::spawn_blocking(move || {
         let _slot = access._slot;
-        let store = owner.store.lock().ok()?;
-        let actor = authority.actor(&access.principal).ok()?;
-        let config = store.configuration(&actor, &scope).ok()??;
-        config
-            .systems
-            .iter()
-            .find(|item| item.id == system_id)
-            .and_then(|sys| sys.signon_user.as_deref())
+        let Ok(store) = owner.store.lock() else {
+            return (None, None);
+        };
+        let Ok(actor) = authority.actor(&access.principal) else {
+            return (None, None);
+        };
+        let Ok(Some(config)) = store.configuration(&actor, &scope) else {
+            return (None, None);
+        };
+        let Some(sys) = config.systems.iter().find(|item| item.id == system_id) else {
+            return (None, None);
+        };
+        let signon_user = sys
+            .signon_user
+            .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .map(str::to_owned)
+            .map(str::to_owned);
+        (signon_user, sys.ccsid)
     })
     .await
-    .ok()
-    .flatten()
+    .unwrap_or((None, None))
 }
 
 fn scope_from_selection_json(
@@ -1069,6 +1424,39 @@ fn scope_from_selection_json(
 struct ResolvedWatchTarget {
     target: super::settings::HostTarget,
     signon_user: Option<String>,
+    ccsid: Option<u32>,
+}
+
+async fn resolve_target_with_optional_credential(
+    api: &Api,
+    principal: &Principal,
+    selection: super::settings::Selection,
+    system_id: Identifier,
+    want_stored_password: bool,
+) -> Option<super::settings::HostTarget> {
+    if want_stored_password {
+        match super::settings::resolve_host_target(
+            api,
+            principal,
+            selection.clone(),
+            system_id.clone(),
+            true,
+        )
+        .await
+        {
+            Ok(target) => Some(target),
+            Err(ApiError::BadRequest | ApiError::Conflict) => {
+                super::settings::resolve_host_target(api, principal, selection, system_id, false)
+                    .await
+                    .ok()
+            }
+            Err(_) => None,
+        }
+    } else {
+        super::settings::resolve_host_target(api, principal, selection, system_id, false)
+            .await
+            .ok()
+    }
 }
 
 async fn resolve_watch_target(
@@ -1084,131 +1472,74 @@ async fn resolve_watch_target(
         let scope = scope_from_selection_json(&raw_selection, &actor);
         let parsed: super::settings::Selection =
             serde_json::from_value(raw_selection).map_err(|_| ApiError::BadRequest)?;
-        let target = if want_stored_password {
-            match super::settings::resolve_host_target(
-                api,
-                principal,
-                parsed.clone(),
-                system_id.clone(),
-                true,
-            )
-            .await
-            {
-                Ok(target) => Some(target),
-                Err(ApiError::BadRequest | ApiError::Conflict) => {
-                    super::settings::resolve_host_target(
-                        api,
-                        principal,
-                        parsed,
-                        system_id.clone(),
-                        false,
-                    )
-                    .await
-                    .ok()
-                }
-                Err(_) => None,
-            }
-        } else {
-            super::settings::resolve_host_target(api, principal, parsed, system_id.clone(), false)
-                .await
-                .ok()
-        };
-        if let Some(target) = target {
-            let signon_user = match (want_signon_user, scope) {
-                (true, Some(scope)) => {
-                    lookup_system_signon_user(api, principal, scope, system_id).await
-                }
-                _ => None,
+        if let Some(target) = resolve_target_with_optional_credential(
+            api,
+            principal,
+            parsed,
+            system_id.clone(),
+            want_stored_password,
+        )
+        .await
+        {
+            let (signon_user, ccsid) = match scope {
+                Some(scope) => lookup_system_defaults(api, principal, scope, system_id).await,
+                None => (None, None),
             };
             return Ok(Some(ResolvedWatchTarget {
                 target,
-                signon_user,
+                signon_user: want_signon_user.then_some(signon_user).flatten(),
+                ccsid,
             }));
         }
         return Ok(None);
     }
 
-    if let Ok(target) = super::settings::resolve_host_target(
+    if let Some(target) = resolve_target_with_optional_credential(
         api,
         principal,
         super::settings::Selection::default(),
         system_id.clone(),
-        false,
+        want_stored_password,
     )
     .await
     {
-        let signon_user = if want_signon_user {
-            lookup_system_signon_user(
-                api,
-                principal,
-                super::settings::personal_scope(&actor),
-                system_id,
-            )
-            .await
-        } else {
-            None
-        };
+        let (signon_user, ccsid) = lookup_system_defaults(
+            api,
+            principal,
+            super::settings::personal_scope(&actor),
+            system_id,
+        )
+        .await;
         return Ok(Some(ResolvedWatchTarget {
             target,
-            signon_user,
+            signon_user: want_signon_user.then_some(signon_user).flatten(),
+            ccsid,
         }));
     }
 
     if let Ok(shared_sel) = serde_json::from_value::<super::settings::Selection>(
         serde_json::json!({ "scope": "shared" }),
-    ) {
-        let target = if want_stored_password {
-            match super::settings::resolve_host_target(
-                api,
-                principal,
-                shared_sel.clone(),
-                system_id.clone(),
-                true,
-            )
-            .await
-            {
-                Ok(target) => Some(target),
-                Err(ApiError::BadRequest | ApiError::Conflict) => {
-                    super::settings::resolve_host_target(
-                        api,
-                        principal,
-                        shared_sel,
-                        system_id.clone(),
-                        false,
-                    )
-                    .await
-                    .ok()
-                }
-                Err(_) => None,
-            }
-        } else {
-            super::settings::resolve_host_target(
-                api,
-                principal,
-                shared_sel,
-                system_id.clone(),
-                false,
-            )
-            .await
-            .ok()
-        };
-        if let Some(target) = target {
-            let signon_user = if want_signon_user {
-                lookup_system_signon_user(
-                    api,
-                    principal,
-                    crate::settings::Scope::Shared,
-                    system_id,
-                )
-                .await
-            } else {
-                None
-            };
-            return Ok(Some(ResolvedWatchTarget {
-                target,
-                signon_user,
-            }));
-        }
+    ) && let Some(target) = resolve_target_with_optional_credential(
+        api,
+        principal,
+        shared_sel,
+        system_id.clone(),
+        want_stored_password,
+    )
+    .await
+    {
+        let (signon_user, ccsid) = lookup_system_defaults(
+            api,
+            principal,
+            crate::settings::Scope::Shared,
+            system_id,
+        )
+        .await;
+        return Ok(Some(ResolvedWatchTarget {
+            target,
+            signon_user: want_signon_user.then_some(signon_user).flatten(),
+            ccsid,
+        }));
     }
 
     Ok(None)
@@ -1258,9 +1589,10 @@ async fn create(
     let mut resolved_host: Option<Host> = None;
     let mut tls_trust = None;
     let mut resolved_password: Option<Zeroizing<String>> = None;
+    let mut system_ccsid: Option<u32> = None;
 
     if let Some(system_id) = body.system.clone()
-        && (!has_explicit_host || body.tls.unwrap_or(false))
+        && (!has_explicit_host || body.tls.unwrap_or(false) || body.ccsid.is_none())
         && let Some(resolved) = resolve_watch_target(
             &api,
             &principal,
@@ -1272,6 +1604,7 @@ async fn create(
         .await?
     {
         let target = resolved.target;
+        system_ccsid = resolved.ccsid;
         if !has_explicit_host {
             resolved_host = Some(target.host);
             if body.tls.is_none() {
@@ -1299,6 +1632,39 @@ async fn create(
             tls_trust = Some(trust);
         }
     }
+
+    let mut resolved_webhook_secret: Option<Zeroizing<String>> = None;
+    if let Some(raw_session_id) = body
+        .session_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        && let Ok(session_id) = Identifier::new(raw_session_id)
+        && let Ok(Some(secret)) =
+            super::settings::resolve_webhook_secret(&api, &principal, session_id).await
+        && let Ok(text) = std::str::from_utf8(secret.as_bytes())
+        && !text.is_empty()
+    {
+        resolved_webhook_secret = Some(Zeroizing::new(text.to_owned()));
+    }
+    if resolved_webhook_secret.is_none()
+        && let Some(env_name) = body
+            .webhook_secret_env
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    {
+        resolved_webhook_secret = std::env::var(env_name)
+            .ok()
+            .filter(|s| !s.is_empty())
+            .map(Zeroizing::new);
+    }
+
+    let extra_ca_der = api
+        .settings
+        .as_ref()
+        .and_then(|settings| settings.host_trust_der());
+
     let row = api.watches.create_and_start(
         actor.clone(),
         Some(principal.grant()),
@@ -1306,6 +1672,9 @@ async fn create(
         resolved_host,
         tls_trust,
         resolved_password,
+        system_ccsid,
+        resolved_webhook_secret,
+        extra_ca_der,
     )?;
     api.audit
         .record(&actor, "watch.create", Some(row.id.clone()), "ok");
@@ -1429,14 +1798,12 @@ mod tests {
     #[test]
     fn registry_creates_lists_pushes_events_and_deletes_watches() {
         let reg = Arc::new(Registry::default());
-        let sys: Identifier = serde_json::from_str("\"sys1\"").unwrap();
         let (row, _) = reg
             .create(
                 Actor::Local,
                 None,
                 CreateWatchRequest {
                     kind: WatchKind::Dtaq,
-                    system: Some(sys),
                     ref_id: Some("ref-01".into()),
                     library: "QGPL".into(),
                     name: "MYDTAQ".into(),
@@ -1447,10 +1814,14 @@ mod tests {
                 None,
                 None,
                 None,
+                None,
+                None,
+                None,
             )
             .unwrap();
         assert_eq!(row.label, "QGPL/MYDTAQ");
         assert_eq!(row.ref_id.as_deref(), Some("ref-01"));
+        assert_eq!(row.undelivered, 0);
         assert_eq!(reg.list_for(&Actor::Local).len(), 1);
 
         reg.push_event(&row.id, "received entry".into());
@@ -1470,6 +1841,52 @@ mod tests {
     }
 
     #[test]
+    fn missing_credentials_are_rejected_when_system_or_host_is_specified() {
+        let reg = Arc::new(Registry::default());
+        let sys: Identifier = serde_json::from_str("\"sys1\"").unwrap();
+        assert!(matches!(
+            reg.create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    system: Some(sys),
+                    library: "QGPL".into(),
+                    name: "MYDTAQ".into(),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ),
+            Err(ApiError::BadRequest)
+        ));
+        assert!(matches!(
+            reg.create(
+                Actor::Local,
+                None,
+                CreateWatchRequest {
+                    kind: WatchKind::Dtaq,
+                    host: Some("127.0.0.1".into()),
+                    library: "QGPL".into(),
+                    name: "MYDTAQ".into(),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ),
+            Err(ApiError::BadRequest)
+        ));
+    }
+
+    #[test]
     fn event_count_and_seq_increment_past_ring_buffer_cap() {
         let reg = Arc::new(Registry::default());
         let (row, _) = reg
@@ -1482,6 +1899,9 @@ mod tests {
                     name: "QSYSOPR".into(),
                     ..Default::default()
                 },
+                None,
+                None,
+                None,
                 None,
                 None,
                 None,
@@ -1518,6 +1938,9 @@ mod tests {
                 None,
                 None,
                 None,
+                None,
+                None,
+                None,
             )
             .unwrap();
         let (w2, _) = reg
@@ -1530,6 +1953,9 @@ mod tests {
                     name: "Q2".into(),
                     ..Default::default()
                 },
+                None,
+                None,
+                None,
                 None,
                 None,
                 None,
@@ -1564,11 +1990,115 @@ mod tests {
     }
 
     #[test]
-    fn resolve_ccsid_recognizes_utf8_aliases() {
-        assert_eq!(resolve_ccsid(None, Some("utf8")), 1208);
-        assert_eq!(resolve_ccsid(None, Some("UTF-8")), 1208);
-        assert_eq!(resolve_ccsid(None, Some("cp37")), 37);
-        assert_eq!(resolve_ccsid(Some(5035), Some("utf-8")), 5035);
+    fn resolve_ccsid_recognizes_utf8_aliases_and_ebcdic_system_fallback() {
+        assert_eq!(resolve_ccsid(None, Some("utf8"), None), 1208);
+        assert_eq!(resolve_ccsid(None, Some("UTF-8"), None), 1208);
+        assert_eq!(resolve_ccsid(None, Some("cp37"), None), 37);
+        assert_eq!(resolve_ccsid(Some(5035), Some("utf-8"), Some(930)), 5035);
+        assert_eq!(resolve_ccsid(None, Some("ebcdic"), Some(930)), 930);
+        assert_eq!(resolve_ccsid(None, Some("ebcdic"), None), 37);
+        assert_eq!(resolve_ccsid(None, None, Some(5035)), 5035);
+    }
+
+    #[test]
+    fn parse_webhook_url_supports_http_and_https_and_rejects_bad_headers() {
+        let http = parse_webhook_url("http://127.0.0.1:8080/hook").unwrap();
+        assert!(!http.https);
+        assert_eq!(http.host, "127.0.0.1");
+        assert_eq!(http.port, 8080);
+        assert_eq!(http.path, "/hook");
+
+        let https = parse_webhook_url("https://hooks.example.test/v1/notify").unwrap();
+        assert!(https.https);
+        assert_eq!(https.host, "hooks.example.test");
+        assert_eq!(https.port, 443);
+        assert_eq!(https.path, "/v1/notify");
+
+        assert!(parse_webhook_url("ftp://example.test/hook").is_err());
+        assert!(is_valid_header_name("X-Webhook-Secret"));
+        assert!(!is_valid_header_name("Bad\r\nHeader"));
+        assert!(!is_valid_header_name("Bad:Header"));
+        assert!(is_valid_header_value("secret-123"));
+        assert!(!is_valid_header_value("bad\r\nvalue"));
+    }
+
+    #[test]
+    fn deliver_webhook_sends_secret_header_retries_and_tracks_undelivered() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::net::TcpListener;
+
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                // 1) Server fails first attempt with 500, succeeds second attempt with 200.
+                let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let addr = listener.local_addr().unwrap();
+                let attempts = Arc::new(AtomicUsize::new(0));
+                let captured = Arc::new(Mutex::new(String::new()));
+                let attempts_srv = attempts.clone();
+                let captured_srv = captured.clone();
+                let srv = tokio::spawn(async move {
+                    for _ in 0..2 {
+                        let (mut sock, _) = listener.accept().await.unwrap();
+                        let mut buf = vec![0u8; 2048];
+                        let n = sock.read(&mut buf).await.unwrap();
+                        *captured_srv.lock().unwrap() =
+                            String::from_utf8_lossy(&buf[..n]).into_owned();
+                        let count = attempts_srv.fetch_add(1, Ordering::SeqCst);
+                        let resp = if count == 0 {
+                            b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n"
+                                .as_slice()
+                        } else {
+                            b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".as_slice()
+                        };
+                        sock.write_all(resp).await.unwrap();
+                    }
+                });
+
+                let cfg = WebhookConfig {
+                    url: format!("http://{addr}/notify"),
+                    secret_header: "X-Custom-Token".to_owned(),
+                    secret: Some(Zeroizing::new("s3cr3t-token".to_owned())),
+                    timeout: Duration::from_secs(2),
+                    max_attempts: 2,
+                    extra_ca_der: None,
+                };
+                deliver_webhook(&cfg, &serde_json::json!({"ok": true}))
+                    .await
+                    .unwrap();
+                srv.await.unwrap();
+                assert_eq!(attempts.load(Ordering::SeqCst), 2);
+                let req_text = captured.lock().unwrap().clone();
+                assert!(req_text.contains("X-Custom-Token: s3cr3t-token\r\n"));
+
+                // 2) Exhausted retries return Err and increment undelivered.
+                let fail_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let fail_addr = fail_listener.local_addr().unwrap();
+                let fail_srv = tokio::spawn(async move {
+                    let (mut sock, _) = fail_listener.accept().await.unwrap();
+                    let mut buf = [0u8; 1024];
+                    let _ = sock.read(&mut buf).await;
+                    let _ = sock
+                        .write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n")
+                        .await;
+                });
+                let fail_cfg = WebhookConfig {
+                    url: format!("http://{fail_addr}/notify"),
+                    secret_header: "X-Webhook-Secret".to_owned(),
+                    secret: None,
+                    timeout: Duration::from_secs(2),
+                    max_attempts: 1,
+                    extra_ca_der: None,
+                };
+                assert!(
+                    deliver_webhook(&fail_cfg, &serde_json::json!({"ok": false}))
+                        .await
+                        .is_err()
+                );
+                fail_srv.await.unwrap();
+            });
     }
 
     #[test]

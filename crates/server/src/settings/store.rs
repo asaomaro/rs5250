@@ -148,6 +148,26 @@ impl SettingsStore {
         }
     }
 
+    /// Return a cloned configuration with runtime-only flags (such as `webhook.has_secret`) projected.
+    pub fn projected_configuration(
+        &self,
+        actor: &Actor,
+        scope: &Scope,
+    ) -> Result<Configuration, SettingsError> {
+        let mut config = self
+            .configuration(actor, scope)?
+            .cloned()
+            .unwrap_or_default();
+        let is_shared = matches!(scope, Scope::Shared);
+        for session in &mut config.sessions {
+            if let Some(webhook) = &mut session.webhook {
+                webhook.has_secret =
+                    is_shared && self.shared.webhook_secrets.contains_key(&session.id);
+            }
+        }
+        Ok(config)
+    }
+
     /// Resolve a session and its system in a single authorized scope.
     pub fn resolve_session(
         &self,
@@ -199,8 +219,14 @@ impl SettingsStore {
     fn write_configuration(
         &mut self,
         scope: &Scope,
-        next: Configuration,
+        mut next: Configuration,
     ) -> Result<CommitStatus, SettingsError> {
+        for session in &mut next.sessions {
+            if let Some(webhook) = &mut session.webhook {
+                // `has_secret` is a read-only projection from `webhook_secrets` and is never stored.
+                webhook.has_secret = false;
+            }
+        }
         next.validate()?;
         let owner = match scope {
             Scope::Shared => {
@@ -350,6 +376,81 @@ impl SettingsStore {
             .iter()
             .find(|record| &record.session == id)
             .map(|record| &record.policy))
+    }
+
+    /// Store or remove an encrypted webhook secret for a shared session with a configured webhook.
+    pub fn set_shared_webhook_secret(
+        &mut self,
+        actor: &Actor,
+        id: &Identifier,
+        secret: Option<&PlainSecret>,
+    ) -> Result<CommitStatus, SettingsError> {
+        self.require_shared_webhook_session(actor, id)?;
+        let mut candidate = self.shared.clone();
+        match secret {
+            Some(plain) => {
+                let key = self.key.as_ref().ok_or(SettingsError::MissingKey)?;
+                let sealed = key.seal(
+                    plain.as_bytes(),
+                    &aad(b"webhook_secret", DOCUMENT, None, Some(id)),
+                )?;
+                candidate.webhook_secrets.insert(id.clone(), sealed);
+                if candidate.key_check.is_none() {
+                    candidate.key_check = Some(key.seal_check(DOCUMENT)?);
+                }
+            }
+            None => {
+                candidate.webhook_secrets.remove(id);
+                if !candidate.has_ciphertext() {
+                    candidate.key_check = None;
+                }
+            }
+        }
+        self.publish_shared(candidate)
+    }
+
+    /// Report whether a shared session has a stored webhook secret without exposing its value.
+    pub fn has_shared_webhook_secret(
+        &self,
+        actor: &Actor,
+        id: &Identifier,
+    ) -> Result<bool, SettingsError> {
+        self.authentication.authorize(actor, &Scope::Shared)?;
+        Ok(self.shared.webhook_secrets.contains_key(id))
+    }
+
+    /// Decrypt a stored shared webhook secret in memory for an authorized watch runtime.
+    pub fn resolve_shared_webhook_secret(
+        &self,
+        actor: &Actor,
+        id: &Identifier,
+    ) -> Result<Option<PlainSecret>, SettingsError> {
+        self.authentication.authorize(actor, &Scope::Shared)?;
+        let Some(sealed) = self.shared.webhook_secrets.get(id) else {
+            return Ok(None);
+        };
+        self.key
+            .as_ref()
+            .ok_or(SettingsError::MissingKey)?
+            .open(
+                sealed,
+                &aad(b"webhook_secret", DOCUMENT, None, Some(id)),
+                MAX_CREDENTIAL_BYTES,
+            )
+            .map(Some)
+    }
+
+    fn require_shared_webhook_session(
+        &self,
+        actor: &Actor,
+        id: &Identifier,
+    ) -> Result<(), SettingsError> {
+        let (session, _) = self.resolve_session(actor, &Scope::Shared, id)?;
+        if session.webhook.is_some() {
+            Ok(())
+        } else {
+            Err(SettingsError::InvalidTrustedSetting)
+        }
     }
 
     fn require_shared_system(&self, actor: &Actor, id: &Identifier) -> Result<(), SettingsError> {
@@ -1124,5 +1225,89 @@ mod tests {
             SettingsStore::open(&root, Authentication::Local, None),
             Err(SettingsError::StorageLimit)
         ));
+    }
+
+    #[test]
+    fn shared_webhook_secrets_are_sealed_projected_and_bound_to_session() {
+        use crate::settings::SavedWebhook;
+
+        let base = tempfile::tempdir().unwrap();
+        let root = base.path().join("store");
+        let admin = Actor::Administrator(id("admin"));
+        let user = Actor::User(id("user"));
+        let session_id = id("watch1");
+        let secret = PlainSecret::new(b"hook-secret-value-99".to_vec()).unwrap();
+        let key = || Some(SecretKey::from_bytes([11; 32]));
+
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, key()).unwrap();
+        let mut config = fixture("Shared");
+        config.sessions[0].id = session_id.clone();
+        config.sessions[0].kind = SessionKind::DtaqWatch;
+        config.sessions[0].webhook = Some(SavedWebhook {
+            url: "https://example.test/hook".to_owned(),
+            secret_header: None,
+            secret_env: None,
+            timeout_sec: None,
+            max_attempts: None,
+            // Attempting to persist has_secret: true must be stripped on save.
+            has_secret: true,
+        });
+        store
+            .replace_configuration(&admin, &Scope::Shared, config.clone())
+            .unwrap();
+
+        let projected = store
+            .projected_configuration(&admin, &Scope::Shared)
+            .unwrap();
+        assert!(!projected.sessions[0].webhook.as_ref().unwrap().has_secret);
+
+        assert_eq!(
+            store.set_shared_webhook_secret(&user, &session_id, Some(&secret)),
+            Err(SettingsError::Forbidden)
+        );
+        store
+            .set_shared_webhook_secret(&admin, &session_id, Some(&secret))
+            .unwrap();
+        assert!(store.has_shared_webhook_secret(&admin, &session_id).unwrap());
+
+        let projected = store
+            .projected_configuration(&admin, &Scope::Shared)
+            .unwrap();
+        assert!(projected.sessions[0].webhook.as_ref().unwrap().has_secret);
+        assert_eq!(
+            store
+                .resolve_shared_webhook_secret(&admin, &session_id)
+                .unwrap()
+                .unwrap()
+                .as_bytes(),
+            secret.as_bytes()
+        );
+        // Removing the webhook while a sealed secret still exists is rejected.
+        let mut without_webhook = config.clone();
+        without_webhook.sessions[0].webhook = None;
+        assert_eq!(
+            store.replace_configuration(&admin, &Scope::Shared, without_webhook),
+            Err(SettingsError::InvalidTrustedSetting)
+        );
+        drop(store);
+
+        // Plaintext secret never appears in the persisted file.
+        let path = root.join("server-settings.json");
+        let saved = fs::read(&path).unwrap();
+        assert!(
+            !saved
+                .windows(secret.as_bytes().len())
+                .any(|part| part == secret.as_bytes())
+        );
+
+        let mut store = SettingsStore::open(&root, Authentication::Authenticated, key()).unwrap();
+        store
+            .set_shared_webhook_secret(&admin, &session_id, None)
+            .unwrap();
+        assert!(!store.has_shared_webhook_secret(&admin, &session_id).unwrap());
+        let projected = store
+            .projected_configuration(&admin, &Scope::Shared)
+            .unwrap();
+        assert!(!projected.sessions[0].webhook.as_ref().unwrap().has_secret);
     }
 }

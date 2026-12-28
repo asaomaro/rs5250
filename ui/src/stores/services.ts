@@ -3,9 +3,10 @@
  *
  * Rust ネイティブ REST API（`/api/printers`, `/api/watches`）のみで一覧取得・起動・停止を行う。
  */
-import { reactive } from "vue";
+import { reactive, watch } from "vue";
 import type { PrinterRow, ServiceState, WatchKind, WatchRow } from "@ts5250/server";
 import { parseSettingsRef } from "../native/settings.js";
+import { authStore } from "./auth.js";
 import { systemsStore } from "./systems.js";
 
 interface NativePrinterItem {
@@ -66,6 +67,7 @@ const state = reactive({
 
 const watchMeta = new Map<string, NativeWatchItem>();
 let timer: ReturnType<typeof setInterval> | undefined;
+let servicesEpoch = 0;
 
 /** 一覧の再取得間隔。 */
 const POLL_MS = 4000;
@@ -170,11 +172,13 @@ export const servicesStore = reactive({
 
   /** 一覧を引き直す。**押した結果はここでしか確かめない** */
   async refresh(): Promise<void> {
+    const epoch = servicesEpoch;
     try {
       const [pRaw, wRaw] = await Promise.all([
         fetchJson<NativePrinterItem[] | { printers?: NativePrinterItem[]; editable?: boolean }>("/api/printers"),
         fetchJson<{ watches?: NativeWatchItem[]; editable?: boolean }>("/api/watches")
       ]);
+      if (epoch !== servicesEpoch) return;
       const printerItems = Array.isArray(pRaw) ? pRaw : (pRaw?.printers ?? []);
       const watchItems = Array.isArray(wRaw?.watches) ? wRaw.watches : [];
 
@@ -228,14 +232,17 @@ export const servicesStore = reactive({
       state.loaded = true;
       state.error = "";
     } catch (e) {
+      if (epoch !== servicesEpoch) return;
       state.error = e instanceof Error ? e.message : String(e);
     }
   },
 
   /** ペインを開いたとき。定期的に引き直す（サーバー側の変化は push で来ないため） */
   async open(): Promise<void> {
+    const epoch = servicesEpoch;
     state.error = "";
     await this.refresh();
+    if (epoch !== servicesEpoch) return;
     timer ??= setInterval(() => void this.refresh(), POLL_MS);
   },
 
@@ -301,20 +308,24 @@ export const servicesStore = reactive({
   },
 
   async operate(ref: string, action: () => Promise<void>): Promise<void> {
+    const epoch = servicesEpoch;
     state.error = "";
     state.busy = ref;
     try {
       await action();
+      if (epoch !== servicesEpoch) return;
       await this.refresh();
     } catch (e) {
+      if (epoch !== servicesEpoch) return;
       state.error = e instanceof Error ? e.message : String(e);
     } finally {
-      state.busy = "";
+      if (epoch === servicesEpoch) state.busy = "";
     }
   },
 
   /** テスト用の初期化 */
   reset(): void {
+    servicesEpoch++;
     state.printers = [];
     state.watches = [];
     state.editable = false;
@@ -326,3 +337,11 @@ export const servicesStore = reactive({
     timer = undefined;
   }
 });
+
+watch(
+  () => authStore.identity,
+  () => {
+    servicesStore.reset();
+  },
+  { flush: "sync" }
+);

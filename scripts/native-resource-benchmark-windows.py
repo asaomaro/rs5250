@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Measure full Windows process-tree resources (Working Set, Private Bytes, Handles, Threads, startup)
-for ts5250-desktop.exe + WebView2 child processes across idle, active, and multi-connection long-run scenarios.
+for rs5250-desktop.exe + WebView2 child processes across idle, active, and multi-connection long-run scenarios.
 
 Run directly with native Windows Python (`py -3 -I scripts\\native-resource-benchmark-windows.py`).
 Uses Python 3 standard library and Win32 ctypes only (no external packages, no Node.js).
@@ -896,8 +896,8 @@ def main() -> int:
         raise SystemExit("Windows only")
     default_target = Path(tempfile.gettempdir()) / "rs5250-win-target" / "debug"
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--desktop", type=Path, default=default_target / "ts5250-desktop.exe")
-    parser.add_argument("--server", type=Path, default=default_target / "ts5250-server.exe")
+    parser.add_argument("--desktop", type=Path, default=default_target / "rs5250-desktop.exe")
+    parser.add_argument("--server", type=Path, default=default_target / "rs5250-server.exe")
     parser.add_argument("--web-root", type=Path, default=ROOT / "ui" / "dist")
     parser.add_argument("--idle-rounds", type=int, default=3)
     parser.add_argument("--active-rounds", type=int, default=2)

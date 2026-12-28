@@ -6,9 +6,9 @@ Run directly with native Windows Python (`py -3 -I scripts\\windows-distribution
 Verifies:
   1. Zip archive build (v0.1.0 and v0.1.1) via scripts/package-windows.py under a Node-free PATH.
   2. Clean install outside the repository under Node-free PATH, first-run account-init,
-     ts5250-server.exe (--accounts) login, settings registration, synthetic TN5250 host
+     rs5250-server.exe (--accounts) login, settings registration, synthetic TN5250 host
      connect + Enter (0xF1) round-trip + explicit disconnect + stop, first-run
-     ts5250-desktop.exe (--smoke-test --smoke-close) under Node-free PATH, and clean
+     rs5250-desktop.exe (--smoke-test --smoke-close) under Node-free PATH, and clean
      uninstall while preserving --state-dir byte-for-byte.
   3. Upgrade (v0.1.0 -> v0.1.1) with account/system/session/appearance/encrypted-macro
      persistence, fail-closed preservation on tampered archive (Step 1), write-denied
@@ -312,7 +312,7 @@ def start_installed_server(
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=5)
-        raise RuntimeError(f"ts5250-server.exe did not report listen port; stderr={lines!r}")
+        raise RuntimeError(f"rs5250-server.exe did not report listen port; stderr={lines!r}")
     return proc, port
 
 
@@ -324,7 +324,7 @@ def stop_server(proc: subprocess.Popen[str]) -> None:
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=5)
-            raise RuntimeError("ts5250-server.exe did not exit on terminate")
+            raise RuntimeError("rs5250-server.exe did not exit on terminate")
 
 
 def verify_desktop_first_run(desktop_bin: Path, web_root: Path, state_dir: Path) -> dict:
@@ -348,7 +348,7 @@ def verify_desktop_first_run(desktop_bin: Path, web_root: Path, state_dir: Path)
     )
     if proc.returncode != 0:
         raise RuntimeError(
-            f"installed ts5250-desktop.exe failed (rc={proc.returncode}): stderr={proc.stderr!r}"
+            f"installed rs5250-desktop.exe failed (rc={proc.returncode}): stderr={proc.stderr!r}"
         )
     events: list[dict] = []
     for line in proc.stdout.splitlines():
@@ -378,9 +378,9 @@ def package_version(version: str, target_dir: Path, output: Path) -> dict:
             "--version",
             version,
             "--server-bin",
-            str(target_dir / "debug" / "ts5250-server.exe"),
+            str(target_dir / "debug" / "rs5250-server.exe"),
             "--desktop-bin",
-            str(target_dir / "debug" / "ts5250-desktop.exe"),
+            str(target_dir / "debug" / "rs5250-desktop.exe"),
             "--web-root",
             str(ROOT / "ui" / "dist"),
             "--requirements-doc",
@@ -417,7 +417,7 @@ def extract_zip(archive: Path, dest: Path) -> Path:
 
 def verify_persisted_data(prefix: Path, state_dir: Path, expected_macro_id: str) -> None:
     srv, port = start_installed_server(
-        prefix / "bin" / "ts5250-server.exe",
+        prefix / "bin" / "rs5250-server.exe",
         prefix / "share" / "web",
         state_dir,
         accounts=True,
@@ -465,7 +465,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--target-dir",
         default=str(Path(tempfile.gettempdir()) / "rs5250-win-target"),
-        help="Windows Cargo target directory containing debug\\ts5250-server.exe and debug\\ts5250-desktop.exe",
+        help="Windows Cargo target directory containing debug\\rs5250-server.exe and debug\\rs5250-desktop.exe",
     )
     args = parser.parse_args(argv)
     target_dir = Path(args.target_dir)
@@ -498,7 +498,7 @@ def main(argv: list[str] | None = None) -> int:
 
         init_clean = subprocess.run(
             [
-                str(clean_prefix / "bin" / "ts5250-server.exe"),
+                str(clean_prefix / "bin" / "rs5250-server.exe"),
                 "account-init",
                 "--state-dir",
                 str(clean_state),
@@ -517,7 +517,7 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError(f"clean account-init failed: {init_clean.stderr}")
 
         srv, port = start_installed_server(
-            clean_prefix / "bin" / "ts5250-server.exe",
+            clean_prefix / "bin" / "rs5250-server.exe",
             clean_prefix / "share" / "web",
             clean_state,
             accounts=True,
@@ -635,7 +635,7 @@ def main(argv: list[str] | None = None) -> int:
             stop_server(srv)
 
         desktop_res = verify_desktop_first_run(
-            clean_prefix / "bin" / "ts5250-desktop.exe",
+            clean_prefix / "bin" / "rs5250-desktop.exe",
             clean_prefix / "share" / "web",
             clean_state,
         )
@@ -664,7 +664,7 @@ def main(argv: list[str] | None = None) -> int:
 
         init_res = subprocess.run(
             [
-                str(upd_prefix / "bin" / "ts5250-server.exe"),
+                str(upd_prefix / "bin" / "rs5250-server.exe"),
                 "account-init",
                 "--state-dir",
                 str(upd_state),
@@ -683,7 +683,7 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError(f"account-init failed: {init_res.stderr}")
 
         srv_v1, port_v1 = start_installed_server(
-            upd_prefix / "bin" / "ts5250-server.exe",
+            upd_prefix / "bin" / "rs5250-server.exe",
             upd_prefix / "share" / "web",
             upd_state,
             accounts=True,
@@ -827,8 +827,8 @@ def main(argv: list[str] | None = None) -> int:
         if snapshot_tree(upd_prefix) != prefix_v1_snap or snapshot_tree(upd_state) != state_v1_snap:
             raise RuntimeError("write-denied prefix install modified prefix or state-dir")
 
-        # Failure 3: Mid-swap rollback via locked bin\ts5250-server.exe (Step 3)
-        with open(upd_prefix / "bin" / "ts5250-server.exe", "rb"):
+        # Failure 3: Mid-swap rollback via locked bin\rs5250-server.exe (Step 3)
+        with open(upd_prefix / "bin" / "rs5250-server.exe", "rb"):
             fail3 = run_ps_script(unpacked_v2 / "install.ps1", upd_prefix)
         if fail3.returncode != 1 or "rolled back previous version" not in fail3.stderr:
             raise RuntimeError(

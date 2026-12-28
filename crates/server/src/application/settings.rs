@@ -18,7 +18,7 @@ use axum::{
     http::{StatusCode, Uri},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, put},
 };
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
@@ -67,6 +67,7 @@ pub(crate) struct HostTrust {
     tn3270: tn3270::TlsTrust,
     vt: vt::TlsTrust,
     hostserver: hostserver::TlsTrust,
+    ca_der: Arc<[u8]>,
 }
 
 impl HostTrust {
@@ -77,6 +78,7 @@ impl HostTrust {
             tn3270: tn3270::TlsTrust::from_der(certificates).ok()?,
             vt: vt::TlsTrust::from_der(certificates).ok()?,
             hostserver: hostserver::TlsTrust::from_der(&[der.to_vec()]).ok()?,
+            ca_der: Arc::from(der),
         })
     }
 }
@@ -104,6 +106,10 @@ impl SettingsApi {
             trust,
             operations: Arc::new(Semaphore::new(SETTINGS_OPERATIONS)),
         })
+    }
+
+    pub(super) fn host_trust_der(&self) -> Option<Arc<[u8]>> {
+        self.trust.as_ref().map(|trust| trust.ca_der.clone())
     }
 
     pub(super) fn admit(&self, principal: Principal) -> Result<SettingsRequest, ApiError> {
@@ -350,6 +356,10 @@ pub(super) fn routes(api: Api) -> Router {
             "/settings/printer-policy/{id}",
             get(printer).put(set_printer).delete(remove_printer),
         )
+        .route(
+            "/settings/webhook-secret/{id}",
+            put(set_webhook_secret).delete(remove_webhook_secret),
+        )
         .route_layer(middleware::from_fn_with_state(api.clone(), limit))
         .with_state(api)
 }
@@ -472,6 +482,28 @@ pub(super) async fn resolve_host_target(
     .map_err(|_| ApiError::Unavailable)?
 }
 
+/// Decrypt a stored shared webhook secret in memory for an authorized watch runtime.
+pub(super) async fn resolve_webhook_secret(
+    api: &Api,
+    principal: &Principal,
+    session_id: Identifier,
+) -> Result<Option<PlainSecret>, ApiError> {
+    let owner = api.settings.clone().ok_or(ApiError::Missing)?;
+    let access = owner.admit(principal.clone())?;
+    let authority = api.authority.clone();
+    tokio::task::spawn_blocking(move || {
+        let SettingsRequest { principal, _slot } = access;
+        let store = owner.store.lock().map_err(|_| ApiError::Unavailable)?;
+        let actor = authority.actor(&principal)?;
+        store
+            .resolve_shared_webhook_secret(&actor, &session_id)
+            .map_err(super::Error::from)
+            .map_err(ApiError::from)
+    })
+    .await
+    .map_err(|_| ApiError::Unavailable)?
+}
+
 pub(super) async fn resolve_display(
     api: &Api,
     principal: &Principal,
@@ -573,9 +605,9 @@ fn resource(path: Resource) -> Result<Identifier, ApiError> {
 }
 
 #[derive(Serialize)]
-struct Snapshot<'a> {
+struct Snapshot {
     version: String,
-    configuration: &'a Configuration,
+    configuration: Configuration,
 }
 
 pub(super) async fn configuration_snapshot(
@@ -588,11 +620,9 @@ pub(super) async fn configuration_snapshot(
     read(api, access, move |owner, store, actor| {
         let scope = chosen.scope(actor)?;
         let version = owner.version(store, actor, &scope)?;
-        let empty = Configuration::default();
         let current = store
-            .configuration(actor, &scope)
-            .map_err(super::Error::from)?
-            .unwrap_or(&empty);
+            .projected_configuration(actor, &scope)
+            .map_err(super::Error::from)?;
         Ok(json(
             StatusCode::OK,
             Snapshot {
@@ -613,11 +643,9 @@ async fn configuration(
     read(&api, access, move |owner, store, actor| {
         let scope = chosen.scope(actor)?;
         let version = owner.version(store, actor, &scope)?;
-        let empty = Configuration::default();
         let current = store
-            .configuration(actor, &scope)
-            .map_err(super::Error::from)?
-            .unwrap_or(&empty);
+            .projected_configuration(actor, &scope)
+            .map_err(super::Error::from)?;
         Ok(json(
             StatusCode::OK,
             Snapshot {
@@ -637,6 +665,14 @@ struct Replacement {
     configuration: Configuration,
 }
 
+fn scope_label(scope: &Scope) -> String {
+    match scope {
+        Scope::Shared => "shared".to_owned(),
+        Scope::LocalPersonal => "local".to_owned(),
+        Scope::Owned(id) => format!("user:{}", id.as_str()),
+    }
+}
+
 async fn replace(
     State(api): State<Api>,
     Extension(access): Extension<SettingsRequest>,
@@ -645,9 +681,18 @@ async fn replace(
 ) -> Result<Response, ApiError> {
     let chosen = selection(selector)?;
     let input: Replacement = decode_with_limit(request, MAX_CONFIG_BODY).await?;
+    let audit = api.audit.clone();
     write(api, access, move |owner, store, actor| {
         let scope = chosen.scope(actor)?;
-        owner.replace(store, actor, &scope, input)
+        let target = Some(scope_label(&scope));
+        let res = owner.replace(store, actor, &scope, input);
+        audit.record(
+            actor,
+            "settings.configuration.replace",
+            target,
+            if res.is_ok() { "ok" } else { "error" },
+        );
+        res
     })
     .await
 }
@@ -696,9 +741,16 @@ async fn session(
         }
         .err()
         .unwrap_or(Readiness::Ready);
+        let mut projected = session.clone();
+        if let Some(webhook) = &mut projected.webhook {
+            webhook.has_secret = matches!(scope, Scope::Shared)
+                && store
+                    .has_shared_webhook_secret(actor, &projected.id)
+                    .unwrap_or(false);
+        }
         Ok(json(
             StatusCode::OK,
-            serde_json::json!({ "session": session, "readiness": readiness }),
+            serde_json::json!({ "session": projected, "readiness": readiness }),
         ))
     })
     .await
@@ -772,15 +824,30 @@ async fn apply_credential(
     id: Identifier,
     change: CredentialChange,
 ) -> Result<Response, ApiError> {
+    let audit = api.audit.clone();
     write(api, access, move |_, store, actor| {
+        let action = match &change {
+            CredentialChange::Remove => "settings.credential.remove",
+            CredentialChange::Store(_) | CredentialChange::Environment(_) => {
+                "settings.credential.set"
+            }
+        };
         let input = match &change {
             CredentialChange::Store(secret) => CredentialInput::Store(secret),
             CredentialChange::Environment(provider) => CredentialInput::Environment(provider),
             CredentialChange::Remove => CredentialInput::Remove,
         };
-        let storage = store
+        let res = store
             .set_shared_credential(actor, &id, input)
-            .map_err(super::Error::from)?;
+            .map_err(super::Error::from)
+            .map_err(ApiError::from);
+        audit.record(
+            actor,
+            action,
+            Some(id.as_str().to_owned()),
+            if res.is_ok() { "ok" } else { "error" },
+        );
+        let storage = res?;
         let present = !matches!(change, CredentialChange::Remove);
         Ok(json(
             StatusCode::OK,
@@ -835,13 +902,92 @@ async fn apply_printer(
     id: Identifier,
     policy: Option<PrinterPolicy>,
 ) -> Result<Response, ApiError> {
+    let audit = api.audit.clone();
     write(api, access, move |_, store, actor| {
-        let storage = store
+        let action = if policy.is_some() {
+            "settings.printer_policy.set"
+        } else {
+            "settings.printer_policy.remove"
+        };
+        let res = store
             .set_shared_printer_policy(actor, &id, policy)
-            .map_err(super::Error::from)?;
+            .map_err(super::Error::from)
+            .map_err(ApiError::from);
+        audit.record(
+            actor,
+            action,
+            Some(id.as_str().to_owned()),
+            if res.is_ok() { "ok" } else { "error" },
+        );
+        let storage = res?;
         Ok(json(
             StatusCode::OK,
             serde_json::json!({"storage":commit_label(storage)}),
+        ))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewWebhookSecret {
+    secret: String,
+}
+
+async fn set_webhook_secret(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    path: Resource,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let permitted = shared_authority(&api, access, request.uri())?;
+    let id = resource(path)?;
+    let input: NewWebhookSecret = decode(request).await?;
+    if input.secret.is_empty() {
+        return Err(ApiError::BadRequest);
+    }
+    let secret = PlainSecret::new(input.secret.into_bytes()).map_err(super::Error::from)?;
+    apply_webhook_secret(api, permitted, id, Some(secret)).await
+}
+
+async fn remove_webhook_secret(
+    State(api): State<Api>,
+    Extension(access): Extension<SettingsRequest>,
+    path: Resource,
+    uri: Uri,
+) -> Result<Response, ApiError> {
+    let permitted = shared_authority(&api, access, &uri)?;
+    apply_webhook_secret(api, permitted, resource(path)?, None).await
+}
+
+async fn apply_webhook_secret(
+    api: Api,
+    access: SettingsRequest,
+    id: Identifier,
+    secret: Option<PlainSecret>,
+) -> Result<Response, ApiError> {
+    let audit = api.audit.clone();
+    write(api, access, move |_, store, actor| {
+        let action = if secret.is_some() {
+            "settings.webhook_secret.set"
+        } else {
+            "settings.webhook_secret.remove"
+        };
+        let res = store
+            .set_shared_webhook_secret(actor, &id, secret.as_ref())
+            .map_err(super::Error::from)
+            .map_err(ApiError::from);
+        audit.record(
+            actor,
+            action,
+            Some(id.as_str().to_owned()),
+            if res.is_ok() { "ok" } else { "error" },
+        );
+        let storage = res?;
+        let has_secret = secret.is_some();
+        Ok(json(
+            StatusCode::OK,
+            serde_json::json!({"storage":commit_label(storage), "has_secret":has_secret}),
         ))
     })
     .await
@@ -899,6 +1045,7 @@ async fn set_appearance(
     request: Request,
 ) -> Result<Response, ApiError> {
     let update: AppearanceUpdate = decode_with_limit(request, 1024).await?;
+    let audit = api.audit.clone();
     write(api, access, move |_, store, actor| {
         let scope = personal_scope(actor);
         let current = store
@@ -906,9 +1053,17 @@ async fn set_appearance(
             .map_err(super::Error::from)?;
         let points = update.font_points.unwrap_or_else(|| current.font_points());
         let next = Appearance::new(update.theme, points).map_err(super::Error::from)?;
-        let _ = store
+        let res = store
             .set_appearance(actor, &scope, next)
-            .map_err(super::Error::from)?;
+            .map_err(super::Error::from)
+            .map_err(ApiError::from);
+        audit.record(
+            actor,
+            "settings.appearance.update",
+            None,
+            if res.is_ok() { "ok" } else { "error" },
+        );
+        let _ = res?;
         Ok(json(StatusCode::OK, next))
     })
     .await
@@ -1199,5 +1354,165 @@ mod tests {
             owner.prepare_printer(&endpoint, None),
             Err(Readiness::WrongKind)
         ));
+    }
+
+    #[test]
+    fn settings_mutations_record_audit_entries_without_secrets() {
+        use crate::settings::{SavedWebhook, SecretKey};
+
+        let (_root, state) = path();
+        let key = SecretKey::from_bytes([7; 32]);
+        let store = SettingsStore::open(&state, Authentication::Local, Some(key)).unwrap();
+        let owner = SettingsApi::new(Arc::new(Mutex::new(store)), None).unwrap();
+        let auth = Authority::local().unwrap();
+        let principal = auth.local_principal().unwrap();
+        let api = Api::new(
+            "127.0.0.1:49001".parse().unwrap(),
+            auth,
+            Default::default(),
+            Some(owner),
+        );
+
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let mut config = fixture();
+            config.sessions.push(Session {
+                id: Identifier::new("hook1").unwrap(),
+                label: Label::new("Watch").unwrap(),
+                system: Identifier::new("fixture").unwrap(),
+                kind: SessionKind::DtaqWatch,
+                ccsid: None,
+                device: None,
+                display_options: None,
+                printer_options: None,
+                keep_alive: None,
+                keep_alive_options: None,
+                idle_timeout: None,
+                connection_hold: None,
+                watermark: None,
+                rescue_action: None,
+                auto_start: None,
+                device_name_retry: None,
+                pc_command: None,
+                associated_printer_timeout: None,
+                close_associated_printer_with_last_session: None,
+                dtaq_watch: None,
+                msg_watch: None,
+                webhook: Some(SavedWebhook {
+                    url: "https://example.test/hook".to_owned(),
+                    secret_header: None,
+                    secret_env: None,
+                    timeout_sec: None,
+                    max_attempts: None,
+                    has_secret: false,
+                }),
+            });
+            config.sessions.push(Session {
+                id: Identifier::new("prt1").unwrap(),
+                label: Label::new("Printer").unwrap(),
+                system: Identifier::new("fixture").unwrap(),
+                kind: SessionKind::Printer,
+                ccsid: None,
+                device: None,
+                display_options: None,
+                printer_options: None,
+                keep_alive: None,
+                keep_alive_options: None,
+                idle_timeout: None,
+                connection_hold: None,
+                watermark: None,
+                rescue_action: None,
+                auto_start: None,
+                device_name_retry: None,
+                pc_command: None,
+                associated_printer_timeout: None,
+                close_associated_printer_with_last_session: None,
+                dtaq_watch: None,
+                msg_watch: None,
+                webhook: None,
+            });
+            {
+                let mut store = api.settings.as_ref().unwrap().store.lock().unwrap();
+                store
+                    .replace_configuration(&Actor::Local, &Scope::Shared, config)
+                    .unwrap();
+            }
+
+            let admit = || api.settings.as_ref().unwrap().admit(principal.clone()).unwrap();
+
+            let resp = apply_credential(
+                api.clone(),
+                admit(),
+                Identifier::new("fixture").unwrap(),
+                CredentialChange::Store(PlainSecret::new(b"top-secret-pw".to_vec()).unwrap()),
+            )
+            .await
+            .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK);
+
+            let resp = apply_webhook_secret(
+                api.clone(),
+                admit(),
+                Identifier::new("hook1").unwrap(),
+                Some(PlainSecret::new(b"top-secret-hook".to_vec()).unwrap()),
+            )
+            .await
+            .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK);
+
+            let resolved = resolve_webhook_secret(
+                &api,
+                &principal,
+                Identifier::new("hook1").unwrap(),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(resolved.as_bytes(), b"top-secret-hook");
+
+            let resp = apply_webhook_secret(
+                api.clone(),
+                admit(),
+                Identifier::new("hook1").unwrap(),
+                None,
+            )
+            .await
+            .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK);
+
+            let resp = apply_printer(
+                api.clone(),
+                admit(),
+                Identifier::new("prt1").unwrap(),
+                Some(PrinterPolicy {
+                    auto_pdf_directory: None,
+                    auto_print: false,
+                    auto_print_printer: None,
+                }),
+            )
+            .await
+            .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK);
+
+            let entries = api.audit.snapshot();
+            let actions: Vec<&str> = entries.iter().map(|e| e.action.as_str()).collect();
+            assert!(actions.contains(&"settings.credential.set"));
+            assert!(actions.contains(&"settings.webhook_secret.set"));
+            assert!(actions.contains(&"settings.webhook_secret.remove"));
+            assert!(actions.contains(&"settings.printer_policy.set"));
+            for entry in &entries {
+                assert!(!entry.action.contains("top-secret"));
+                assert!(
+                    !entry
+                        .target
+                        .as_deref()
+                        .unwrap_or("")
+                        .contains("top-secret")
+                );
+            }
+        });
     }
 }

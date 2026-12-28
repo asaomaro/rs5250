@@ -90,8 +90,8 @@ while IFS= read -r line || [ -n "$line" ]; do
       ;;
   esac
   case "$rel" in
-    bin/ts5250-server) HAS_SERVER=1 ;;
-    bin/ts5250-desktop) HAS_DESKTOP=1 ;;
+    bin/rs5250-server) HAS_SERVER=1 ;;
+    bin/rs5250-desktop) HAS_DESKTOP=1 ;;
     share/web/index.html) HAS_INDEX=1 ;;
     share/web/*) ;;
     VERSION) HAS_VERSION=1 ;;
@@ -152,7 +152,7 @@ stage_copy_all() {
     mkdir -p "$dest_dir" || return 1
     cp "$SCRIPT_DIR/$rel" "$dest" || return 1
     case "$rel" in
-      bin/ts5250-server|bin/ts5250-desktop|uninstall.sh)
+      bin/rs5250-server|bin/rs5250-desktop|uninstall.sh)
         chmod 0755 "$dest" || return 1
         ;;
       *)
@@ -178,7 +178,7 @@ if ! mkdir -p "$PREFIX/bin" "$PREFIX/share" "$BACKUP/bin" "$BACKUP/share" 2>/dev
 fi
 
 rollback() {
-  for item in VERSION RUNTIME-REQUIREMENTS.md MANIFEST.sha256 uninstall.sh share/web bin/ts5250-server bin/ts5250-desktop; do
+  for item in VERSION RUNTIME-REQUIREMENTS.md MANIFEST.sha256 uninstall.sh share/web bin/rs5250-server bin/rs5250-desktop; do
     if [ -e "$BACKUP/$item" ] || [ -L "$BACKUP/$item" ]; then
       rm -rf "$PREFIX/$item" 2>/dev/null || true
       mv "$BACKUP/$item" "$PREFIX/$item" 2>/dev/null || true
@@ -199,7 +199,7 @@ swap_item() {
   return 0
 }
 
-for item in VERSION RUNTIME-REQUIREMENTS.md MANIFEST.sha256 uninstall.sh share/web bin/ts5250-server bin/ts5250-desktop; do
+for item in VERSION RUNTIME-REQUIREMENTS.md MANIFEST.sha256 uninstall.sh share/web bin/rs5250-server bin/rs5250-desktop; do
   if ! swap_item "$item"; then
     rollback
     echo "error: failed to switch installed files; rolled back previous version" >&2
@@ -279,7 +279,7 @@ while IFS= read -r line || [ -n "$line" ]; do
       ;;
   esac
   case "$rel" in
-    bin/ts5250-server|bin/ts5250-desktop|share/web/*|VERSION|RUNTIME-REQUIREMENTS.md|uninstall.sh)
+    bin/rs5250-server|bin/rs5250-desktop|share/web/*|VERSION|RUNTIME-REQUIREMENTS.md|uninstall.sh)
       ;;
     *)
       echo "error: unmanaged path in MANIFEST.sha256: $rel" >&2
@@ -374,8 +374,8 @@ def build_tarball(
 
     # Installed payload entries (all covered by MANIFEST.sha256)
     payload: list[tuple[str, bytes, int]] = [
-        ("bin/ts5250-server", server_bytes, 0o755),
-        ("bin/ts5250-desktop", desktop_bytes, 0o755),
+        ("bin/rs5250-server", server_bytes, 0o755),
+        ("bin/rs5250-desktop", desktop_bytes, 0o755),
         ("VERSION", f"{version}\n".encode("utf-8"), 0o644),
         ("RUNTIME-REQUIREMENTS.md", reqdoc_bytes, 0o644),
         ("uninstall.sh", UNINSTALL_SH.encode("utf-8"), 0o755),
@@ -458,13 +458,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", required=True, help="Distribution version (e.g. 0.1.0)")
     parser.add_argument(
         "--server-bin",
-        default="target/debug/ts5250-server",
-        help="Path to ts5250-server binary",
+        default="target/debug/rs5250-server",
+        help="Path to rs5250-server binary",
     )
     parser.add_argument(
         "--desktop-bin",
-        default="target/debug/ts5250-desktop",
-        help="Path to ts5250-desktop binary",
+        default="target/debug/rs5250-desktop",
+        help="Path to rs5250-desktop binary",
     )
     parser.add_argument(
         "--web-root",
