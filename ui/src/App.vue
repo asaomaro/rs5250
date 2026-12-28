@@ -422,6 +422,8 @@ watch(
     showAccount.value = false;
     showKeys.value = false;
     openHeaderMenu.value = null;
+    workspaceStore.showSystemPicker = false;
+    workspaceStore.showLauncher = false;
     dismissSaveToast();
   },
   { flush: "sync" }
