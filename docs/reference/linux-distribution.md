@@ -6,10 +6,10 @@
 
 ## 2. 実行時ランタイム要件と Node.js 非依存境界
 - **Node.js 実行依存なし**: 製品バイナリの起動、配布物の導入・更新・削除のいずれにも Node.js は不要である。フロントエンド（既存 Vue 再利用資産 `ui/dist/`）のビルド時ツールチェーンは製品実行環境から分離されている。
-- **`ts5250-server`**（HTTP サーバーおよび内蔵サブコマンド `account-init` / `mcp-stdio` / `tui`）:
+- **`rs5250-server`**（HTTP サーバーおよび内蔵サブコマンド `account-init` / `mcp-stdio` / `tui`）:
   - 動的リンク依存: `libc.so.6`, `libm.so.6`, `libgcc_s.so.1`, `/lib64/ld-linux-x86-64.so.2` のみ。
   - GTK、WebKit、OpenSSL、Node.js は不要（TLS は `rustls`）。
-- **`ts5250-desktop`**（Tauri v2 / WebKitGTK 4.1 埋め込みデスクトップアプリ）:
+- **`rs5250-desktop`**（Tauri v2 / WebKitGTK 4.1 埋め込みデスクトップアプリ）:
   - 上記に加え、GTK 3（`libgtk-3.so.0`）、WebKitGTK 4.1（`libwebkit2gtk-4.1.so.0` / `libjavascriptcoregtk-4.1.so.0`）、libsoup 3（`libsoup-3.0.so.0`）、D-Bus（`libdbus-1.so.3`）、および X11 または Wayland 表示環境が必要。
   - Node.js は不要。
 - **導入・更新・削除スクリプト（`install.sh` / `uninstall.sh`）**:
@@ -17,7 +17,7 @@
 
 ## 3. 配置境界（`--prefix` と `--state-dir` の分離）
 - **導入先（`--prefix <dir>`）**:
-  - `bin/ts5250-server`, `bin/ts5250-desktop`, `share/web/`, `VERSION`, `MANIFEST.sha256`, `RUNTIME-REQUIREMENTS.md`, `uninstall.sh` を配置する。
+  - `bin/rs5250-server`, `bin/rs5250-desktop`, `share/web/`, `VERSION`, `MANIFEST.sha256`, `RUNTIME-REQUIREMENTS.md`, `uninstall.sh` を配置する。
   - `install.sh` / `uninstall.sh` が管理するのは `--prefix` 配下の配布物のみである。
 - **保存データ領域（`--state-dir <dir>`）**:
   - 認証アカウント、システム定義、セッション定義、外観設定、暗号化マクロ、設定暗号鍵などの利用者データは `--state-dir` に保存される。
@@ -29,8 +29,8 @@
 ```sh
 python3 scripts/package-linux.py \
   --version 0.1.0 \
-  --server-bin target/debug/ts5250-server \
-  --desktop-bin target/debug/ts5250-desktop \
+  --server-bin target/debug/rs5250-server \
+  --desktop-bin target/debug/rs5250-desktop \
   --web-root ui/dist \
   --output /tmp/rs5250-0.1.0-linux-x86_64.tar.gz
 ```
@@ -48,8 +48,8 @@ sh rs5250-0.1.0-linux-x86_64/install.sh --prefix /opt/rs5250
 
 ### 起動（サーバー / デスクトップ）
 ```sh
-/opt/rs5250/bin/ts5250-server --web-root /opt/rs5250/share/web --state-dir "$HOME/.local/share/rs5250"
-/opt/rs5250/bin/ts5250-desktop --web-root /opt/rs5250/share/web --state-dir "$HOME/.local/share/rs5250"
+/opt/rs5250/bin/rs5250-server --web-root /opt/rs5250/share/web --state-dir "$HOME/.local/share/rs5250"
+/opt/rs5250/bin/rs5250-desktop --web-root /opt/rs5250/share/web --state-dir "$HOME/.local/share/rs5250"
 ```
 
 ### 削除

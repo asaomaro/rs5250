@@ -51,6 +51,7 @@ export async function syncThemeFromServer(): Promise<void> {
     const res = await fetch("/api/settings/appearance", { credentials: "same-origin" });
     if (!res.ok || gen !== themeSyncGen || authStore.identity !== identity) return;
     const body = (await res.json()) as { theme?: unknown; font_points?: unknown };
+    if (gen !== themeSyncGen || authStore.identity !== identity) return;
     if (isThemeMode(body.theme)) {
       mode.value = body.theme;
       if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, body.theme);
@@ -102,7 +103,7 @@ export function initTheme(): void {
         }
         if (identity !== "unverified" && identity !== "guest") void syncThemeFromServer();
       },
-      { immediate: true }
+      { immediate: true, flush: "sync" }
     );
   }
 }
