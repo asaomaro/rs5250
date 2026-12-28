@@ -13,8 +13,9 @@
  * 保存は**利用者の明示操作でのみ**行い、履歴はセッション中のメモリではなく
  * localStorage に置くが、**上限を設けて溜め込ませない**。
  */
-import { reactive } from "vue";
+import { reactive, watch } from "vue";
 import type { PlanAttribute, PlanNode, PlanTreeNode, QueryPlan } from "./planApi.js";
+import { authStore } from "./stores/auth.js";
 
 /** 保存の上限。超えたら古い順に落とす（**落としたことは呼び出し側に返す**） */
 export const MAX_SAVED = 20;
@@ -158,6 +159,24 @@ export function clearHistory(): void {
   planStore.history.splice(0, planStore.history.length);
   write(HISTORY_KEY, planStore.history);
 }
+
+// ログアウト・アカウント切替時に前利用者の SQL 実行計画履歴・保存分を次利用者へ持ち越さない。
+// 通常リロード時の初回認証確認（prev === "unverified"）では維持する。
+watch(
+  () => authStore.identity,
+  (identity, prev) => {
+    if (prev === undefined || prev === "unverified" || prev === identity) return;
+    planStore.history.splice(0, planStore.history.length);
+    planStore.saved.splice(0, planStore.saved.length);
+    try {
+      globalThis.localStorage?.removeItem(HISTORY_KEY);
+      globalThis.localStorage?.removeItem(SAVED_KEY);
+    } catch {
+      // localStorage が使えない環境でもメモリ上の破棄は完了している。
+    }
+  },
+  { flush: "sync" }
+);
 
 /** 保存分を JSON にする（共有・退避用） */
 export function exportPlans(plans: StoredPlan[]): string {

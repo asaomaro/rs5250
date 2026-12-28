@@ -324,7 +324,7 @@ impl Registry {
                     .as_deref()
                     .map(str::trim)
                     .filter(|s| !s.is_empty())
-                    .unwrap_or("X-Webhook-Secret")
+                    .unwrap_or("Authorization")
                     .to_owned();
                 if !is_valid_header_name(&secret_header) {
                     return Err(ApiError::BadRequest);
@@ -339,9 +339,9 @@ impl Registry {
                     secret_header,
                     secret: resolved_webhook_secret,
                     timeout: Duration::from_secs(u64::from(
-                        req.webhook_timeout_sec.unwrap_or(5).clamp(1, 60),
+                        req.webhook_timeout_sec.unwrap_or(10).clamp(1, 60),
                     )),
-                    max_attempts: req.webhook_max_attempts.unwrap_or(1).clamp(1, 5),
+                    max_attempts: req.webhook_max_attempts.unwrap_or(5).clamp(1, 20),
                     extra_ca_der,
                 })
             }
@@ -1369,7 +1369,7 @@ async fn deliver_webhook(config: &WebhookConfig, payload: &serde_json::Value) ->
         body.len(),
         auth_line,
     );
-    let attempts = config.max_attempts.clamp(1, 5);
+    let attempts = config.max_attempts.clamp(1, 20);
     for attempt in 1..=attempts {
         match deliver_webhook_once(
             &parsed,
