@@ -420,11 +420,16 @@ export function screenForVue(sessionId: string, view: NativeView): NativeScreenS
     const idx = r * view.cols + column;
     const kind = view.cell_kinds[idx]!;
     const rawByte = view.raw_bytes?.[idx];
+    const isAttr = kind === 'attribute';
     return {
-      char: cell[0] ?? ' ', color: COLORS[cell[2]]!,
-      kind: kind === 'attribute' ? 'attr' : kind === 'shift_out' ? 'so' : kind === 'shift_in' ? 'si' : kind === 'trail' ? 'dbcs-tail' : kind === 'wide' ? 'dbcs-lead' : kind === 'unmappable' ? 'unmappable' : 'sbcs',
-      nonDisplay: kind === 'masked', reverse: (cell[3] & 1) !== 0,
-      underline: (cell[3] & 2) !== 0, blink: (cell[3] & 4) !== 0, columnSeparator: (cell[3] & 8) !== 0,
+      char: cell[0] ?? ' ',
+      color: isAttr ? 'green' : COLORS[cell[2]]!,
+      kind: isAttr ? 'attr' : kind === 'shift_out' ? 'so' : kind === 'shift_in' ? 'si' : kind === 'trail' ? 'dbcs-tail' : kind === 'wide' ? 'dbcs-lead' : kind === 'unmappable' ? 'unmappable' : 'sbcs',
+      nonDisplay: kind === 'masked',
+      reverse: !isAttr && (cell[3] & 1) !== 0,
+      underline: !isAttr && (cell[3] & 2) !== 0,
+      blink: !isAttr && (cell[3] & 4) !== 0,
+      columnSeparator: !isAttr && (cell[3] & 8) !== 0,
       ...(typeof rawByte === 'number' && kind !== 'null' ? {rawByte} : {}),
     };
   }));

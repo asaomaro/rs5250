@@ -1221,6 +1221,9 @@ function onFkeyClick(key: AidKey): void {
  * border のぶん以降の桁も 1px ずつずれていた。
  */
 function cellClass(c: Cell): string {
+  // 5250/3270 の属性バイトセル（SF / 埋め込み属性）自体は空白として占有し、
+  // 下線・反転・点滅は後続セルから適用される。
+  if (c.kind === "attr") return "c-green";
   const cls = [`c-${c.color}`];
   if (c.underline) cls.push("a-underline");
   if (c.reverse) cls.push("a-reverse");

@@ -194,15 +194,15 @@ export function screenFor3270(sessionId: string, frame: NativeFrame): ScreenSnap
       const background = backgroundFor3270(cell[3]);
       return {
         char: hidden || isFieldAttr || isShiftOut || isShiftIn ? ' ' : (cell[0] ?? ' '),
-        color: colorFor3270(cell[2]),
+        color: isFieldAttr ? 'green' : colorFor3270(cell[2]),
         kind: isFieldAttr ? 'attr' : isShiftOut ? 'so' : isShiftIn ? 'si' : width === 2 ? 'dbcs-lead' : width === 0 ? 'dbcs-tail' : 'sbcs',
         nonDisplay: hidden,
-        reverse: (flags & REVERSE) !== 0,
-        underline: (flags & UNDERLINE) !== 0,
-        blink: (flags & BLINK) !== 0,
+        reverse: !isFieldAttr && (flags & REVERSE) !== 0,
+        underline: !isFieldAttr && (flags & UNDERLINE) !== 0,
+        blink: !isFieldAttr && (flags & BLINK) !== 0,
         columnSeparator: false,
-        ...(intensified ? {intensified: true} : {}),
-        ...(background !== undefined ? {background} : {}),
+        ...(!isFieldAttr && intensified ? {intensified: true} : {}),
+        ...(!isFieldAttr && background !== undefined ? {background} : {}),
       };
     })
   );
