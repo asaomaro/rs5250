@@ -458,11 +458,29 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
       const erased = await sendNativeAction(state, {type: "key", key: "erase_eof"}, false);
       if (erased !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
       const chars = [...value];
-      for (let i = 0; i < chars.length; i += 64) {
-        const chunk = chars.slice(i, i + 64).join("");
-        const typed = await sendNativeAction(state, {type: "text", text: chunk}, false);
-        if (typed !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+      let textBuf: string[] = [];
+      const flushText = async (): Promise<boolean> => {
+        if (textBuf.length === 0) return true;
+        const text = textBuf.join("");
+        textBuf = [];
+        const typed = await sendNativeAction(state, {type: "text", text}, false);
+        return typed === "accepted" && sessionsStore.get(state.sessionId)?.client === client;
+      };
+      for (const ch of chars) {
+        if (ch === "\uE01C" || ch === "\uE01E" || ch === "\uE000" || ch === "\uE001") {
+          if (!(await flushText())) return;
+          const specialKey = ch === "\uE01C" ? "dup" : ch === "\uE01E" ? "field_mark" : "right";
+          const sent = await sendNativeAction(state, {type: "key", key: specialKey}, false);
+          if (sent !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+          if (ch === "\uE01C") break;
+        } else {
+          textBuf.push(ch);
+          if (textBuf.length >= 64) {
+            if (!(await flushText())) return;
+          }
+        }
       }
+      if (!(await flushText())) return;
     }
     if (!isFlagKey(key) && !snapshot.keyboardLocked) {
       const moved = await sendNativeAction(state, {type: "cursor", row: cursor.row - 1, column: cursor.col - 1}, false);

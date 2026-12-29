@@ -50,7 +50,12 @@ const reports = computed(() => session.value?.reports ?? []);
  * サービス一覧（`ServicesPane`）の `帳票 N 件（保持 M）` と同じ形にしてある。
  */
 const countLabel = computed(() => {
-  if (isNativePrinter.value) return `受信 ${nativeJobs.value.length} 件`;
+  if (isNativePrinter.value) {
+    const held = nativeJobs.value.length;
+    const evicted = session.value?.nativePrinter?.evictedJobs ?? 0;
+    const total = held + evicted;
+    return evicted > 0 ? `受信 ${total} 件（保持 ${held}）` : `受信 ${held} 件`;
+  }
   const held = reports.value.length;
   const total = session.value?.receivedTotal ?? held;
   return total > held ? `受信 ${total} 件（保持 ${held}）` : `受信 ${held} 件`;

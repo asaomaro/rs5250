@@ -1,5 +1,6 @@
-import { reactive, shallowReactive, type ComponentPublicInstance } from "vue";
+import { reactive, shallowReactive, watch, type ComponentPublicInstance } from "vue";
 import { isPaneTab } from "../paneLabels.js";
+import { authStore } from "../stores/auth.js";
 
 /**
  * **一度でもアクティブになったアプリ系タブ**（`20260802-keep-pane-state-move`）。
@@ -49,3 +50,11 @@ export function resetOpenedPanes(): void {
   openedPanes.clear();
   paneSlotEls.clear();
 }
+
+watch(
+  () => authStore.identity,
+  () => {
+    resetOpenedPanes();
+  },
+  { flush: "sync" }
+);

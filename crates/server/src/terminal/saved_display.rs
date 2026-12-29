@@ -133,6 +133,7 @@ struct FrameField {
     mdt: bool,
     auto_skip: bool,
     dbcs: bool,
+    mixed_dbcs: bool,
 }
 
 pub(crate) struct VersionedFrame {
@@ -239,6 +240,7 @@ impl Frame {
                     mdt: field.attributes.is_modified(),
                     auto_skip: field.attributes.is_auto_skip(),
                     dbcs: field.attributes.extended.charset == 0xf8,
+                    mixed_dbcs: field.attributes.extended.input_control == 1,
                 }
             })
             .collect();
