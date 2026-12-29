@@ -353,8 +353,9 @@ function measure(): { rows: number; cols: number } | undefined {
   const cellW = p.getBoundingClientRect().width / 100;
   const lineH = p.getBoundingClientRect().height;
   if (cellW <= 0 || lineH <= 0) return undefined;
-  const cols = Math.max(MIN_COLS, Math.floor(box.clientWidth / cellW));
-  const rowsN = Math.max(MIN_ROWS, Math.floor(box.clientHeight / lineH));
+  const cols = Math.max(MIN_COLS, Math.min(512, Math.floor(box.clientWidth / cellW)));
+  const maxRows = Math.min(256, Math.floor(65_536 / cols));
+  const rowsN = Math.max(MIN_ROWS, Math.min(maxRows, Math.floor(box.clientHeight / lineH)));
   return { rows: rowsN, cols };
 }
 

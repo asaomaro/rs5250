@@ -35,16 +35,19 @@ onMounted(() => {
 });
 
 async function issue(): Promise<void> {
+  const identity = authStore.identity;
   busy.value = true;
   error.value = "";
   try {
     const res = await fetch("/api/me/token", { method: "POST", credentials: "same-origin" });
     const body = (await res.json().catch(() => ({}))) as { bearer?: string; token?: string; error?: string };
+    if (authStore.identity !== identity) return;
     const token = body.bearer ?? body.token;
     if (!res.ok || !token) throw new Error(body.error ?? `HTTP ${res.status}`);
     issued.value = token;
     authStore.hasToken = true;
   } catch (e) {
+    if (authStore.identity !== identity) return;
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
     busy.value = false;
@@ -52,17 +55,21 @@ async function issue(): Promise<void> {
 }
 
 async function revoke(): Promise<void> {
+  const identity = authStore.identity;
   busy.value = true;
   error.value = "";
   try {
     const res = await fetch("/api/me/token", { method: "DELETE", credentials: "same-origin" });
     if (!res.ok && res.status !== 204) {
       const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (authStore.identity !== identity) return;
       throw new Error(body.error ?? `HTTP ${res.status}`);
     }
+    if (authStore.identity !== identity) return;
     issued.value = "";
     authStore.hasToken = false;
   } catch (e) {
+    if (authStore.identity !== identity) return;
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
     busy.value = false;
@@ -85,6 +92,7 @@ async function changePassword(): Promise<void> {
     pwError.value = "パスワードは 15 文字以上で入力してください";
     return;
   }
+  const identity = authStore.identity;
   pwBusy.value = true;
   try {
     const res = await fetch("/api/me/password", {
@@ -95,13 +103,16 @@ async function changePassword(): Promise<void> {
     });
     if (!res.ok && res.status !== 204) {
       const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+      if (authStore.identity !== identity) return;
       throw new Error(body.error ?? body.code ?? `HTTP ${res.status}`);
     }
+    if (authStore.identity !== identity) return;
     newPassword.value = "";
     issued.value = "";
     pwSuccess.value = "パスワードを変更しました";
     await authStore.refresh();
   } catch (e) {
+    if (authStore.identity !== identity) return;
     pwError.value = e instanceof Error ? e.message : String(e);
   } finally {
     pwBusy.value = false;

@@ -16,6 +16,7 @@ export interface NativeFrameField {
   mdt: boolean;
   auto_skip: boolean;
   dbcs: boolean;
+  readonly mixed_dbcs?: boolean;
 }
 export interface NativeFrame {
   version: string;
@@ -94,8 +95,9 @@ export function nativeFrame(value: unknown): NativeFrame {
     if (typeof row.input_version !== 'string' || !/^vt-\d+$/.test(row.input_version)) return invalid();
     inputVersion = row.input_version;
   }
-  const rows = integer(row.rows, 1, 200), cols = integer(row.cols, 1, 400);
+  const rows = integer(row.rows, 1, 256), cols = integer(row.cols, 1, 512);
   const size = rows * cols;
+  if (size > 65_536) return invalid();
   if (!Array.isArray(row.cells) || row.cells.length !== size) return invalid();
   const cells: NativeFrameCell[] = row.cells.map(parseCell);
   const cursor = row.cursor === null ? null : integer(row.cursor, 0, size - 1);
@@ -115,6 +117,7 @@ export function nativeFrame(value: unknown): NativeFrame {
         mdt: boolean(f.mdt),
         auto_skip: boolean(f.auto_skip),
         dbcs: boolean(f.dbcs),
+        mixed_dbcs: typeof f.mixed_dbcs === 'boolean' ? f.mixed_dbcs : false,
       };
     });
   }
@@ -225,7 +228,7 @@ export function screenFor3270(sessionId: string, frame: NativeFrame): ScreenSnap
         mdt: f.mdt,
         ...(f.intensified ? {intensified: true} : {}),
         ...(f.auto_skip ? {autoSkip: true} : {}),
-        ...(f.dbcs ? {dbcsType: 'only' as const, dbcs: true} : {}),
+        ...(f.dbcs ? {dbcsType: 'pure' as const, dbcs: true} : f.mixed_dbcs ? {dbcsType: 'open' as const, dbcs: true} : {}),
         value: hidden ? '' : value.replace(/ +$/, ''),
       } as Field);
     }

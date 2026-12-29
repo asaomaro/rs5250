@@ -3312,13 +3312,12 @@ pub(in crate::application) async fn sql_explain(
             };
 
             // Always end DBMON even if the target SQL failed.
-            if let Ok(end_stmt) = db.prepare(end_mon, StatementKind::Call, deadline).await {
+            let end_cleanup = fresh_cleanup_deadline(timeout);
+            if let Ok(end_stmt) = db.prepare(end_mon, StatementKind::Call, end_cleanup).await {
                 if let Ok(op) = db.start_execute(&end_stmt, &[]) {
-                    let _ = op.run(deadline).await;
+                    let _ = op.run(end_cleanup).await;
                 }
-                let _ = db
-                    .close_statement(&end_stmt, fresh_cleanup_deadline(timeout))
-                    .await;
+                let _ = db.close_statement(&end_stmt, end_cleanup).await;
             }
 
             if let Some(err) = target_err {

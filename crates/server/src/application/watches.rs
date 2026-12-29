@@ -1142,7 +1142,7 @@ struct ParsedWebhookUrl<'a> {
     authority: &'a str,
     host: &'a str,
     port: u16,
-    path: &'a str,
+    path: std::borrow::Cow<'a, str>,
 }
 
 fn parse_webhook_url(url: &str) -> Result<ParsedWebhookUrl<'_>, ()> {
@@ -1153,14 +1153,24 @@ fn parse_webhook_url(url: &str) -> Result<ParsedWebhookUrl<'_>, ()> {
     } else {
         return Err(());
     };
-    let (authority, path) = match rest.find('/') {
+    let (authority, tail) = match rest.find(['/', '?', '#']) {
         Some(idx) => (&rest[..idx], &rest[idx..]),
-        None => (rest, "/"),
+        None => (rest, ""),
+    };
+    if tail.contains('#') {
+        return Err(());
+    }
+    let path = if tail.is_empty() {
+        std::borrow::Cow::Borrowed("/")
+    } else if tail.starts_with('?') {
+        std::borrow::Cow::Owned(format!("/{tail}"))
+    } else {
+        std::borrow::Cow::Borrowed(tail)
     };
     if authority.is_empty()
         || authority
             .bytes()
-            .any(|b| b <= 0x20 || b == 0x7f || b == b'@')
+            .any(|b| b <= 0x20 || b >= 0x7f || b == b'@' || b == b'\\')
         || path.bytes().any(|b| b <= 0x20 || b == 0x7f)
     {
         return Err(());
@@ -1179,10 +1189,11 @@ fn parse_webhook_url(url: &str) -> Result<ParsedWebhookUrl<'_>, ()> {
                 .map_err(|_| ())?
         };
         (host, port)
-    } else if let Some((h, p)) = authority.rsplit_once(':')
-        && !h.is_empty()
-        && !h.contains(':')
-    {
+    } else if authority.contains(':') {
+        let (h, p) = authority.split_once(':').ok_or(())?;
+        if h.is_empty() || p.contains(':') {
+            return Err(());
+        }
         (h, p.parse::<u16>().map_err(|_| ())?)
     } else {
         (authority, default_port)
@@ -1249,11 +1260,44 @@ fn parse_pem_certs(pem: &str) -> Vec<CertificateDer<'static>> {
     certs
 }
 
-fn build_webhook_tls_config(extra_ca_der: Option<&[u8]>) -> Result<Arc<RustlsClientConfig>, ()> {
+fn load_webhook_root_store(extra_ca_der: Option<&[u8]>, candidates: &[String]) -> RootCertStore {
     let mut roots = RootCertStore::empty();
     if let Some(der) = extra_ca_der {
         let _ = roots.add(CertificateDer::from(der.to_vec()));
     }
+    for path in candidates {
+        if let Ok(text) = std::fs::read_to_string(path) {
+            let before = roots.len();
+            for cert in parse_pem_certs(&text) {
+                let _ = roots.add(cert);
+            }
+            if roots.len() > before {
+                break;
+            }
+        }
+    }
+    roots
+}
+
+fn build_webhook_tls_config_from_candidates(
+    extra_ca_der: Option<&[u8]>,
+    candidates: &[String],
+) -> Result<Arc<RustlsClientConfig>, ()> {
+    let roots = load_webhook_root_store(extra_ca_der, candidates);
+    if roots.is_empty() {
+        return Err(());
+    }
+    let config = RustlsClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .map_err(|_| ())?
+    .with_root_certificates(roots)
+    .with_no_client_auth();
+    Ok(Arc::new(config))
+}
+
+fn build_webhook_tls_config(extra_ca_der: Option<&[u8]>) -> Result<Arc<RustlsClientConfig>, ()> {
     let mut candidates = Vec::new();
     if let Ok(env_path) = std::env::var("SSL_CERT_FILE")
         && !env_path.trim().is_empty()
@@ -1268,27 +1312,7 @@ fn build_webhook_tls_config(extra_ca_der: Option<&[u8]>) -> Result<Arc<RustlsCli
     ] {
         candidates.push(path.to_owned());
     }
-    for path in candidates {
-        if let Ok(text) = std::fs::read_to_string(&path) {
-            for cert in parse_pem_certs(&text) {
-                let _ = roots.add(cert);
-            }
-            if !roots.is_empty() {
-                break;
-            }
-        }
-    }
-    if roots.is_empty() {
-        return Err(());
-    }
-    let config = RustlsClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map_err(|_| ())?
-    .with_root_certificates(roots)
-    .with_no_client_auth();
-    Ok(Arc::new(config))
+    build_webhook_tls_config_from_candidates(extra_ca_der, &candidates)
 }
 
 async fn send_http_post<S: AsyncRead + AsyncWrite + Unpin>(
@@ -2151,6 +2175,89 @@ mod tests {
         assert!(!is_valid_header_name("Bad:Header"));
         assert!(is_valid_header_value("secret-123"));
         assert!(!is_valid_header_value("bad\r\nvalue"));
+    }
+
+    #[test]
+    fn parse_webhook_url_handles_query_fragments_ports_and_authority_edges() {
+        let query_only = parse_webhook_url("https://example.test?a=1").unwrap();
+        assert!(query_only.https);
+        assert_eq!(query_only.authority, "example.test");
+        assert_eq!(query_only.host, "example.test");
+        assert_eq!(query_only.port, 443);
+        assert_eq!(query_only.path, "/?a=1");
+
+        let with_query = parse_webhook_url("https://example.test/hook?a=1&b=2").unwrap();
+        assert_eq!(with_query.path, "/hook?a=1&b=2");
+
+        let root_only = parse_webhook_url("https://example.test").unwrap();
+        assert_eq!(root_only.path, "/");
+
+        let ipv6 = parse_webhook_url("http://[::1]:8080/hook").unwrap();
+        assert_eq!(ipv6.host, "::1");
+        assert_eq!(ipv6.port, 8080);
+        assert_eq!(ipv6.path, "/hook");
+
+        // Fragments must be rejected so they are never sent in HTTP/1.1 request-target.
+        assert!(parse_webhook_url("https://example.test#frag").is_err());
+        assert!(parse_webhook_url("https://example.test/hook#frag").is_err());
+        assert!(parse_webhook_url("https://example.test?a=1#frag").is_err());
+
+        // Backslash and non-ASCII bytes in authority must be rejected.
+        assert!(parse_webhook_url("https://example.test\\evil/hook").is_err());
+        assert!(parse_webhook_url("https://éxample.test/hook").is_err());
+
+        // Malformed unbracketed colons / ports must be rejected.
+        assert!(parse_webhook_url("http://example.test:8080:9090/hook").is_err());
+        assert!(parse_webhook_url("http://::1/hook").is_err());
+        assert!(parse_webhook_url("http://:8080/hook").is_err());
+        assert!(parse_webhook_url("http://example.test:/hook").is_err());
+        assert!(parse_webhook_url("http://example.test:0/hook").is_err());
+    }
+
+    #[test]
+    fn build_webhook_tls_config_skips_empty_candidate_even_with_extra_ca() {
+        const TEST_CA_1_PEM: &str = "\
+-----BEGIN CERTIFICATE-----
+MIIBfDCCASOgAwIBAgIUe0373AoVixlX4K9PAmlz8F9FuIQwCgYIKoZIzj0EAwIw
+FDESMBAGA1UEAwwJdGVzdC1jYS0xMB4XDTI2MTIyOTA1MzAxMloXDTM2MTIyNjA1
+MzAxMlowFDESMBAGA1UEAwwJdGVzdC1jYS0xMFkwEwYHKoZIzj0CAQYIKoZIzj0D
+AQcDQgAEGuKU8ng/YoST0/oNhTWtgJroIZKIpMd/iVEmzUCloMUAXvBuouhNIYWi
+RjjcSwESNb1SEC4fQhqQYgGDCR+5kKNTMFEwHQYDVR0OBBYEFFq9I4i0fK71tYTv
+gKM2zyJJoiIPMB8GA1UdIwQYMBaAFFq9I4i0fK71tYTvgKM2zyJJoiIPMA8GA1Ud
+EwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDRwAwRAIgJDhxbBC++xfTeThKgk+UQhbp
+uzrn1OA+9QJBl7jYDAcCICx3fhE+plz53MM99CqSnRw15GfAQnRiYR3a9M+LeHVK
+-----END CERTIFICATE-----";
+        const TEST_CA_2_PEM: &str = "\
+-----BEGIN CERTIFICATE-----
+MIIBfDCCASOgAwIBAgIUXwpFtD4TRIJjPxl+vgCrk5gr43swCgYIKoZIzj0EAwIw
+FDESMBAGA1UEAwwJdGVzdC1jYS0yMB4XDTI2MTIyOTA1MzAxMloXDTM2MTIyNjA1
+MzAxMlowFDESMBAGA1UEAwwJdGVzdC1jYS0yMFkwEwYHKoZIzj0CAQYIKoZIzj0D
+AQcDQgAEeCE/CySbjwlaBkhqdz+W9EYkXEKiCxVA/G5mG5t2eGk+QVvU5lGsaqJb
+lmQUWxmjNa8OdxtUFrUP4TaakrXcdaNTMFEwHQYDVR0OBBYEFADMwBdOJTT9RBup
+5YJBYbOTwraGMB8GA1UdIwQYMBaAFADMwBdOJTT9RBup5YJBYbOTwraGMA8GA1Ud
+EwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDRwAwRAIgA7vHFlkU7kv+TOzBRwCjalNC
+fNitLkljaLUYq2HEBc4CICpkOS0BmVZX8S5WWXqixUmvkHbtg/bWs0mBvTcFF8Zy
+-----END CERTIFICATE-----";
+
+        let extra_der = parse_pem_certs(TEST_CA_1_PEM).pop().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let empty_path = dir.path().join("empty.pem");
+        let valid_path = dir.path().join("system.pem");
+        std::fs::write(&empty_path, "not a certificate\n").unwrap();
+        std::fs::write(&valid_path, TEST_CA_2_PEM).unwrap();
+
+        let candidates = vec![
+            empty_path.to_string_lossy().into_owned(),
+            valid_path.to_string_lossy().into_owned(),
+        ];
+        // With extra_ca_der already loaded, an empty/unparseable first candidate
+        // must not cause an early break before loading the fallback system bundle.
+        let roots = load_webhook_root_store(Some(extra_der.as_ref()), &candidates);
+        assert_eq!(roots.len(), 2);
+        assert!(build_webhook_tls_config_from_candidates(Some(extra_der.as_ref()), &candidates).is_ok());
+
+        // When neither extra_ca_der nor any candidate yields a cert, config fails.
+        assert!(build_webhook_tls_config_from_candidates(None, &candidates[..1]).is_err());
     }
 
     #[test]

@@ -232,7 +232,7 @@ export const servicesStore = reactive({
             ...running,
             ref: saved.ref,
             name: saved.name,
-            service: saved.service ?? running.service,
+            service: saved.service === true,
             autoStart: saved.autoStart !== false,
             hasOutput: hasOutput || running.hasOutput
           });
@@ -241,7 +241,7 @@ export const servicesStore = reactive({
             ref: saved.ref,
             name: saved.name,
             state: "stopped",
-            service: saved.service ?? true,
+            service: saved.service === true,
             autoStart: saved.autoStart !== false,
             hasOutput
           });
