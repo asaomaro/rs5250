@@ -255,27 +255,27 @@ impl Frame {
                     CellKind::DbcsTrail => 0,
                     _ => 1,
                 };
-                let flags = match cell.attributes.highlight {
-                    0xf1 => BLINK,
-                    0xf2 => REVERSE,
-                    0xf4 => UNDERLINE,
-                    _ => 0,
-                } | if cell.protected { PROTECTED } else { 0 }
-                    | if cell.display == Display::Intensified {
+                let is_field = cell.kind == CellKind::Field;
+                let flags = (if is_field {
+                    0
+                } else {
+                    (match cell.attributes.highlight {
+                        0xf1 => BLINK,
+                        0xf2 => REVERSE,
+                        0xf4 => UNDERLINE,
+                        _ => 0,
+                    }) | if cell.display == Display::Intensified {
                         BOLD
                     } else {
                         0
                     }
+                }) | if cell.protected { PROTECTED } else { 0 }
                     | if cell.kind == CellKind::Hidden {
                         HIDDEN
                     } else {
                         0
                     }
-                    | if cell.kind == CellKind::Field {
-                        FIELD
-                    } else {
-                        0
-                    }
+                    | if is_field { FIELD } else { 0 }
                     | if cell.kind == CellKind::ShiftOut {
                         SHIFT_OUT
                     } else {
@@ -288,21 +288,27 @@ impl Frame {
                     };
                 // PS3270::getParameter selects the default ink by field role
                 // and intensity. Explicit foreground and background stay distinct.
-                let foreground = color_3270(cell.attributes.foreground).or_else(|| {
-                    (cell.kind != CellKind::Hidden).then_some({
-                        Ink::Index(match (cell.protected, cell.display) {
-                            (true, Display::Intensified) => 7,
-                            (false, Display::Intensified) => 1,
-                            (true, _) => 6,
-                            (false, _) => 2,
+                // Field attribute marker cells occupy a blank display position without visual style.
+                let foreground = (!is_field).then(|| {
+                    color_3270(cell.attributes.foreground).or_else(|| {
+                        (cell.kind != CellKind::Hidden).then_some({
+                            Ink::Index(match (cell.protected, cell.display) {
+                                (true, Display::Intensified) => 7,
+                                (false, Display::Intensified) => 1,
+                                (true, _) => 6,
+                                (false, _) => 2,
+                            })
                         })
                     })
-                });
+                }).flatten();
+                let background = (!is_field)
+                    .then(|| color_3270(cell.attributes.background))
+                    .flatten();
                 Cell(
                     cell.character.map(|ch| ch.to_string()),
                     width,
                     foreground,
-                    color_3270(cell.attributes.background),
+                    background,
                     flags,
                 )
             })

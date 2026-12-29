@@ -186,6 +186,12 @@ impl From<&PublicCell> for Cell {
             PublicContent::Trail => 0,
             _ => 1,
         };
+        if matches!(cell.content, PublicContent::Attribute) {
+            // Attribute marker cells occupy a blank display position; their visual
+            // attributes (underline/reverse/blink/column separator) apply starting
+            // from the following cell, not on the marker cell itself.
+            return Self(cell.content.semantic(), width, 0, 0);
+        }
         let a = cell.attribute;
         let style = u8::from(a.reverse())
             | (u8::from(a.underline()) << 1)
