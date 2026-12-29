@@ -72,7 +72,7 @@ describe('reused settings store writes native versioned resources', () => {
     expect(scopes.personal.configuration.sessions.find(r => r.label === 'Retry5250')?.display_options).toMatchObject({device_name_retry: true});
     expect(scopes.personal.configuration.sessions.find(r => r.label === 'Watch')?.kind).toBe('dtaq_watch');
     expect(scopes.personal.configuration.sessions.find(r => r.label === 'Hpt')?.printer_options).toMatchObject({transform_to: '*HP4'});
-    expect(scopes.personal.configuration.sessions.find(r => r.label === 'VtSjis')?.display_options).toMatchObject({protocol: 'vt', vt_encoding: 'shift_jis'});
+    expect(scopes.personal.configuration.sessions.find(r => r.label === 'VtSjis')?.display_options).toMatchObject({protocol: 'vt', encoding: 'shift_jis'});
     expect(scopes.personal.configuration.sessions.find(r => r.label === 'M5')?.display_options).toMatchObject({protocol: 'tn3270', model: 5});
     await systemsStore.removeSession(retry.ref);
     await systemsStore.removeSession(watch.ref);

@@ -932,6 +932,10 @@ pub(crate) fn tool_catalog() -> Value {
                     "properties": Value::Object({
                         let mut p = host_base_props(true, true);
                         p.insert("sql".to_owned(), json!({ "type": "string" }));
+                        p.insert(
+                            "mode".to_owned(),
+                            json!({ "type": "string", "enum": ["run", "no-rows"] }),
+                        );
                         p.insert("max_rows".to_owned(), json!({ "type": "integer", "minimum": 1, "maximum": 1000 }));
                         p
                     })
