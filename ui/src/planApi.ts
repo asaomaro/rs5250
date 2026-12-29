@@ -247,6 +247,7 @@ export async function explainSql(args: {
     credentials,
     {
       sql: args.sql,
+      mode: args.mode,
       ...(args.maxRows !== undefined ? { max_rows: Math.min(args.maxRows, 200) } : {})
     },
     args.signal

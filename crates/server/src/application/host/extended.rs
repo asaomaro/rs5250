@@ -3208,6 +3208,13 @@ pub(in crate::application) async fn sql_plans(
     .await
 }
 
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+enum SqlExplainMode {
+    Run,
+    NoRows,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SqlExplainRequest {
@@ -3219,6 +3226,8 @@ struct SqlExplainRequest {
     timeout_ms: Option<u64>,
     credentials: HostCredentials,
     sql: String,
+    #[serde(default)]
+    mode: Option<SqlExplainMode>,
     #[serde(default)]
     max_rows: Option<usize>,
 }
@@ -3243,6 +3252,19 @@ pub(in crate::application) async fn sql_explain(
             let _ = resolve_timeout(req.timeout_ms)?;
             if req.sql.trim().is_empty() {
                 return Err(ApiError::BadRequest.into());
+            }
+            if matches!(req.mode, Some(SqlExplainMode::NoRows))
+                && classify_sql_statement(&req.sql) != StatementKind::Query
+            {
+                return Err(HostApiError::Host {
+                    status: StatusCode::BAD_REQUEST,
+                    code: "INVALID_REQUEST",
+                    message: "行を返さずに計画だけ取るモードは SELECT 系の文でのみ使えます",
+                    kind: "invalid_input",
+                    phase: "sql_explain",
+                    delivery: "not_sent",
+                    host_return_code: None,
+                });
             }
             let max_rows = req.max_rows.unwrap_or(MAX_PLAN_ROWS);
             if max_rows == 0 || max_rows > MAX_PLAN_ROWS {
