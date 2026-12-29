@@ -1,21 +1,21 @@
 # 新規利用者向けの設定・秘密・状態保存
 
-単独サーバーおよびTauriは、`--state-dir` が指すローカルの保存領域を使います。デスクトップではTauri内のサーバーが同じ保存領域を所有します。引数を省いた起動では保存領域を開きません。保存先は自分のOSアカウントが管理し、配信する静的資産のディレクトリーから外してください。
+単独サーバーおよびTauriは、`--state-dir` が指すローカルの保存領域を使います。デスクトップではTauri内のサーバーが同じ保存領域を所有します。`--state-dir` を省いた通常起動ではOS標準の既定保存先（Linux: `$XDG_DATA_HOME/rs5250` または `$HOME/.local/share/rs5250`、macOS: `~/Library/Application Support/rs5250`、Windows: `%LOCALAPPDATA%\rs5250`）を自動的に使います（`rs5250-desktop --smoke-test` のみ省略）。保存先は自分のOSアカウントが管理し、配信する静的資産のディレクトリーから外してください。
 
 ## 起動
 
 Linuxの例です。親ディレクトリーには利用者が管理する既存のディレクトリーを指定してください。
 
 ```sh
-cargo run -p ts5250-server -- --web-root ui/dist --state-dir "$HOME/.ts5250"
-cargo run -p ts5250-desktop -- --web-root ui/dist --state-dir "$HOME/.ts5250"
+cargo run -p ts5250-server -- --web-root ui/dist --state-dir "$HOME/.rs5250"
+cargo run -p ts5250-desktop -- --web-root ui/dist --state-dir "$HOME/.rs5250"
 ```
 
 WindowsのPowerShellの例です。
 
 ```powershell
-cargo run -p ts5250-server -- --web-root ui/dist --state-dir (Join-Path $env:LOCALAPPDATA 'ts5250')
-cargo run -p ts5250-desktop -- --web-root ui/dist --state-dir (Join-Path $env:LOCALAPPDATA 'ts5250')
+cargo run -p ts5250-server -- --web-root ui/dist --state-dir (Join-Path $env:LOCALAPPDATA 'rs5250')
+cargo run -p ts5250-desktop -- --web-root ui/dist --state-dir (Join-Path $env:LOCALAPPDATA 'rs5250')
 ```
 
 同じ保存先で同時に実行できるのは1インスタンスです。先に起動したインスタンスが閉じると再度開けます。固定の `settings.lock` は残るため、稼働の判定には実際のロックを使います。Linuxでは新しく作るディレクトリーに本人用の権限を設定し、広いアクセス権を持つ保存先は拒否します。Windowsでは保存先が親から継承するACLに従うため、利用者のアプリデータ領域を使います。

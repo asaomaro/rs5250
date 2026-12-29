@@ -7,7 +7,10 @@ use crate::{authority::Principal, printer, settings::Identifier};
 use axum::{
     Extension, Router,
     body::{Body, Bytes},
-    extract::{Path, Query, Request, State, rejection::PathRejection},
+    extract::{
+        Path, Query, Request, State,
+        rejection::{PathRejection, QueryRejection},
+    },
     http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -144,6 +147,7 @@ async fn file(
 }
 
 #[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 struct PdfQuery {
     page_size: Option<String>,
     font_size: Option<f32>,
@@ -174,8 +178,9 @@ async fn pdf_file(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     job: Job,
-    Query(query): Query<PdfQuery>,
+    query: Result<Query<PdfQuery>, QueryRejection>,
 ) -> Result<Response, ApiError> {
+    let Query(query) = query.map_err(|_| ApiError::BadRequest)?;
     let (actor, entry, job_id) = find_job(&api, access, job)?;
     let permit = api.printers.reserve_body()?;
     if query.page_size.is_none() && query.font_size.is_none() {

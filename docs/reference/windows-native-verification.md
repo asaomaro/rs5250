@@ -11,7 +11,7 @@ cargo build -p ts5250-tn5250 -p ts5250-scs -p ts5250-hostserver --examples --off
 cargo test --workspace --all-targets --offline --locked
 cargo clippy --workspace --all-targets --offline --locked -- -D warnings
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke-checks.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -BinaryRoot .\target\debug -WebRoot .\web
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1 -BinaryRoot .\target\debug -WebRoot .\ui\dist
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/scs-html-native-checks.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/scs-html-native.ps1 -BinaryRoot .\target\debug
 ```
