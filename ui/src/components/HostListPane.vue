@@ -95,7 +95,7 @@ const title = computed(
   () => ({ jobs: "ジョブ", objects: "オブジェクト", users: "ユーザー" })[kind.value] ?? kind.value
 );
 
-async function load(): Promise<void> {
+async function load(preserveActionResult?: unknown): Promise<void> {
   if (!props.system) {
     error.value = MSG_SYSTEM_GONE;
     return;
@@ -113,7 +113,7 @@ async function load(): Promise<void> {
   hostCredentialsStore.trackAbort(controller);
   const seq = ++loadSeq;
   error.value = "";
-  actionResult.value = undefined;
+  if (preserveActionResult !== true) actionResult.value = undefined;
   await run(async () => {
     try {
       if (kind.value === "jobs") {
@@ -230,6 +230,7 @@ async function act(action: string, target: Record<string, string>, confirmText?:
   activeController = controller;
   hostCredentialsStore.trackAbort(controller);
   actionResult.value = undefined;
+  let succeeded = false;
   await run(async () => {
     try {
       const res =
@@ -257,14 +258,13 @@ async function act(action: string, target: Record<string, string>, confirmText?:
               },
               controller.signal
             );
+      succeeded = res.return_code === 0;
       actionResult.value = {
-        ok: res.return_code === 0,
-        text:
-          res.return_code === 0
-            ? `${res.command} を実行しました`
-            : `${res.command} が失敗しました（戻りコード ${res.return_code}）`
+        ok: succeeded,
+        text: succeeded
+          ? `${res.command} を実行しました`
+          : `${res.command} が失敗しました（戻りコード ${res.return_code}）`
       };
-      if (res.return_code === 0) void load();
     } catch (e) {
       if (isHostApiCancelled(e)) return;
       actionResult.value = {
@@ -276,6 +276,7 @@ async function act(action: string, target: Record<string, string>, confirmText?:
       if (activeController === controller) activeController = undefined;
     }
   });
+  if (succeeded) void load(true);
 }
 
 /** ソース/物理ファイルのメンバー一覧（Rust `POST /api/host/lists/members`） */
