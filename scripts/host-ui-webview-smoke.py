@@ -930,7 +930,7 @@ def main():
                 )
                 driver.wait_js("document.body.innerText.includes('オブジェクト')", label="feature cards")
 
-                # 4. Click unwired feature (実行計画) -> MSG_NATIVE_UNAVAILABLE
+                # 4. Click wired feature (実行計画) -> opens PlanListPane
                 driver.eval_js(
                     """
                     const card = [...document.querySelectorAll('.launcher .fn')].find(el => el.querySelector('.nm')?.innerText.trim() === '実行計画');
@@ -938,7 +938,7 @@ def main():
                     return true;
                     """
                 )
-                driver.wait_js("document.querySelector('.launcher .err') !== null", label="unwired feature refusal")
+                driver.wait_js("document.querySelector('.plan-list') !== null", label="PlanListPane")
 
                 def open_launcher_feature(label_text: str):
                     driver.eval_js(
@@ -979,7 +979,7 @@ def main():
                 )
                 driver.wait_js("document.querySelector('.host-list').innerText.includes('QGYCLST')", label="HostListPane QGYCLST")
                 del_disabled = driver.eval_js("return document.querySelector('.host-list td.actions button').disabled;")
-                assert del_disabled is True, "object delete button must be disabled"
+                assert del_disabled is False, "object delete button must be enabled"
 
                 # Verify password is NEVER persisted in localStorage or sessionStorage
                 leaked_storage = driver.eval_js(

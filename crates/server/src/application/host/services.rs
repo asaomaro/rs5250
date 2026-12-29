@@ -1525,34 +1525,45 @@ pub(in crate::application) async fn ifs_read(
                         }
                         return Err(HostApiError::from(failure));
                     }
-                    let decoded = match result.text() {
-                        Ok(decoded) => decoded,
-                        Err(_) => {
-                            if ifs.is_open() {
-                                let _ = ifs.close().await;
-                            }
-                            return Err(HostApiError::Host {
-                                status: StatusCode::BAD_GATEWAY,
-                                code: "HOST_ERROR",
-                                message: "IFSテキストの文字変換に失敗しました",
-                                kind: "text_encoding",
-                                phase: "ifs_read",
-                                delivery: "reply_received",
-                                host_return_code: None,
-                            });
-                        }
-                    };
                     let ccsid = match result.tag() {
                         Some(IfsContentTag::Present(c)) => Some(*c),
                         _ => req.ccsid,
                     };
-                    IfsReadResponse {
-                        mode: "text",
-                        text: Some(decoded.expose().to_owned()),
-                        bytes_base64: None,
-                        bytes_read: result.file().body().len(),
-                        ccsid,
-                        eof: matches!(result.file().end(), IfsReadEnd::Eof),
+                    if !matches!(result.file().end(), IfsReadEnd::Eof) {
+                        IfsReadResponse {
+                            mode: "text",
+                            text: None,
+                            bytes_base64: None,
+                            bytes_read: result.file().body().len(),
+                            ccsid,
+                            eof: false,
+                        }
+                    } else {
+                        let decoded = match result.text() {
+                            Ok(decoded) => decoded,
+                            Err(_) => {
+                                if ifs.is_open() {
+                                    let _ = ifs.close().await;
+                                }
+                                return Err(HostApiError::Host {
+                                    status: StatusCode::BAD_GATEWAY,
+                                    code: "HOST_ERROR",
+                                    message: "IFSテキストの文字変換に失敗しました",
+                                    kind: "text_encoding",
+                                    phase: "ifs_read",
+                                    delivery: "reply_received",
+                                    host_return_code: None,
+                                });
+                            }
+                        };
+                        IfsReadResponse {
+                            mode: "text",
+                            text: Some(decoded.expose().to_owned()),
+                            bytes_base64: None,
+                            bytes_read: result.file().body().len(),
+                            ccsid,
+                            eof: true,
+                        }
                     }
                 }
             };
