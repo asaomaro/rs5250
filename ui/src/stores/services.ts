@@ -233,7 +233,7 @@ export const servicesStore = reactive({
             ref: saved.ref,
             name: saved.name,
             service: saved.service ?? running.service,
-            autoStart: saved.autoStart ?? running.autoStart,
+            autoStart: saved.autoStart !== false,
             hasOutput: hasOutput || running.hasOutput
           });
         } else {
@@ -242,7 +242,7 @@ export const servicesStore = reactive({
             name: saved.name,
             state: "stopped",
             service: saved.service ?? true,
-            autoStart: saved.autoStart ?? false,
+            autoStart: saved.autoStart !== false,
             hasOutput
           });
         }
@@ -335,11 +335,14 @@ export const servicesStore = reactive({
       return;
     }
     await this.operate(row.ref, async () => {
-      await fetchJson("/api/printers", {
+      const created = await fetchJson<{ handle?: string }>("/api/printers", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ session: parsed.id, selection: { scope: parsed.scope } })
       });
+      if (typeof created?.handle === "string" && created.handle.length > 0) {
+        await fetchJson(`/api/printers/${encodeURIComponent(created.handle)}`);
+      }
     });
   },
 
