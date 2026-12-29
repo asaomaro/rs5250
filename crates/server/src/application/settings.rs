@@ -67,7 +67,7 @@ pub(crate) struct HostTrust {
     tn3270: tn3270::TlsTrust,
     vt: vt::TlsTrust,
     hostserver: hostserver::TlsTrust,
-    ca_der: Arc<[u8]>,
+    extra_ca_der: Option<Arc<[u8]>>,
 }
 
 impl HostTrust {
@@ -78,9 +78,172 @@ impl HostTrust {
             tn3270: tn3270::TlsTrust::from_der(certificates).ok()?,
             vt: vt::TlsTrust::from_der(certificates).ok()?,
             hostserver: hostserver::TlsTrust::from_der(&[der.to_vec()]).ok()?,
-            ca_der: Arc::from(der),
+            extra_ca_der: Some(Arc::from(der)),
         })
     }
+
+    /// Build a `HostTrust` from a list of OS root CA DER certificates plus an optional explicit CA DER.
+    /// Individual malformed OS root certificates are skipped so a legacy OS store entry does not
+    /// prevent valid system CAs from loading, while an explicit `extra_ca_der` must parse cleanly.
+    pub(crate) fn from_der_list(os_ders: &[Vec<u8>], extra_ca_der: Option<&[u8]>) -> Option<Self> {
+        use rustls::RootCertStore;
+        use rustls::pki_types::CertificateDer;
+
+        let mut probe = RootCertStore::empty();
+        let mut valid: Vec<Vec<u8>> = Vec::with_capacity(os_ders.len() + usize::from(extra_ca_der.is_some()));
+        if let Some(der) = extra_ca_der {
+            if der.is_empty() || probe.add(CertificateDer::from(der.to_vec())).is_err() {
+                return None;
+            }
+            valid.push(der.to_vec());
+        }
+        for der in os_ders {
+            if !der.is_empty() && probe.add(CertificateDer::from(der.clone())).is_ok() {
+                valid.push(der.clone());
+            }
+        }
+        if valid.is_empty() {
+            return None;
+        }
+        let refs: Vec<&[u8]> = valid.iter().map(Vec::as_slice).collect();
+        Some(Self {
+            tn5250: TlsTrust::from_der(&refs).ok()?,
+            tn3270: tn3270::TlsTrust::from_der(&refs).ok()?,
+            vt: vt::TlsTrust::from_der(&refs).ok()?,
+            hostserver: hostserver::TlsTrust::from_der(&valid).ok()?,
+            extra_ca_der: extra_ca_der.map(Arc::from),
+        })
+    }
+
+    /// Load trusted root CA certificates from the host operating system's certificate store.
+    pub(crate) fn load_os_root_ca_ders() -> Vec<Vec<u8>> {
+        load_os_root_ca_ders_impl()
+    }
+}
+
+#[cfg(windows)]
+fn load_os_root_ca_ders_impl() -> Vec<Vec<u8>> {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    struct CertContext {
+        dw_cert_encoding_type: u32,
+        pb_cert_encoded: *const u8,
+        cb_cert_encoded: u32,
+        p_cert_info: *const c_void,
+        h_cert_store: *mut c_void,
+    }
+
+    #[link(name = "crypt32")]
+    unsafe extern "system" {
+        fn CertOpenSystemStoreW(h_prov: usize, sz_subsystem_protocol: *const u16) -> *mut c_void;
+        fn CertEnumCertificatesInStore(
+            h_cert_store: *mut c_void,
+            p_prev_cert_context: *const CertContext,
+        ) -> *const CertContext;
+        fn CertCloseStore(h_cert_store: *mut c_void, dw_flags: u32) -> i32;
+    }
+
+    let mut out = Vec::new();
+    let store_name: Vec<u16> = "ROOT\0".encode_utf16().collect();
+    unsafe {
+        let store = CertOpenSystemStoreW(0, store_name.as_ptr());
+        if store.is_null() {
+            return out;
+        }
+        let mut ctx = CertEnumCertificatesInStore(store, std::ptr::null());
+        while !ctx.is_null() {
+            let entry = &*ctx;
+            if !entry.pb_cert_encoded.is_null()
+                && entry.cb_cert_encoded > 0
+                && entry.cb_cert_encoded <= 65_536
+            {
+                let bytes = std::slice::from_raw_parts(
+                    entry.pb_cert_encoded,
+                    entry.cb_cert_encoded as usize,
+                );
+                out.push(bytes.to_vec());
+            }
+            ctx = CertEnumCertificatesInStore(store, ctx);
+        }
+        CertCloseStore(store, 0);
+    }
+    out
+}
+
+#[cfg(not(windows))]
+fn load_os_root_ca_ders_impl() -> Vec<Vec<u8>> {
+    fn decode_pem_base64(input: &str) -> Option<Vec<u8>> {
+        let mut out = Vec::with_capacity(input.len() * 3 / 4);
+        let mut buf: u32 = 0;
+        let mut bits: u32 = 0;
+        for b in input.bytes() {
+            if b.is_ascii_whitespace() {
+                continue;
+            }
+            if b == b'=' {
+                break;
+            }
+            let val = match b {
+                b'A'..=b'Z' => b - b'A',
+                b'a'..=b'z' => b - b'a' + 26,
+                b'0'..=b'9' => b - b'0' + 52,
+                b'+' => 62,
+                b'/' => 63,
+                _ => return None,
+            };
+            buf = (buf << 6) | u32::from(val);
+            bits += 6;
+            if bits >= 8 {
+                bits -= 8;
+                out.push((buf >> bits) as u8);
+                buf &= (1 << bits) - 1;
+            }
+        }
+        Some(out)
+    }
+
+    let mut candidates: Vec<String> = Vec::new();
+    if let Ok(env_file) = std::env::var("SSL_CERT_FILE") {
+        let trimmed = env_file.trim();
+        if !trimmed.is_empty() {
+            candidates.push(trimmed.to_owned());
+        }
+    }
+    for path in [
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+        "/etc/ssl/ca-bundle.pem",
+        "/etc/ssl/cert.pem",
+    ] {
+        candidates.push(path.to_owned());
+    }
+
+    const BEGIN: &str = "-----BEGIN CERTIFICATE-----";
+    const END: &str = "-----END CERTIFICATE-----";
+    for path in &candidates {
+        let Ok(pem) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        let mut ders = Vec::new();
+        let mut rest = pem.as_str();
+        while let Some(start) = rest.find(BEGIN) {
+            let after_begin = &rest[start + BEGIN.len()..];
+            let Some(end) = after_begin.find(END) else {
+                break;
+            };
+            if let Some(der) = decode_pem_base64(&after_begin[..end])
+                && !der.is_empty()
+            {
+                ders.push(der);
+            }
+            rest = &after_begin[end + END.len()..];
+        }
+        if !ders.is_empty() {
+            return ders;
+        }
+    }
+    Vec::new()
 }
 
 #[derive(Clone)]
@@ -109,7 +272,9 @@ impl SettingsApi {
     }
 
     pub(super) fn host_trust_der(&self) -> Option<Arc<[u8]>> {
-        self.trust.as_ref().map(|trust| trust.ca_der.clone())
+        self.trust
+            .as_ref()
+            .and_then(|trust| trust.extra_ca_der.clone())
     }
 
     pub(super) fn admit(&self, principal: Principal) -> Result<SettingsRequest, ApiError> {
@@ -1518,5 +1683,18 @@ mod tests {
                 );
             }
         });
+    }
+
+    #[test]
+    fn load_os_root_ca_ders_builds_valid_host_trust_and_skips_garbage() {
+        let os_ders = HostTrust::load_os_root_ca_ders();
+        assert!(
+            !os_ders.is_empty(),
+            "host OS should provide at least one root CA certificate"
+        );
+        let mut mixed = vec![vec![0x00, 0x01, 0x02]];
+        mixed.extend(os_ders.iter().cloned());
+        assert!(HostTrust::from_der_list(&mixed, None).is_some());
+        assert!(HostTrust::from_der_list(&os_ders, Some(&[0x00, 0x01])).is_none());
     }
 }

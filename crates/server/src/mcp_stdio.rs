@@ -13,7 +13,7 @@ use crate::{
         },
     },
     authority::{Authority, Principal},
-    open_host_trust, open_settings,
+    open_host_trust_with_os_roots, open_settings,
     settings::Authentication,
 };
 use serde_json::Value;
@@ -161,11 +161,7 @@ pub fn run_stdio(
     if stopped.load(Ordering::SeqCst) {
         return Ok(());
     }
-    let host_trust = options
-        .host_ca_der
-        .as_deref()
-        .map(open_host_trust)
-        .transpose()
+    let host_trust = open_host_trust_with_os_roots(options.host_ca_der.as_deref())
         .map_err(McpStdioError::Startup)?;
     let store = options
         .state_dir

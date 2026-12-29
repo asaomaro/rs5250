@@ -8,7 +8,7 @@ use crate::{
     ServerError,
     application::{Api, SettingsApi, Writes, terminals},
     authority::{Authority, Principal},
-    open_host_trust, open_settings,
+    open_host_trust_with_os_roots, open_settings,
     settings::{Authentication, Identifier},
 };
 use axum::{
@@ -476,11 +476,7 @@ pub fn run_tui(
     if stopped.load(Ordering::SeqCst) {
         return Ok(());
     }
-    let host_trust = options
-        .host_ca_der
-        .as_deref()
-        .map(open_host_trust)
-        .transpose()
+    let host_trust = open_host_trust_with_os_roots(options.host_ca_der.as_deref())
         .map_err(TuiError::Startup)?;
     let store =
         open_settings(&options.state_dir, Authentication::Local).map_err(TuiError::Startup)?;

@@ -98,11 +98,34 @@ impl RunningServer {
         Self::start_with_access(options, Authentication::Local, None, cancelled)
     }
 
-    /// Choose the application's trust mode before binding an HTTP listener.
+    /// Choose the application's trust mode before binding an HTTP listener (explicit CA only).
     pub fn start_with_access(
         options: &ServerOptions,
         authentication: Authentication,
         host_ca_der: Option<&Path>,
+        cancelled: &AtomicBool,
+    ) -> Result<Self, ServerError> {
+        check_cancelled(cancelled)?;
+        let host_trust = host_ca_der.map(open_host_trust).transpose()?;
+        Self::start_inner(options, authentication, host_trust, cancelled)
+    }
+
+    /// Start the server using OS native root CA certificates plus any explicit `--host-ca-der`.
+    pub fn start_with_system_trust(
+        options: &ServerOptions,
+        authentication: Authentication,
+        host_ca_der: Option<&Path>,
+        cancelled: &AtomicBool,
+    ) -> Result<Self, ServerError> {
+        check_cancelled(cancelled)?;
+        let host_trust = open_host_trust_with_os_roots(host_ca_der)?;
+        Self::start_inner(options, authentication, host_trust, cancelled)
+    }
+
+    fn start_inner(
+        options: &ServerOptions,
+        authentication: Authentication,
+        host_trust: Option<application::HostTrust>,
         cancelled: &AtomicBool,
     ) -> Result<Self, ServerError> {
         check_cancelled(cancelled)?;
@@ -118,7 +141,6 @@ impl RunningServer {
             Snapshot::load(&options.web_root, cancelled)?
         };
         check_cancelled(cancelled)?;
-        let host_trust = host_ca_der.map(open_host_trust).transpose()?;
         let store = options
             .state_dir
             .as_deref()
@@ -309,7 +331,7 @@ pub(crate) fn open_settings(
     SettingsStore::open(root, authentication, key).map_err(ServerError::Settings)
 }
 
-pub(crate) fn open_host_trust(path: &Path) -> Result<application::HostTrust, ServerError> {
+fn read_host_ca_der(path: &Path) -> Result<Vec<u8>, ServerError> {
     const MAX_DER: u64 = 65_536;
     let metadata = fs::metadata(path).map_err(|_| ServerError::InvalidHostCa)?;
     if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_DER {
@@ -321,7 +343,24 @@ pub(crate) fn open_host_trust(path: &Path) -> Result<application::HostTrust, Ser
         .take(MAX_DER + 1)
         .read_to_end(&mut der)
         .map_err(|_| ServerError::InvalidHostCa)?;
+    Ok(der)
+}
+
+pub(crate) fn open_host_trust(path: &Path) -> Result<application::HostTrust, ServerError> {
+    let der = read_host_ca_der(path)?;
     application::HostTrust::from_der(&der).ok_or(ServerError::InvalidHostCa)
+}
+
+pub(crate) fn open_host_trust_with_os_roots(
+    path: Option<&Path>,
+) -> Result<Option<application::HostTrust>, ServerError> {
+    let extra_der = path.map(read_host_ca_der).transpose()?;
+    let os_ders = application::HostTrust::load_os_root_ca_ders();
+    let trust = application::HostTrust::from_der_list(&os_ders, extra_der.as_deref());
+    if extra_der.is_some() && trust.is_none() {
+        return Err(ServerError::InvalidHostCa);
+    }
+    Ok(trust)
 }
 
 /// 同期起動の各境界で同じ中止判定を使い、GUI終了後の資産読込を続けない。
