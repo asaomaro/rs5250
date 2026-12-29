@@ -25,7 +25,7 @@ pub(crate) use printer::SCS_LIMITS;
 pub use printer::{PrinterOutputMode, SavedPrinterOptions};
 pub use secret::{CredentialInput, PlainSecret, SecretKey};
 pub use shared::PrinterPolicy;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub(crate) use shared::validate_printer_name;
 pub use state::{Appearance, MacroPayload, MacroSummary, Theme};
 pub use store::SettingsStore;
