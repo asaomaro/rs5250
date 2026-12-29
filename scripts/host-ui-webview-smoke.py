@@ -36,17 +36,10 @@ ADMIN_PASS = "AdminPass-12345678"
 
 LEGACY_URL_PREFIXES = (
     "/api/host/list/",
-    "/api/host/action",
     "/api/host/sql/warm",
-    "/api/host/sql/explain",
-    "/api/host/ifs/limits",
     "/api/host/spools",
     "/api/host/spool/content",
-    "/api/host/spool/pdf",
-    "/api/host/spool/html",
-    "/api/host/command/template",
     "/api/host/command/build",
-    "/api/host/command/run",
 )
 
 

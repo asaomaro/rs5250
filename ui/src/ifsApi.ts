@@ -273,6 +273,14 @@ export async function readFile(
       },
       signal
     );
+    if (!res.eof) {
+      throw new IfsRequestError(413, {
+        code: "TOO_LARGE",
+        bytes: res.bytes_read,
+        maxBytes: DEFAULT_IFS_READ_MAX_BYTES,
+        error: "ファイルが大きすぎます"
+      });
+    }
     return {
       content: encoding === "base64" ? (res.bytes_base64 ?? null) : (res.text ?? null),
       encoding,

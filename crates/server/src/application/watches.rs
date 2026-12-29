@@ -1300,8 +1300,18 @@ async fn send_http_post<S: AsyncRead + AsyncWrite + Unpin>(
     stream.write_all(body).await.map_err(|_| ())?;
     stream.flush().await.map_err(|_| ())?;
     let mut buf = [0u8; 256];
-    let n = stream.read(&mut buf).await.map_err(|_| ())?;
-    let line_end = buf[..n].iter().position(|&b| b == b'\n').unwrap_or(n);
+    let mut filled = 0usize;
+    while filled < buf.len() && !buf[..filled].contains(&b'\n') {
+        let n = stream.read(&mut buf[filled..]).await.map_err(|_| ())?;
+        if n == 0 {
+            break;
+        }
+        filled += n;
+    }
+    let line_end = buf[..filled]
+        .iter()
+        .position(|&b| b == b'\n')
+        .unwrap_or(filled);
     let status_line = std::str::from_utf8(&buf[..line_end])
         .ok()
         .map(|s| s.trim_end_matches('\r'))
@@ -2471,5 +2481,33 @@ mod tests {
         assert_eq!(cfg3.decode_ccsid, 1208);
         assert_eq!(cfg3.name_ccsid, DEFAULT_DTAQ_CCSID);
         assert!(DataQueueOptions::new(cfg3.name_ccsid).is_ok());
+    }
+
+    #[test]
+    fn send_http_post_handles_fragmented_status_line() {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let (mut client, mut server) = tokio::io::duplex(64);
+                let srv = tokio::spawn(async move {
+                    let mut req = [0u8; 128];
+                    let _ = server.read(&mut req).await;
+                    server.write_all(b"HTTP/1.1 ").await.unwrap();
+                    server.flush().await.unwrap();
+                    tokio::task::yield_now().await;
+                    server.write_all(b"204 No Content\r\n\r\n").await.unwrap();
+                    server.flush().await.unwrap();
+                });
+                let res = send_http_post(
+                    &mut client,
+                    b"POST /hook HTTP/1.1\r\nHost: localhost\r\nContent-Length: 2\r\n\r\n",
+                    b"{}",
+                )
+                .await;
+                assert!(res.is_ok());
+                srv.await.unwrap();
+            });
     }
 }

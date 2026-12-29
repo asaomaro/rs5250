@@ -420,8 +420,10 @@ struct Tn3270Field {
     start: usize,
     len: usize,
     protected: bool,
+    numeric: bool,
     hidden: bool,
     intensified: bool,
+    mdt: bool,
 }
 
 impl Tn3270Field {
@@ -438,10 +440,16 @@ impl Tn3270Field {
         if self.protected {
             attr |= 0x20;
         }
+        if self.numeric {
+            attr |= 0x10;
+        }
         if self.hidden {
             attr |= 0x0C;
         } else if self.intensified {
             attr |= 0x08;
+        }
+        if self.mdt {
+            attr |= 0x01;
         }
         attr
     }
@@ -500,8 +508,53 @@ fn extract_tn3270_screen(frame_val: &serde_json::Value) -> Option<ScreenView> {
         }
     }
 
-    let mut tn3270_fields = Vec::with_capacity(field_starts.len());
-    if total > 0 && !field_starts.is_empty() {
+    let mut tn3270_fields = Vec::new();
+    if let Some(fields) = frame_val.get("fields").and_then(serde_json::Value::as_array) {
+        tn3270_fields.reserve(fields.len());
+        for entry in fields {
+            let Some(row) = entry.get("row").and_then(serde_json::Value::as_u64) else {
+                continue;
+            };
+            let Some(column) = entry.get("column").and_then(serde_json::Value::as_u64) else {
+                continue;
+            };
+            let len = entry
+                .get("length")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0) as usize;
+            if len == 0 {
+                continue;
+            }
+            let start = (row as usize)
+                .saturating_mul(cols)
+                .saturating_add(column as usize);
+            tn3270_fields.push(Tn3270Field {
+                start,
+                len,
+                protected: entry
+                    .get("protected")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false),
+                numeric: entry
+                    .get("numeric")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false),
+                hidden: entry
+                    .get("hidden")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false),
+                intensified: entry
+                    .get("intensified")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false),
+                mdt: entry
+                    .get("mdt")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false),
+            });
+        }
+    } else if total > 0 && !field_starts.is_empty() {
+        tn3270_fields.reserve(field_starts.len());
         for i in 0..field_starts.len() {
             let attr_pos = field_starts[i];
             let next_attr_pos = field_starts[(i + 1) % field_starts.len()];
@@ -523,8 +576,10 @@ fn extract_tn3270_screen(frame_val: &serde_json::Value) -> Option<ScreenView> {
                     start,
                     len,
                     protected: start_flags & PROTECTED_FLAG != 0,
+                    numeric: false,
                     hidden: start_flags & HIDDEN_FLAG != 0,
                     intensified: start_flags & BOLD_FLAG != 0,
+                    mdt: false,
                 });
             }
         }
@@ -2639,5 +2694,69 @@ mod tests {
         let all = copy_field_to_str(&screen, 2, 0);
         assert_eq!(all.rc, HRC_OK);
         assert_eq!(all.length, Some(7));
+    }
+
+    #[test]
+    fn tn3270_screen_extraction_parses_fields_numeric_and_mdt_bits() {
+        let frame = serde_json::json!({
+            "version": "9",
+            "rows": 2,
+            "cols": 8,
+            "cursor": 1,
+            "locked": false,
+            "insert": false,
+            "cells": vec![serde_json::json!([" ", 1, null, null, 0]); 16],
+            "fields": [
+                {
+                    "row": 0,
+                    "column": 1,
+                    "length": 4,
+                    "protected": false,
+                    "numeric": true,
+                    "hidden": false,
+                    "intensified": false,
+                    "mdt": true
+                },
+                {
+                    "row": 1,
+                    "column": 2,
+                    "length": 5,
+                    "protected": true,
+                    "numeric": true,
+                    "hidden": false,
+                    "intensified": true,
+                    "mdt": false
+                },
+                {
+                    "row": 1,
+                    "column": 7,
+                    "length": 1,
+                    "protected": false,
+                    "numeric": false,
+                    "hidden": true,
+                    "intensified": false,
+                    "mdt": true
+                }
+            ]
+        });
+        let screen = extract_tn3270_screen(&frame).expect("tn3270 screen");
+        assert_eq!(screen.tn3270_fields.len(), 3);
+
+        // Field 0: start = 0*8 + 1 = 1, len = 4, numeric (0x10) | mdt (0x01)
+        assert_eq!(screen.tn3270_fields[0].start, 1);
+        assert_eq!(screen.tn3270_fields[0].len, 4);
+        assert!(screen.tn3270_fields[0].numeric);
+        assert!(screen.tn3270_fields[0].mdt);
+        assert_eq!(screen.tn3270_fields[0].attr_byte(), 0x10 | 0x01);
+
+        // Field 1: start = 1*8 + 2 = 10, len = 5, protected (0x20) | numeric (0x10) | intensified (0x08)
+        assert_eq!(screen.tn3270_fields[1].start, 10);
+        assert_eq!(screen.tn3270_fields[1].len, 5);
+        assert_eq!(screen.tn3270_fields[1].attr_byte(), 0x20 | 0x10 | 0x08);
+
+        // Field 2: start = 1*8 + 7 = 15, len = 1, hidden (0x0C) | mdt (0x01)
+        assert_eq!(screen.tn3270_fields[2].start, 15);
+        assert_eq!(screen.tn3270_fields[2].len, 1);
+        assert_eq!(screen.tn3270_fields[2].attr_byte(), 0x0C | 0x01);
     }
 }
