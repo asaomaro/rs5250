@@ -1,3 +1,4 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! WebViewと同一プロセスのRustサーバーを所有する。Nodeサイドカーは起動しない。
 //! GUIスレッドは起動待ちで止めず、workerからの画面操作をmain threadへ送る。
 mod policy;
