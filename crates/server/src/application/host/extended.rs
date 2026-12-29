@@ -4471,9 +4471,17 @@ pub(in crate::application) async fn sql_upload(
                 DatabaseOptions::new(MAX_SQL_CCSID, DatabaseLimits::default(), CommitmentControl::None)
                     .map_err(|_| ApiError::BadRequest)?;
             let deadline = Deadline::after(timeout).map_err(|_| ApiError::BadRequest)?;
+            let cleanup_deadline = Deadline::after(timeout.saturating_add(
+                timeout.clamp(
+                    std::time::Duration::from_millis(1),
+                    std::time::Duration::from_secs(5),
+                ),
+            ))
+            .map_err(|_| ApiError::BadRequest)?;
             let mut db = Database::open(conn, db_opts, deadline).await?;
             let report =
-                execute_batch_insert(&mut db, insert_sql, &sql_rows, deadline, deadline).await;
+                execute_batch_insert(&mut db, insert_sql, &sql_rows, deadline, cleanup_deadline)
+                    .await;
             let _ = db.close(fresh_cleanup_deadline(timeout)).await;
             match report {
                 Ok(r) => Ok(SqlUploadResponse {

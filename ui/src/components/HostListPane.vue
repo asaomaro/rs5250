@@ -123,7 +123,7 @@ async function load(): Promise<void> {
           props.system!,
           credentials,
           {
-            ...(jobUser.value.trim() ? { user: jobUser.value.trim() } : {}),
+            ...(jobUser.value.trim() ? { user: jobUser.value.trim().toUpperCase() } : {}),
             ...(mappedType ? { job_type: mappedType } : {}),
             max_entries: 200
           },
@@ -139,8 +139,8 @@ async function load(): Promise<void> {
           subtype: j.subtype ?? ""
         }));
       } else if (kind.value === "objects") {
-        const lib = objLibrary.value.trim() || "*LIBL";
-        const rawType = objType.value.trim().replace(/^\*/, "");
+        const lib = objLibrary.value.trim().toUpperCase() || "*LIBL";
+        const rawType = objType.value.trim().toUpperCase().replace(/^\*/, "");
         const data = await nativeHostApi.listObjects(
           props.system!,
           credentials,

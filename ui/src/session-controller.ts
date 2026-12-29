@@ -461,6 +461,8 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
       if (erased !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
       const chars = [...value];
       let textBuf: string[] = [];
+      let inDbcs = false;
+      let wroteDbcs = false;
       const flushText = async (): Promise<boolean> => {
         if (textBuf.length === 0) return true;
         const text = textBuf.join("");
@@ -469,7 +471,19 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
         return typed === "accepted" && sessionsStore.get(state.sessionId)?.client === client;
       };
       for (const ch of chars) {
-        if (ch === SO_MARK || ch === SI_MARK) {
+        if (ch === SO_MARK) {
+          inDbcs = true;
+          wroteDbcs = false;
+          continue;
+        }
+        if (ch === SI_MARK) {
+          if (wroteDbcs) {
+            if (!(await flushText())) return;
+            const sent = await sendNativeAction(state, {type: "key", key: "right"}, false);
+            if (sent !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+          }
+          inDbcs = false;
+          wroteDbcs = false;
           continue;
         }
         if (ch === "\u0000" || ch === DEAD_MARK) {
@@ -499,6 +513,7 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
         } else if (ch.length === 1 && ch.charCodeAt(0) >= 0xd800 && ch.charCodeAt(0) <= 0xdfff) {
           continue;
         } else {
+          if (inDbcs) wroteDbcs = true;
           textBuf.push(ch);
           if (textBuf.length >= 64) {
             if (!(await flushText())) return;
