@@ -431,6 +431,22 @@ onMounted(() => {
       </tbody>
     </table>
 
+    <table v-else-if="kind === 'users' && userRows.length">
+      <thead><tr><th>名前</th><th>種類</th><th>グループ</th><th>説明</th></tr></thead>
+      <tbody>
+        <tr v-for="u in userRows" :key="u.name">
+          <td>{{ u.name }}</td>
+          <td>{{ u.isGroup ? "グループ" : "ユーザー" }}</td>
+          <td>{{ u.groupProfile }}</td>
+          <td>{{ u.text }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p v-else-if="!loading && !error" class="empty">
+      接続を選んで「取得」を押してください。表示される範囲は IBM i の権限によります。
+    </p>
+
     <section v-if="kind === 'objects' && membersTarget" class="members-sec">
       <div class="members-head">
         <strong>{{ membersTarget.library }}/{{ membersTarget.file }} のメンバー（{{ memberRows.length }} 件）</strong>
@@ -450,22 +466,6 @@ onMounted(() => {
       </table>
       <p v-else-if="!loading" class="empty">メンバーはありません。</p>
     </section>
-
-    <table v-else-if="kind === 'users' && userRows.length">
-      <thead><tr><th>名前</th><th>種類</th><th>グループ</th><th>説明</th></tr></thead>
-      <tbody>
-        <tr v-for="u in userRows" :key="u.name">
-          <td>{{ u.name }}</td>
-          <td>{{ u.isGroup ? "グループ" : "ユーザー" }}</td>
-          <td>{{ u.groupProfile }}</td>
-          <td>{{ u.text }}</td>
-        </tr>
-      </tbody>
-    </table>
-
-    <p v-else-if="!loading && !error" class="empty">
-      接続を選んで「取得」を押してください。表示される範囲は IBM i の権限によります。
-    </p>
     </div>
   </div>
 </template>
