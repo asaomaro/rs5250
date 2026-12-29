@@ -95,20 +95,42 @@ impl fmt::Debug for DraftValue {
     }
 }
 
-/// Complex NLS (DBCS/Unicode/continued) is validated per cell; embedded controls stay rejected.
+/// Complex NLS (DBCS/Unicode/continued) is validated per cell; embedded display attributes are allowed
+/// unless they belong to another field's SF start boundary.
 fn editable_cells(frame: &Frame, id: usize, ledger: &mut Ledger) -> Result<(), DisplayError> {
     let field = frame.fields[id];
+    let end = field
+        .spec
+        .start
+        .checked_add(field.spec.len)
+        .ok_or(DisplayError::InvalidFrame)?;
     let cells = frame
         .cells
-        .get(field.spec.start..field.spec.start + field.spec.len)
+        .get(field.spec.start..end)
         .ok_or(DisplayError::InvalidFrame)?;
     ledger.screen.charge(ScreenResource::Work, cells.len())?;
     if cells.iter().any(|c| {
-        c.marker.is_some() || c.field_attribute || c.nls.is_some() || c.scrollbar.is_some()
+        c.nls.is_some() || c.scrollbar.is_some() || (c.field_attribute && c.marker.is_none())
     }) {
         return Err(DisplayError::UnsupportedFeature(
             UnsupportedFeature::FieldControl,
         ));
+    }
+    ledger
+        .screen
+        .charge(ScreenResource::Work, frame.fields.len())?;
+    for (other_id, other) in frame.fields.iter().enumerate() {
+        if other_id == id {
+            continue;
+        }
+        // Reject if another field starts inside this field (`pos == other.spec.start`) or its
+        // leading SF attribute byte (`other.spec.start - 1`) sits inside this field (`pos + 1 == other.spec.start`).
+        let other_start = other.spec.start;
+        if other_start >= field.spec.start && other_start <= end {
+            return Err(DisplayError::UnsupportedFeature(
+                UnsupportedFeature::FieldControl,
+            ));
+        }
     }
     Ok(())
 }
@@ -568,9 +590,13 @@ impl DisplayState {
                             .cells
                             .get(source..source_end)
                             .ok_or(DisplayError::InvalidFrame)?;
-                        // Retaining in place preserves host edit-mask literals. Moving them is new input.
+                        // Retaining in place preserves host edit-mask literals and embedded display attributes.
+                        // Moving them is new input and cannot relocate attribute markers.
                         if source != edit.offset {
                             for (index, cell) in original.iter().enumerate() {
+                                if cell.marker.is_some() || cell.field_attribute {
+                                    return Err(DisplayError::Encoding);
+                                }
                                 if cell.dbcs == DbcsRole::Trail {
                                     continue;
                                 }
@@ -738,5 +764,97 @@ mod dbcs_content_tests {
         let pub_screen = applied.applied.screen.snapshot(&ScreenLimits::default()).unwrap();
         assert_eq!(pub_screen.cells()[2].content, crate::screen::model::PublicContent::ShiftOut);
         assert_eq!(pub_screen.cells()[5].content, crate::screen::model::PublicContent::ShiftIn);
+    }
+
+    #[test]
+    fn embedded_display_attribute_retained_in_place_succeeds_and_moving_fails() {
+        let build_state = || {
+            let mut state = DisplayState::new(
+                DisplayConfig {
+                    ccsid: 37,
+                    alternate: ScreenSize::Size24x80,
+                },
+                DisplayLimits::default(),
+            )
+            .unwrap();
+            // Clear unit, WTD (unlock keyboard) with an input field (FFW 0x4000, attr 0x20, len 6)
+            // containing 'A', embedded display attribute 0x22 (white/high intensity), and 'B'.
+            let body = [
+                0x04, 0x40, // Clear Unit
+                0x04, 0x11, 0x00, 0x08, // WTD (CC2 = unlock keyboard)
+                0x11, 0x01, 0x02, // SBA (1, 2) -> SF attr at 1, field data starts at 2
+                0x1d, 0x40, 0x00, 0x20, 0x00, 0x06, // SF len=6
+                0xc1, 0x22, 0xc2, // 'A', embedded attr 0x22, 'B'
+                0x04, 0x42, 0x00, 0x00, // Read Input Fields
+            ];
+            let wire = build_record(2, &body, RecordOptions::default()).unwrap();
+            state.apply_record(&wire).unwrap();
+            state
+        };
+
+        // In-place Retain preserves the embedded display attribute cell while editing surrounding cells.
+        let mut state = build_state();
+        assert!(state.frame.cells[3].marker.is_some());
+        let in_place = Draft {
+            fields: vec![FieldDraft {
+                start: 2,
+                length: 6,
+                either_active: None,
+                edits: vec![
+                    DraftEdit {
+                        offset: 0,
+                        value: DraftValue::Character('X'),
+                    },
+                    DraftEdit {
+                        offset: 1,
+                        value: DraftValue::Retain {
+                            source: 1,
+                            length: 1,
+                        },
+                    },
+                    DraftEdit {
+                        offset: 2,
+                        value: DraftValue::Character('Y'),
+                    },
+                ],
+                completion: None,
+            }],
+            cursor: 2,
+            aid: AidKey::Enter,
+        };
+        let applied = state.commit_draft(&in_place).unwrap();
+        assert_eq!(applied.outcome, InputOutcome::Accepted);
+        assert_eq!(state.frame.cells[2].host, 0xe7); // 'X'
+        assert_eq!(state.frame.cells[3].host, 0x22);
+        assert_eq!(
+            state.frame.cells[3].marker.map(|attr| attr.raw()),
+            Some(0x22)
+        );
+        assert!(state.frame.cells[3].field_attribute);
+        assert_eq!(state.frame.cells[4].host, 0xe8); // 'Y'
+
+        // Moving the embedded display attribute cell (source != edit.offset) must fail.
+        let mut state = build_state();
+        let moved = Draft {
+            fields: vec![FieldDraft {
+                start: 2,
+                length: 6,
+                either_active: None,
+                edits: vec![DraftEdit {
+                    offset: 2,
+                    value: DraftValue::Retain {
+                        source: 1,
+                        length: 1,
+                    },
+                }],
+                completion: None,
+            }],
+            cursor: 2,
+            aid: AidKey::Enter,
+        };
+        assert!(matches!(
+            state.commit_draft(&moved),
+            Err(DisplayError::Encoding)
+        ));
     }
 }

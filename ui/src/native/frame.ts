@@ -56,6 +56,8 @@ const HIDDEN = 1 << 8;
 const FIELD = 1 << 9;
 const NUMERIC = 1 << 10;
 const MDT = 1 << 11;
+const SHIFT_OUT = 1 << 12;
+const SHIFT_IN = 1 << 13;
 
 function invalid(): never { throw new NativeRequestError(0, 'INVALID_REPLY'); }
 function object(value: unknown): Record<string, unknown> {
@@ -185,13 +187,15 @@ export function screenFor3270(sessionId: string, frame: NativeFrame): ScreenSnap
       const flags = cell[4];
       const hidden = (flags & HIDDEN) !== 0;
       const isFieldAttr = (flags & FIELD) !== 0;
+      const isShiftOut = (flags & SHIFT_OUT) !== 0;
+      const isShiftIn = (flags & SHIFT_IN) !== 0;
       const width = cell[1];
       const intensified = (flags & BOLD) !== 0;
       const background = backgroundFor3270(cell[3]);
       return {
-        char: hidden || isFieldAttr ? ' ' : (cell[0] ?? ' '),
+        char: hidden || isFieldAttr || isShiftOut || isShiftIn ? ' ' : (cell[0] ?? ' '),
         color: colorFor3270(cell[2]),
-        kind: isFieldAttr ? 'attr' : width === 2 ? 'dbcs-lead' : width === 0 ? 'dbcs-tail' : 'sbcs',
+        kind: isFieldAttr ? 'attr' : isShiftOut ? 'so' : isShiftIn ? 'si' : width === 2 ? 'dbcs-lead' : width === 0 ? 'dbcs-tail' : 'sbcs',
         nonDisplay: hidden,
         reverse: (flags & REVERSE) !== 0,
         underline: (flags & UNDERLINE) !== 0,
