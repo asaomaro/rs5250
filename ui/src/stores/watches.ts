@@ -165,7 +165,12 @@ async function refresh(): Promise<void> {
     const ids = new Set(next.map((w) => w.id));
 
     // 消えた監視の履歴・未読は捨てる
-    for (const id of [...state.histories.keys()]) {
+    const tracked = new Set([
+      ...state.histories.keys(),
+      ...state.unread.keys(),
+      ...lastReceived.keys(),
+    ]);
+    for (const id of tracked) {
       if (!ids.has(id)) {
         state.histories.delete(id);
         state.unread.delete(id);
