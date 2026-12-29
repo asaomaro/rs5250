@@ -188,8 +188,8 @@ async function load(): Promise<void> {
     error.value = MSG_SYSTEM_GONE;
     return;
   }
-  const outq = fOutq.value.trim();
-  const outqLib = fOutqLib.value.trim();
+  const outq = fOutq.value.trim().toUpperCase();
+  const outqLib = fOutqLib.value.trim().toUpperCase();
   if ((outq && !outqLib) || (!outq && outqLib)) {
     error.value = "OUTQ とライブラリーは両方指定するか両方空欄にしてください";
     return;
@@ -222,10 +222,10 @@ async function load(): Promise<void> {
         props.system!,
         credentials,
         {
-          ...(fUser.value.trim() ? { user: fUser.value.trim() } : {}),
+          ...(fUser.value.trim() ? { user: fUser.value.trim().toUpperCase() } : {}),
           ...(outq && outqLib ? { output_queue: outq, output_queue_library: outqLib } : {}),
           ...(fStatus.value ? { status: fStatus.value } : {}),
-          ...(fFormType.value.trim() ? { form_type: fFormType.value.trim() } : {}),
+          ...(fFormType.value.trim() ? { form_type: fFormType.value.trim().toUpperCase() } : {}),
           ...(fUserData.value.trim() ? { user_data: fUserData.value.trim() } : {}),
           max_entries: 200
         } as Parameters<typeof nativeHostApi.listSpools>[2] & { status?: string },

@@ -5,7 +5,10 @@ use super::{Api, ApiError, access::Access, json, printers, terminals};
 use crate::{authority::Principal, settings::Actor};
 use axum::{
     Extension, Router,
-    extract::{Path, Query, State, rejection::PathRejection},
+    extract::{
+        Path, Query, State,
+        rejection::{PathRejection, QueryRejection},
+    },
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{delete, get, post},
@@ -281,6 +284,7 @@ async fn admin_close_session(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LogsQuery {
     #[serde(default)]
     limit: Option<usize>,
@@ -289,8 +293,9 @@ struct LogsQuery {
 async fn admin_logs(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
-    Query(query): Query<LogsQuery>,
+    query: Result<Query<LogsQuery>, QueryRejection>,
 ) -> Result<Response, ApiError> {
+    let Query(query) = query.map_err(|_| ApiError::BadRequest)?;
     let (principal, _actor) = require_admin_or_local(&api, access)?;
     let mut entries = api.audit.snapshot();
     if let Some(limit) = query.limit {
