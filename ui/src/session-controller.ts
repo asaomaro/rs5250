@@ -49,6 +49,8 @@ import {
 import { vtStore } from "./stores/vt.js";
 import { workspaceStore } from "./stores/workspace.js";
 import { blocksManualInput, noteUnrecordable, recordSend } from "./macro-record.js";
+import { isRawSentinel, sentinelByte } from "@ts5250/tn5250/browser";
+import { DEAD_MARK, SI_MARK, SO_MARK } from "@ts5250/tn5250/edit/fieldValidate";
 import {
   findFieldViolation,
   findMandatoryEnterViolation,
@@ -467,12 +469,35 @@ async function sendNative3270Key(state: SessionState, key: AidKey | "Reset" | "D
         return typed === "accepted" && sessionsStore.get(state.sessionId)?.client === client;
       };
       for (const ch of chars) {
-        if (ch === "\uE01C" || ch === "\uE01E" || ch === "\uE000" || ch === "\uE001") {
+        if (ch === SO_MARK || ch === SI_MARK) {
+          continue;
+        }
+        if (ch === "\u0000" || ch === DEAD_MARK) {
           if (!(await flushText())) return;
-          const specialKey = ch === "\uE01C" ? "dup" : ch === "\uE01E" ? "field_mark" : "right";
-          const sent = await sendNativeAction(state, {type: "key", key: specialKey}, false);
+          const sent = await sendNativeAction(state, {type: "key", key: "right"}, false);
           if (sent !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
-          if (ch === "\uE01C") break;
+        } else if (isRawSentinel(ch)) {
+          const byte = sentinelByte(ch);
+          if (byte === 0x00) {
+            if (!(await flushText())) return;
+            const sent = await sendNativeAction(state, {type: "key", key: "right"}, false);
+            if (sent !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+          } else if (byte === 0x1c) {
+            if (!(await flushText())) return;
+            const sent = await sendNativeAction(state, {type: "key", key: "dup"}, false);
+            if (sent !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+            break;
+          } else if (byte === 0x1e) {
+            if (!(await flushText())) return;
+            const sent = await sendNativeAction(state, {type: "key", key: "field_mark"}, false);
+            if (sent !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+          } else {
+            if (!(await flushText())) return;
+            const sent = await sendNativeAction(state, {type: "key", key: "right"}, false);
+            if (sent !== "accepted" || sessionsStore.get(state.sessionId)?.client !== client) return;
+          }
+        } else if (ch.length === 1 && ch.charCodeAt(0) >= 0xd800 && ch.charCodeAt(0) <= 0xdfff) {
+          continue;
         } else {
           textBuf.push(ch);
           if (textBuf.length >= 64) {

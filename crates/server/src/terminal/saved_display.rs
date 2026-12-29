@@ -204,6 +204,8 @@ const STRIKE: u16 = 1 << 6;
 const PROTECTED: u16 = 1 << 7;
 const HIDDEN: u16 = 1 << 8;
 const FIELD: u16 = 1 << 9;
+const SHIFT_OUT: u16 = 1 << 12;
+const SHIFT_IN: u16 = 1 << 13;
 
 impl Frame {
     pub(super) fn from_3270(
@@ -271,6 +273,16 @@ impl Frame {
                     }
                     | if cell.kind == CellKind::Field {
                         FIELD
+                    } else {
+                        0
+                    }
+                    | if cell.kind == CellKind::ShiftOut {
+                        SHIFT_OUT
+                    } else {
+                        0
+                    }
+                    | if cell.kind == CellKind::ShiftIn {
+                        SHIFT_IN
                     } else {
                         0
                     };

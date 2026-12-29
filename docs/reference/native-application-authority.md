@@ -124,23 +124,16 @@ cargo build --locked -p ts5250-server -p ts5250-desktop
 python3 -I scripts/native-authority-smoke.py
 python3 scripts/terminal-webview-smoke.py --binary target/debug/rs5250-desktop \
   --account-server target/debug/rs5250-server
-python3 scripts/terminal-webview-smoke.py --binary target/debug/rs5250-desktop \
-  --account-server target/debug/rs5250-server --multiprotocol
-python3 scripts/terminal-webview-smoke.py --binary target/debug/rs5250-desktop \
-  --account-server target/debug/rs5250-server --printer --printer-io
-python3 scripts/terminal-webview-smoke.py --binary target/debug/rs5250-desktop \
-  --account-server target/debug/rs5250-server --associated-printer
 ```
 
-Windowsではx64 MSVCの開発環境、WebView2、Pythonの `websocket-client` を使います。システムの印刷画面まで検証する場合は通常のデスクトップを表示します。ファイル取得までを検証する場合は `--printer-download-only` を使います。貼り付けはWebView2内の合成イベントで検証します。WindowsのOSクリップボードと日本語IMEの実操作は未確認です。
+マルチプロトコル・プリンター・関連プリンターのWebView E2E検証には `scripts/vue-webview-smoke.py` を使用します。
+
+Windowsではx64 MSVCの開発環境、WebView2、Pythonの `websocket-client` を使います。システムの印刷画面まで検証する場合は通常のデスクトップを表示します。貼り付けはWebView2内の合成イベントで検証します。WindowsのOSクリップボードと日本語IMEの実操作は未確認です。
 
 ```powershell
 cargo build --locked -p ts5250-server -p ts5250-desktop
 python -I scripts/native-authority-smoke.py --binary .\target\debug\rs5250-server.exe
 python scripts/terminal-webview-smoke.py --binary .\target\debug\rs5250-desktop.exe --account-server .\target\debug\rs5250-server.exe
-python scripts/terminal-webview-smoke.py --binary .\target\debug\rs5250-desktop.exe --account-server .\target\debug\rs5250-server.exe --multiprotocol
-python scripts/terminal-webview-smoke.py --binary .\target\debug\rs5250-desktop.exe --account-server .\target\debug\rs5250-server.exe --printer --printer-io
-python scripts/terminal-webview-smoke.py --binary .\target\debug\rs5250-desktop.exe --account-server .\target\debug\rs5250-server.exe --associated-printer
 ```
 
 関連帳票の試験は、表示とプリンターの二つの固定対向で `IBMASSOCPRT` の値、帳票の表示、端末への復帰と実際の入力、ログアウト時の消去と両回線の解放を確認します。Windowsでは表示入力のHTTP応答を保留するケースも試験します。関連付けによる実機プリンターの動作は専用装置での確認が必要です。
