@@ -62,7 +62,7 @@ fn main() -> ExitCode {
         eprintln!("終了操作を初期化できません");
         return std::process::ExitCode::FAILURE;
     }
-    let mut server = match RunningServer::start_with_access(
+    let mut server = match RunningServer::start_with_system_trust(
         &parsed.options,
         parsed.authentication,
         parsed.host_ca_der.as_deref(),

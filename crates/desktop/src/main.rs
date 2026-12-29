@@ -412,7 +412,7 @@ fn start_worker(
         if session.stopped.load(Ordering::Relaxed) {
             return;
         }
-        let mut result = RunningServer::start_with_access(
+        let mut result = RunningServer::start_with_system_trust(
             &options,
             authentication.clone(),
             host_ca_der.as_deref(),
@@ -424,7 +424,7 @@ fn start_worker(
             && !session.stopped.load(Ordering::Relaxed)
         {
             options.port = 0;
-            result = RunningServer::start_with_access(
+            result = RunningServer::start_with_system_trust(
                 &options,
                 authentication,
                 host_ca_der.as_deref(),

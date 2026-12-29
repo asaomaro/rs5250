@@ -715,7 +715,7 @@ fn mcp_stdio_host_services_tls_fail_closed_and_secrecy() {
     let mut stdout = BufReader::new(child.stdout.take().unwrap());
     let creds = json!({ "user": "USER", "password": SYNTHETIC_PASS });
 
-    // 1. TLS without --host-ca-der must fail closed (CONFLICT), no plaintext fallback.
+    // 1. TLS without --host-ca-der uses OS roots and fails closed on unreachable/untrusted peer, no plaintext fallback.
     let tls_err = call_tool(
         &mut stdin,
         &mut stdout,
@@ -727,8 +727,11 @@ fn mcp_stdio_host_services_tls_fail_closed_and_secrecy() {
         }),
     );
     assert_eq!(tls_err["isError"], true);
-    assert_eq!(
-        tls_err["structuredContent"]["code"], "CONFLICT",
+    let err_code = tls_err["structuredContent"]["code"]
+        .as_str()
+        .or_else(|| tls_err["structuredContent"]["error"]["code"].as_str());
+    assert!(
+        matches!(err_code, Some("CONFLICT" | "HOST_ERROR")),
         "unexpected tls_err: {tls_err:?}"
     );
 
