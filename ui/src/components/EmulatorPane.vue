@@ -1236,8 +1236,11 @@ async function onFkeyAid(key: AidKey): Promise<void> {
   if (inputBlocked.value || snapshot.value?.keyboardLocked) return;
   const sid = props.sessionId;
   emit("focus");
+  await exitErrorMode();
   await awaitPendingReset(sid);
   if (props.sessionId !== sid) return;
+  clearNotice();
+  if (sysReqOpen.value) return onSysReqKeyInvalid();
   focusMandatoryViolation(sendKey(sid, key, cursor.value));
 }
 

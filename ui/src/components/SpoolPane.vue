@@ -183,7 +183,7 @@ const COLUMNS = [
   "ユーザーデータ"
 ] as const;
 
-async function load(): Promise<void> {
+async function load(preserveNotice?: unknown): Promise<void> {
   if (!props.system) {
     error.value = MSG_SYSTEM_GONE;
     return;
@@ -212,7 +212,7 @@ async function load(): Promise<void> {
   contentError.value = "";
   waitingMsg.value = undefined;
   msgReply.value = "";
-  msgNotice.value = "";
+  if (preserveNotice !== true) msgNotice.value = "";
   spoolAttrs.value = undefined;
   clearColWidths();
   const seq = ++listSeq;
@@ -478,7 +478,7 @@ async function answerWaitingMessage(): Promise<void> {
       waitingMsg.value = undefined;
       msgReply.value = "";
       msgNotice.value = "応答を送信しました";
-      void load();
+      void load(true);
     } catch (e) {
       if (seq !== contentSeq || isHostApiCancelled(e)) return;
       contentError.value = e instanceof Error ? e.message : `メッセージへの応答に失敗しました: ${String(e)}`;
@@ -673,6 +673,7 @@ onMounted(() => {
     </header>
 
     <LoadingBar v-if="slowLoading" label="取得しています…" />
+    <p v-if="msgNotice" class="muted">{{ msgNotice }}</p>
     <p v-if="error" class="error">{{ error }}</p>
     <!-- 打ち切りは黙って隠さない。全件見たと誤解させないため必ず断る -->
     <p v-if="truncated" class="truncated">
@@ -782,7 +783,6 @@ onMounted(() => {
           <button :disabled="contentLoading || !msgReply.trim()" @click="answerWaitingMessage">応答</button>
         </div>
       </div>
-      <p v-if="msgNotice" class="muted">{{ msgNotice }}</p>
       <p v-if="contentError" class="error">{{ contentError }}</p>
       <pre v-else-if="contentLoading" class="muted">読み込んでいます…</pre>
       <iframe
