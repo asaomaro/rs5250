@@ -1327,11 +1327,12 @@ export class NativeHostApi {
   async explainSql(
     systemRef: string,
     credentials: HostCredentialsInput,
-    query: { sql: string; max_rows?: number },
+    query: { sql: string; mode?: "run" | "no-rows"; max_rows?: number },
     signal?: AbortSignal
   ): Promise<HostSqlExplainResponse> {
     const target = parseHostTarget(systemRef);
     const body: Record<string, unknown> = { ...target, credentials, sql: query.sql };
+    if (query.mode !== undefined) body.mode = query.mode;
     if (query.max_rows !== undefined) body.max_rows = query.max_rows;
     return this.post("/api/host/sql/explain", body, signal);
   }
