@@ -127,4 +127,80 @@ describe('native terminal request ownership', () => {
     expect(sent).toEqual([{version: 'vt-9', type: 'text'}, {version: '8', type: 'resize'}]);
     await client.close();
   });
+
+  it('uses WebSocket for push/input, treats in-flight pushed snapshots as input origin, guards version rollback, and answers ping', async () => {
+    const sentFrames: string[] = [];
+    let activeWs: FakeWebSocket | undefined;
+    class FakeWebSocket {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSING = 2;
+      static readonly CLOSED = 3;
+      readyState = FakeWebSocket.OPEN;
+      onmessage: ((ev: MessageEvent) => void) | null = null;
+      onclose: (() => void) | null = null;
+      constructor(public readonly url: string) { activeWs = this; }
+      send(data: string): void { sentFrames.push(data); }
+      close(): void { this.readyState = FakeWebSocket.CLOSED; }
+      emitMessage(payload: unknown): void {
+        this.onmessage?.({data: JSON.stringify(payload)} as MessageEvent);
+      }
+    }
+
+    const origWs = globalThis.WebSocket;
+    const origLoc = globalThis.location;
+    const origFetch = globalThis.fetch;
+    (globalThis as unknown as {WebSocket: typeof FakeWebSocket}).WebSocket = FakeWebSocket;
+    (globalThis as unknown as {location: {protocol: string; host: string}}).location = {protocol: 'http:', host: '127.0.0.1:18525'};
+    (globalThis as unknown as {fetch: typeof fetch}).fetch = (async (_url, init) => {
+      if (init?.method === 'POST') return json({handle});
+      return new Response(null, {status: 204});
+    }) as typeof fetch;
+
+    try {
+      const seen: {version: string; origin: 'host' | 'input'}[] = [];
+      const api = new NativeApi();
+      expect(api.supportsWebSocket).toBe(true);
+      const client = new NativeTerminalClient({
+        view: (view, origin) => seen.push({version: view.version, origin}),
+        ended: () => {},
+      }, api);
+
+      const connectPromise = client.connect('display', 'personal');
+      // Wait a microtask for POST /terminals + WebSocket creation
+      await new Promise(r => setTimeout(r, 0));
+      expect(activeWs?.url).toBe(`ws://127.0.0.1:18525/api/terminals/${handle}/ws`);
+      activeWs!.emitMessage({type: 'snapshot', etag: '"v7"', snapshot: page('7')});
+      const initial = await connectPromise;
+      expect(initial.version).toBe('7');
+
+      // Heartbeat ping -> pong
+      activeWs!.emitMessage({type: 'ping'});
+      expect(sentFrames).toContain('{"type":"pong"}');
+
+      // Start an input request over WebSocket; host pushes new snapshot ('8') BEFORE input_reply arrives.
+      const inputPromise = client.input('7', {type: 'aid', key: 'Enter'});
+      const req = JSON.parse(sentFrames[sentFrames.length - 1]!) as {type: string; id: number; version: string};
+      expect(req.type).toBe('input');
+      expect(req.version).toBe('7');
+
+      activeWs!.emitMessage({type: 'snapshot', etag: '"v8"', snapshot: page('8')});
+      // Late input_reply carries older version '7' -> must NOT roll back version '8'
+      activeWs!.emitMessage({type: 'input_reply', id: req.id, ok: true, reply: {outcome: 'accepted', next: page('7')}});
+      expect(await inputPromise).toBe('accepted');
+      expect(client.version).toBe('8');
+
+      // Unsolicited host push while idle MUST have origin === 'host'
+      activeWs!.emitMessage({type: 'snapshot', etag: '"v9"', snapshot: page('9')});
+      expect(seen).toEqual([
+        {version: '8', origin: 'input'},
+        {version: '9', origin: 'host'},
+      ]);
+      await client.close();
+    } finally {
+      (globalThis as unknown as {WebSocket: typeof WebSocket}).WebSocket = origWs;
+      (globalThis as unknown as {location: Location}).location = origLoc;
+      (globalThis as unknown as {fetch: typeof fetch}).fetch = origFetch;
+    }
+  });
 });
