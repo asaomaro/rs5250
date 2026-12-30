@@ -45,8 +45,8 @@ describe('native screen projection for the existing Vue component', () => {
     const bad = view(); bad.cell_kinds[0] = 'unknown';
     expect(() => nativeView(bad)).toThrow(NativeRequestError);
     const embedded = view(); embedded.cell_kinds[2] = 'attribute';
-    try { screenForVue('connection', nativeView(embedded)); throw new Error('expected refusal'); }
-    catch (error) { expect((error as NativeRequestError).code).toBe('UNSUPPORTED_VIEW'); }
+    const embeddedSnap = screenForVue('connection', nativeView(embedded));
+    expect(embeddedSnap.cells[0]![2]!.kind).toBe('attr');
   });
   it('projects native ENPTUI grid/window/selection/scrollbar and host error_message', () => {
     const native = view();
