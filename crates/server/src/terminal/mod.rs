@@ -306,6 +306,17 @@ impl Publication {
         }
     }
 
+    pub(crate) fn is_terminal(&self) -> bool {
+        matches!(self, Self::Closed | Self::Failed | Self::FailedWith(_))
+    }
+
+    pub(crate) fn into_snapshot_json(self) -> Result<(String, String), Error> {
+        let tag = self.tag();
+        let snapshot = self.into_snapshot()?;
+        let body = serde_json::to_string(&snapshot).map_err(|_| Error::Unavailable)?;
+        Ok((tag, body))
+    }
+
     fn into_snapshot(self) -> Result<Snapshot, Error> {
         Ok(match self {
             Self::Connecting => Snapshot::Connecting,

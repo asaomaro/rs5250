@@ -791,6 +791,10 @@ impl RegisteredTerminal {
         self.updates_seq.send_modify(|n| *n = n.wrapping_add(1));
     }
 
+    pub(crate) fn subscribe_updates(&self) -> watch::Receiver<u64> {
+        self.updates_seq.subscribe()
+    }
+
     /// Waits up to `max_wait` until the terminal's publication tag differs from `expected_tag`
     /// or the terminal reaches a terminal state (`Closed`/`Failed`), without holding locks or HTTP permits.
     pub(crate) async fn wait_for_change(&self, expected_tag: &str, max_wait: Duration) {
