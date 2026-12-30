@@ -4109,7 +4109,7 @@ function dbcsSelection(f: Field, el: HTMLInputElement): { text: string; ls: numb
       if (!isShiftMark(logical[li]!) && !isDeadMark(logical[li]!)) text += logical[li];
     }
   }
-  return ls < 0 ? undefined : { text, ls, le };
+  return ls < 0 ? undefined : { text: displayText(text), ls, le };
 }
 
 /** DBCS 欄のコピー: SO/SI（列ビューの半角スペース）を除いた純論理値をクリップボードへ。 */
@@ -4984,7 +4984,7 @@ function copyCharOf(cell: Cell, shift: string): string {
  */
 function copyViewOf(f: Field): string {
   if (f.hidden) return maskSafe(f, logicalValue(f));
-  if (f.dbcsType) {
+  if (isDbcsEdit(f)) {
     const resting = editFieldIndex !== f.index && props.edits.get(f.index) === undefined;
     const view = resting || recodeViewActive(f)
       ? restViewFromCells(f, () => SHIFT_MARK)

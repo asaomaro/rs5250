@@ -427,7 +427,9 @@ export class NativeTerminalClient {
       if (row.type === 'snapshot') {
         if (typeof row.etag === 'string' && row.etag.length > 0) this.etag = row.etag;
         try {
-          this.consume(row.snapshot, 'host');
+          // While an input/macro-step request is in flight, a pushed host snapshot is the
+          // response to that submission rather than an unsolicited host overwrite.
+          this.consume(row.snapshot, this.mutating ? 'input' : 'host');
           if (this.vtPausedForPoll) {
             this.vtPausedForPoll = false;
             this.flushVtQueue();
@@ -523,7 +525,7 @@ export class NativeTerminalClient {
       }
       try {
         const snapshot: unknown = JSON.parse(String(msg.data));
-        this.consume(snapshot, 'host');
+        this.consume(snapshot, this.mutating ? 'input' : 'host');
         if (this.vtPausedForPoll) {
           this.vtPausedForPoll = false;
           this.flushVtQueue();
