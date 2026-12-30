@@ -14,7 +14,11 @@ use crate::{
 use axum::{
     Extension, Router,
     body::{Body, to_bytes},
-    extract::{Path, Query, Request, State, rejection::{PathRejection, QueryRejection}},
+    extract::{
+        Path, Query, Request, State,
+        rejection::{PathRejection, QueryRejection},
+        ws::{Message, WebSocket, WebSocketUpgrade},
+    },
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{
         IntoResponse, Response,
@@ -59,6 +63,7 @@ pub(super) fn routes(api: Api) -> Router {
         .route("/terminals", get(list).post(start))
         .route("/terminals/{handle}", get(snapshot).delete(disconnect))
         .route("/terminals/{handle}/events", get(events))
+        .route("/terminals/{handle}/ws", get(ws_upgrade))
         .route("/terminals/{handle}/printer", get(associated_printer))
         .route("/terminals/{handle}/input", post(input))
         .route("/terminals/{handle}/macro-step", post(macro_step))
@@ -364,6 +369,284 @@ async fn events(
         HeaderValue::from_static("no"),
     );
     response
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum WsClientMessage {
+    Input {
+        id: u64,
+        version: String,
+        action: serde_json::Value,
+    },
+    MacroStep {
+        id: u64,
+        version: String,
+        aid: String,
+        cursor: u16,
+        #[serde(default)]
+        fields: Vec<MacroStepField>,
+    },
+    Pong,
+}
+
+fn ws_error_reply(id: u64, status: StatusCode, code: &str) -> String {
+    serde_json::json!({
+        "type": "input_reply",
+        "id": id,
+        "ok": false,
+        "status": status.as_u16(),
+        "code": code,
+    })
+    .to_string()
+}
+
+fn ws_registry_error(id: u64, error: RegistryError) -> String {
+    match error {
+        RegistryError::Access(access) => {
+            let api_err = ApiError::from(access);
+            let status = match api_err {
+                ApiError::Unauthorized => StatusCode::UNAUTHORIZED,
+                ApiError::Forbidden => StatusCode::FORBIDDEN,
+                _ => StatusCode::BAD_REQUEST,
+            };
+            ws_error_reply(id, status, "ACCESS_DENIED")
+        }
+        RegistryError::Terminal(err) => {
+            let (status, code) = match err {
+                terminal::Error::Invalid => (StatusCode::BAD_REQUEST, "INVALID_INPUT"),
+                terminal::Error::Missing => (StatusCode::NOT_FOUND, "NOT_FOUND"),
+                terminal::Error::Stale => (StatusCode::CONFLICT, "STALE_DISPLAY"),
+                terminal::Error::Busy => (StatusCode::CONFLICT, "BUSY"),
+                terminal::Error::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "UNAVAILABLE"),
+            };
+            ws_error_reply(id, status, code)
+        }
+    }
+}
+
+fn decode_ws_input(
+    protocol: DisplayProtocol,
+    version: String,
+    action: serde_json::Value,
+) -> Option<(String, SavedAction)> {
+    let raw = serde_json::json!({ "version": version, "action": action });
+    match protocol {
+        DisplayProtocol::Tn5250 => {
+            let command: InputCommand = serde_json::from_value(raw).ok()?;
+            Some((
+                command.version,
+                SavedAction::Tn5250(command.action.into_steps()?),
+            ))
+        }
+        DisplayProtocol::Tn3270 => {
+            let command: InputCommand<Tn3270Action> = serde_json::from_value(raw).ok()?;
+            Some((command.version, command.action.validated()?))
+        }
+        DisplayProtocol::Vt => {
+            let command: InputCommand<VtAction> = serde_json::from_value(raw).ok()?;
+            Some((command.version, command.action.validated()?))
+        }
+    }
+}
+
+/// Upgrades an authenticated terminal session to a bidirectional WebSocket for 0ms
+/// screen push and low-latency input/macro-step submission on a single connection.
+async fn ws_upgrade(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    handle: Handle,
+    ws: WebSocketUpgrade,
+) -> Response {
+    let (actor, entry) = match find(&api, access, handle) {
+        Ok(found) => found,
+        Err(error) => return error.into_response(),
+    };
+    if let Err(error) = entry.claim(&api.authority, &actor) {
+        return error.into_response();
+    }
+    ws.max_message_size(MAX_DRAFT_BODY)
+        .max_frame_size(MAX_DRAFT_BODY)
+        .on_upgrade(move |socket| handle_terminal_ws(api, actor, entry, socket))
+}
+
+async fn send_ws_snapshot(
+    socket: &mut WebSocket,
+    entry: &RegisteredTerminal,
+    last_tag: &mut Option<String>,
+) -> Option<bool> {
+    let publication = entry.publication().ok()??;
+    let is_terminal = publication.is_terminal();
+    let tag = publication.tag();
+    if last_tag.as_deref() != Some(tag.as_str()) {
+        let (etag, body) = publication.into_snapshot_json().ok()?;
+        *last_tag = Some(etag.clone());
+        let frame = format!(
+            "{{\"type\":\"snapshot\",\"etag\":{},\"snapshot\":{}}}",
+            serde_json::to_string(&etag).ok()?,
+            body
+        );
+        socket.send(Message::Text(frame.into())).await.ok()?;
+    }
+    Some(is_terminal)
+}
+
+async fn handle_terminal_ws(
+    api: Api,
+    actor: Principal,
+    entry: Arc<RegisteredTerminal>,
+    mut socket: WebSocket,
+) {
+    let mut updates = entry.subscribe_updates();
+    let _ = updates.borrow_and_update();
+    let mut last_tag: Option<String> = None;
+    let (reply_tx, mut reply_rx) = mpsc::channel::<String>(32);
+    let mut heartbeat = tokio::time::interval(Duration::from_secs(25));
+    heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    heartbeat.tick().await;
+
+    match send_ws_snapshot(&mut socket, &entry, &mut last_tag).await {
+        Some(true) | None => {
+            let _ = socket.send(Message::Close(None)).await;
+            return;
+        }
+        Some(false) => {}
+    }
+
+    loop {
+        tokio::select! {
+            biased;
+            changed = updates.changed() => {
+                if changed.is_err() || api.authority.admit(&actor, Some(entry.creator())).is_err() {
+                    break;
+                }
+                match send_ws_snapshot(&mut socket, &entry, &mut last_tag).await {
+                    Some(true) | None => break,
+                    Some(false) => {}
+                }
+            }
+            Some(reply) = reply_rx.recv() => {
+                if socket.send(Message::Text(reply.into())).await.is_err() {
+                    break;
+                }
+            }
+            _ = heartbeat.tick() => {
+                if api.authority.admit(&actor, Some(entry.creator())).is_err() {
+                    break;
+                }
+                if socket.send(Message::Text("{\"type\":\"ping\"}".into())).await.is_err() {
+                    break;
+                }
+            }
+            incoming = socket.recv() => {
+                match incoming {
+                    Some(Ok(Message::Text(text))) => {
+                        if api.authority.admit(&actor, Some(entry.creator())).is_err() {
+                            break;
+                        }
+                        let Ok(message) = serde_json::from_str::<WsClientMessage>(&text) else {
+                            continue;
+                        };
+                        match message {
+                            WsClientMessage::Pong => {}
+                            WsClientMessage::Input { id, version, action } => {
+                                let Some((version, action)) = decode_ws_input(entry.protocol(), version, action) else {
+                                    let _ = reply_tx.try_send(ws_error_reply(id, StatusCode::BAD_REQUEST, "INVALID_INPUT"));
+                                    continue;
+                                };
+                                match entry.enqueue(&api.authority, actor.clone(), &version, action) {
+                                    Ok(pending) => {
+                                        let tx = reply_tx.clone();
+                                        tokio::spawn(async move {
+                                            let payload = match pending.await {
+                                                Ok(mutation) => serde_json::json!({
+                                                    "type": "input_reply",
+                                                    "id": id,
+                                                    "ok": true,
+                                                    "reply": mutation,
+                                                })
+                                                .to_string(),
+                                                Err(_) => ws_error_reply(id, StatusCode::SERVICE_UNAVAILABLE, "UNAVAILABLE"),
+                                            };
+                                            let _ = tx.send(payload).await;
+                                        });
+                                    }
+                                    Err(error) => {
+                                        let _ = reply_tx.try_send(ws_registry_error(id, error));
+                                    }
+                                }
+                            }
+                            WsClientMessage::MacroStep { id, version, aid, cursor, fields } => {
+                                if entry.protocol() != DisplayProtocol::Tn5250 || fields.len() > 128 {
+                                    let _ = reply_tx.try_send(ws_error_reply(id, StatusCode::BAD_REQUEST, "INVALID_INPUT"));
+                                    continue;
+                                }
+                                let api = api.clone();
+                                let actor = actor.clone();
+                                let entry = entry.clone();
+                                let tx = reply_tx.clone();
+                                tokio::spawn(async move {
+                                    let mut drafts = Vec::with_capacity(fields.len());
+                                    let mut secret_specs = Vec::new();
+                                    let mut secret_requests = Vec::new();
+                                    for item in fields {
+                                        match item {
+                                            MacroStepField::Draft(field) => drafts.push(field),
+                                            MacroStepField::Secret(secret) => {
+                                                secret_specs.push((secret.start, secret.length));
+                                                secret_requests.push((secret.macro_id, secret.step, secret.field));
+                                            }
+                                        }
+                                    }
+                                    let secret_values = match macros::resolve_secret_values(&api, &actor, secret_requests).await {
+                                        Ok(values) => values,
+                                        Err(_) => {
+                                            let _ = tx.send(ws_error_reply(id, StatusCode::BAD_REQUEST, "REQUEST_FAILED")).await;
+                                            return;
+                                        }
+                                    };
+                                    for ((start, length), value) in secret_specs.into_iter().zip(secret_values.into_iter()) {
+                                        let Some(field) = secret_draft_field(start, length, value.as_str()) else {
+                                            let _ = tx.send(ws_error_reply(id, StatusCode::BAD_REQUEST, "INVALID_INPUT")).await;
+                                            return;
+                                        };
+                                        drafts.push(field);
+                                    }
+                                    let Some(action) = commit_draft_steps(drafts, cursor, aid) else {
+                                        let _ = tx.send(ws_error_reply(id, StatusCode::BAD_REQUEST, "INVALID_INPUT")).await;
+                                        return;
+                                    };
+                                    let payload = match entry.enqueue(&api.authority, actor, &version, action) {
+                                        Ok(pending) => match pending.await {
+                                            Ok(mutation) => serde_json::json!({
+                                                "type": "input_reply",
+                                                "id": id,
+                                                "ok": true,
+                                                "reply": mutation,
+                                            })
+                                            .to_string(),
+                                            Err(_) => ws_error_reply(id, StatusCode::SERVICE_UNAVAILABLE, "UNAVAILABLE"),
+                                        },
+                                        Err(error) => ws_registry_error(id, error),
+                                    };
+                                    let _ = tx.send(payload).await;
+                                });
+                            }
+                        }
+                    }
+                    Some(Ok(Message::Ping(payload))) => {
+                        if socket.send(Message::Pong(payload)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Some(Ok(Message::Pong(_))) => {}
+                    Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                    Some(Ok(Message::Binary(_))) => {}
+                }
+            }
+        }
+    }
+    let _ = socket.send(Message::Close(None)).await;
 }
 
 async fn input(

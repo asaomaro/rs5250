@@ -17,6 +17,9 @@ export class NativeTerminalClient {
   readonly kind = 'native' as const;
   private readonly lifetime = new AbortController();
   private reading: AbortController | undefined;
+  private ws: WebSocket | undefined;
+  private wsSeq = 0;
+  private readonly wsPending = new Map<number, {resolve: (reply: Record<string, unknown>) => void; reject: (error: unknown) => void; timer: ReturnType<typeof setTimeout>}>();
   private eventSource: EventSource | undefined;
   private connectWaiter: {
     resolve: (payload: NativeDisplayPayload) => void;
@@ -68,6 +71,9 @@ export class NativeTerminalClient {
         throw new NativeRequestError(0, 'CLOSED');
       }
       this.handle = handle;
+      if (this.api.supportsWebSocket) {
+        return await this.connectViaWebSocket(handle, epoch);
+      }
       if (this.api.supportsEvents) {
         return await this.connectViaEvents(handle, epoch);
       }
@@ -116,7 +122,9 @@ export class NativeTerminalClient {
     const epoch = ++this.epoch;
     let triggerImmediatePoll = false;
     try {
-      const reply = await this.api.input(this.handle, version, action, this.lifetime.signal);
+      const reply = this.hasOpenWebSocket()
+        ? await this.sendWsRequest({type: 'input', version, action})
+        : await this.api.input(this.handle, version, action, this.lifetime.signal);
       if (!this.active(epoch)) throw new NativeRequestError(0, 'CLOSED');
       const outcome = reply.outcome;
       if (typeof outcome !== 'string' || !['accepted', 'rejected', 'ignored', 'stale', 'interrupted'].includes(outcome)) throw new NativeRequestError(0, 'INVALID_REPLY');
@@ -162,11 +170,11 @@ export class NativeTerminalClient {
       throw error;
     } finally {
       this.mutating = false;
-      if (triggerImmediatePoll && this.phase === 'open' && !this.eventSource) {
+      if (triggerImmediatePoll && this.phase === 'open' && !this.hasLivePush()) {
         void this.read();
       } else {
         this.flushVtQueue();
-        if (!this.eventSource) this.schedule(0);
+        if (!this.hasLivePush()) this.schedule(0);
       }
     }
   }
@@ -198,7 +206,9 @@ export class NativeTerminalClient {
     this.cancelRead();
     const epoch = ++this.epoch;
     try {
-      const reply = await this.api.macroStep(this.handle, {version, aid, cursor, fields}, this.lifetime.signal);
+      const reply = this.hasOpenWebSocket()
+        ? await this.sendWsRequest({type: 'macro_step', version, aid, cursor, fields})
+        : await this.api.macroStep(this.handle, {version, aid, cursor, fields}, this.lifetime.signal);
       if (!this.active(epoch)) throw new NativeRequestError(0, 'CLOSED');
       const outcome = reply.outcome;
       if (typeof outcome !== 'string' || !['accepted', 'rejected', 'ignored', 'stale', 'interrupted'].includes(outcome)) {
@@ -225,7 +235,7 @@ export class NativeTerminalClient {
       throw error;
     } finally {
       this.mutating = false;
-      if (!this.eventSource) this.schedule(0);
+      if (!this.hasLivePush()) this.schedule(0);
     }
   }
 
@@ -235,6 +245,7 @@ export class NativeTerminalClient {
     this.phase = 'closed';
     this.epoch++;
     this.vtPausedForPoll = false;
+    this.stopWebSocket();
     this.stopEventStream();
     this.cancelRead();
     this.lifetime.abort();
@@ -330,6 +341,169 @@ export class NativeTerminalClient {
     return payload;
   }
 
+  private hasLivePush(): boolean {
+    return this.ws !== undefined || this.eventSource !== undefined;
+  }
+
+  private hasOpenWebSocket(): boolean {
+    return this.ws !== undefined && this.ws.readyState === WebSocket.OPEN;
+  }
+
+  private rejectWsPending(error: unknown): void {
+    for (const [id, entry] of this.wsPending) {
+      clearTimeout(entry.timer);
+      this.wsPending.delete(id);
+      entry.reject(error);
+    }
+  }
+
+  private stopWebSocket(): void {
+    const ws = this.ws;
+    this.ws = undefined;
+    this.rejectWsPending(new NativeRequestError(0, 'CLOSED'));
+    if (ws) {
+      try { ws.close(1000); } catch { /* ignore */ }
+    }
+  }
+
+  private sendWsRequest(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      return Promise.reject(new NativeRequestError(0, 'UNAVAILABLE'));
+    }
+    const id = ++this.wsSeq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (this.wsPending.delete(id)) {
+          reject(new NativeRequestError(0, 'TIMEOUT'));
+        }
+      }, 10000);
+      this.wsPending.set(id, {resolve, reject, timer});
+      try {
+        ws.send(JSON.stringify({...payload, id}));
+      } catch (error) {
+        clearTimeout(timer);
+        this.wsPending.delete(id);
+        reject(error);
+      }
+    });
+  }
+
+  private startWebSocket(handle: string): void {
+    this.stopWebSocket();
+    const ws = new WebSocket(this.api.wsUrl(handle));
+    this.ws = ws;
+    ws.onmessage = (ev: MessageEvent) => {
+      if (this.phase === 'closed' || this.ws !== ws) return;
+      let msg: unknown;
+      try {
+        msg = JSON.parse(String(ev.data));
+      } catch {
+        return;
+      }
+      if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
+      const row = msg as Record<string, unknown>;
+      if (row.type === 'ping') {
+        if (ws.readyState === WebSocket.OPEN) {
+          try { ws.send('{"type":"pong"}'); } catch { /* ignore */ }
+        }
+        return;
+      }
+      if (row.type === 'input_reply') {
+        const id = typeof row.id === 'number' ? row.id : -1;
+        const pending = this.wsPending.get(id);
+        if (!pending) return;
+        clearTimeout(pending.timer);
+        this.wsPending.delete(id);
+        if (row.ok === true && row.reply && typeof row.reply === 'object' && !Array.isArray(row.reply)) {
+          pending.resolve(row.reply as Record<string, unknown>);
+        } else {
+          const status = typeof row.status === 'number' ? row.status : 503;
+          const code = typeof row.code === 'string' ? row.code : 'REQUEST_FAILED';
+          pending.reject(new NativeRequestError(status, code));
+        }
+        return;
+      }
+      if (row.type === 'snapshot') {
+        if (typeof row.etag === 'string' && row.etag.length > 0) this.etag = row.etag;
+        try {
+          this.consume(row.snapshot, 'host');
+          if (this.vtPausedForPoll) {
+            this.vtPausedForPoll = false;
+            this.flushVtQueue();
+          }
+        } catch (error) {
+          if (error instanceof NativeRequestError && error.code === 'CONNECTION_ENDED') return;
+          if (this.ws === ws) {
+            this.stopWebSocket();
+            if (this.connectWaiter) {
+              const waiter = this.connectWaiter;
+              this.connectWaiter = undefined;
+              waiter.reject(error);
+            } else {
+              this.events.ended('unavailable');
+              void this.close().catch(() => {});
+            }
+          }
+        }
+      }
+    };
+    ws.onclose = () => {
+      if (this.ws !== ws) return;
+      this.ws = undefined;
+      this.rejectWsPending(new NativeRequestError(0, 'UNAVAILABLE'));
+      if (this.phase === 'closed') return;
+      if (this.connectWaiter) {
+        const waiter = this.connectWaiter;
+        this.connectWaiter = undefined;
+        waiter.reject(new NativeRequestError(0, 'UNAVAILABLE'));
+      } else if (this.phase === 'open') {
+        // Fall back to SSE / polling to check whether the session is still alive on the server.
+        if (this.api.supportsEvents && this.handle) {
+          this.startEventStream(this.handle);
+        } else {
+          this.schedule(0);
+        }
+      }
+    };
+  }
+
+  private connectViaWebSocket(handle: string, epoch: number): Promise<NativeDisplayPayload> {
+    return new Promise<NativeDisplayPayload>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        if (this.connectWaiter) {
+          this.connectWaiter = undefined;
+          reject(new NativeRequestError(0, 'CONNECT_TIMEOUT'));
+        }
+      }, 30000);
+      const onAbort = () => {
+        clearTimeout(timeout);
+        if (this.connectWaiter) {
+          this.connectWaiter = undefined;
+          reject(new NativeRequestError(0, 'CLOSED'));
+        }
+      };
+      this.lifetime.signal.addEventListener('abort', onAbort, {once: true});
+      this.connectWaiter = {
+        resolve: (payload) => {
+          clearTimeout(timeout);
+          this.lifetime.signal.removeEventListener('abort', onAbort);
+          if (!this.active(epoch)) {
+            reject(new NativeRequestError(0, 'CLOSED'));
+            return;
+          }
+          resolve(payload);
+        },
+        reject: (error) => {
+          clearTimeout(timeout);
+          this.lifetime.signal.removeEventListener('abort', onAbort);
+          reject(error);
+        },
+      };
+      this.startWebSocket(handle);
+    });
+  }
+
   private stopEventStream(): void {
     if (this.eventSource) {
       this.eventSource.close();
@@ -422,7 +596,7 @@ export class NativeTerminalClient {
   }
 
   private schedule(delayMs = 0): void {
-    if (this.phase !== 'open' || this.mutating || this.eventSource || this.timer !== undefined) return;
+    if (this.phase !== 'open' || this.mutating || this.hasLivePush() || this.timer !== undefined) return;
     this.timer = setTimeout(() => { this.timer = undefined; void this.read(); }, delayMs);
   }
   private async read(): Promise<void> {

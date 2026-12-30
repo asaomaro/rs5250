@@ -272,12 +272,20 @@ function session(value: unknown): NativeSession {
 /** Each operation owns a bounded request; aborts never trigger a second host operation. */
 export class NativeApi {
   readonly supportsEvents: boolean;
+  readonly supportsWebSocket: boolean;
   constructor(private readonly transport?: typeof fetch) {
     this.supportsEvents = transport === undefined && typeof EventSource === 'function';
+    this.supportsWebSocket = transport === undefined && typeof WebSocket === 'function' && typeof location !== 'undefined' && typeof location.host === 'string' && location.host.length > 0;
   }
 
   eventsUrl(connection: string): string {
     return '/api/terminals/' + handle(connection) + '/events';
+  }
+
+  wsUrl(connection: string): string {
+    const scheme = typeof location !== 'undefined' && location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = typeof location !== 'undefined' ? location.host : '';
+    return `${scheme}//${host}/api/terminals/${handle(connection)}/ws`;
   }
 
   private async perform(method: string, path: string, body?: unknown, signal?: AbortSignal, extra?: {headers?: Record<string, string>; keepalive?: boolean; timeoutMs?: number}): Promise<Response> {
