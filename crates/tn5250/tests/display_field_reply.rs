@@ -96,31 +96,35 @@ fn immediate_latches_control_real_record_count() {
         assert_eq!(replies(&a.effects).len(), expected);
     }
 }
-/// Unsupported metadata after an earlier reply causes the entire uncommitted result/latch/state to roll back.
+/// Unknown/unimplemented FCWs (such as 0x80 Field Resequencing and 0x84 used by SEU) are consumed safely,
+/// while an unsupported command after an earlier reply still rolls back the entire uncommitted transaction.
 #[test]
-fn later_unsupported_fcw_discards_uncommitted_reply_and_latch() {
+fn later_unsupported_command_discards_uncommitted_reply_and_latch() {
     for (fcw, operand) in [(0x80, 0), (0x84, 0)] {
         let mut s = state();
-        let before = s
-            .screen(&ScreenLimits::default())
-            .unwrap()
-            .text(&ScreenLimits::default())
-            .unwrap();
-        let result = s.apply_record(&record(
+        s.apply_record(&record(
             2,
             &[4, 0x72, 4, 17, 0, 0, 29, 64, 0, fcw, operand, 32, 0, 4],
-        ));
-        assert!(matches!(result, Err(DisplayError::UnsupportedFeature(_))));
-        assert_eq!(
-            s.screen(&ScreenLimits::default())
-                .unwrap()
-                .text(&ScreenLimits::default())
-                .unwrap(),
-            before
-        );
-        let a = s.apply_record(&record(2, &[4, 0x72])).unwrap();
-        assert_eq!(replies(&a.effects).len(), 1);
+        ))
+        .unwrap();
     }
+    let mut s = state();
+    let before = s
+        .screen(&ScreenLimits::default())
+        .unwrap()
+        .text(&ScreenLimits::default())
+        .unwrap();
+    let result = s.apply_record(&record(2, &[4, 0x72, 4, 0xff]));
+    assert!(matches!(result, Err(DisplayError::UnsupportedFeature(_))));
+    assert_eq!(
+        s.screen(&ScreenLimits::default())
+            .unwrap()
+            .text(&ScreenLimits::default())
+            .unwrap(),
+        before
+    );
+    let a = s.apply_record(&record(2, &[4, 0x72])).unwrap();
+    assert_eq!(replies(&a.effects).len(), 1);
 }
 /// Logical payload and header FF stay unescaped; the Telnet owner is still the only escape/EOR writer.
 #[test]

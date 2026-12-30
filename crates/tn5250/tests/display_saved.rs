@@ -233,17 +233,20 @@ fn query_variants_and_defined_no_reply_controls_are_distinct() {
         assert_eq!(actual, expected.into_iter().collect::<Vec<_>>());
         assert!(!a.effects.iter().any(|e| matches!(e, Effect::SendRecord(_))));
     }
-    for query in [
-        vec![0, 4, 0xd9, 0x70],
-        vec![0, 4, 0xd9, 0x73],
-        vec![0, 4, 0xda, 0x71],
-    ] {
+    // Truncated D9/70 query still fails; unknown complete WSF classes/subtypes are ignored cleanly.
+    {
         let mut s = state(DisplayLimits::default());
         let before = text(&s);
-        let mut body = vec![4, 0xf3];
-        body.extend(query);
+        let body = vec![4, 0xf3, 0, 4, 0xd9, 0x70];
         assert!(s.apply_record(&record(2, &body)).is_err());
         assert_eq!(text(&s), before);
+    }
+    for query in [vec![0, 4, 0xd9, 0x73], vec![0, 4, 0xda, 0x71]] {
+        let mut s = state(DisplayLimits::default());
+        let mut body = vec![4, 0xf3];
+        body.extend(query);
+        let a = s.apply_record(&record(2, &body)).unwrap();
+        assert!(!a.effects.iter().any(|e| matches!(e, Effect::QueryRequest(_))));
     }
 }
 

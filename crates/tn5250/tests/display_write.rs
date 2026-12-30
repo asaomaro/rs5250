@@ -114,18 +114,15 @@ fn fcw_metadata_and_stage_boundaries_are_explicit() {
         .unwrap();
     assert_eq!(a.screen.fields()[0].unicode, None);
     assert_eq!(a.screen.fields()[0].max_return_bytes, Some(8));
-    let unsupported: Vec<Vec<u8>> = vec![
+    // SEU/IBM i emits WEA (e.g. color/attr), FCW 0x80 (Field Resequencing), and SOH flags;
+    // all must be consumed safely without terminating the session.
+    let seu_compat: Vec<Vec<u8>> = vec![
         vec![4, 17, 0, 0, 18, 6, 129],
         vec![4, 17, 0, 0, 29, 64, 0, 128, 0, 32, 0, 4],
         vec![4, 17, 0, 0, 1, 1, 128],
     ];
-    for body in unsupported {
-        let before = text(&s);
-        assert!(matches!(
-            s.apply_record(&record(&body)),
-            Err(DisplayError::UnsupportedFeature(_))
-        ));
-        assert_eq!(text(&s), before);
+    for body in seu_compat {
+        s.apply_record(&record(&body)).unwrap();
     }
     let mut s = DisplayState::new(
         DisplayConfig {
@@ -179,7 +176,6 @@ fn refused_records_preserve_source_state_and_do_not_return_partial_screen() {
         vec![4, 17, 0, 0, 17, 0, 1],
         vec![4, 17, 0, 0, 17, 1, 0],
         vec![4, 17, 0, 0, 17, 1, 0, 193],
-        vec![4, 17, 0, 0, 17, 1, 2, 2, 1, 1, 193],
     ] {
         assert!(matches!(
             s.apply_record(&record(&body)),
@@ -187,15 +183,15 @@ fn refused_records_preserve_source_state_and_do_not_return_partial_screen() {
         ));
         assert_eq!(text(&s), before);
     }
+    // RA wrapping past screen end is valid in 5250.
+    s.apply_record(&record(&[4, 17, 0, 0, 17, 1, 2, 2, 1, 1, 193]))
+        .unwrap();
     let opts = RecordOptions {
         flag2: 128,
         ..Default::default()
     };
-    assert!(matches!(
-        s.apply_record(&build_record(2, &[4, 17, 0, 0], opts).unwrap()),
-        Err(DisplayError::UnsupportedFeature(_))
-    ));
-    assert_eq!(text(&s), before);
+    s.apply_record(&build_record(2, &[4, 17, 0, 0], opts).unwrap())
+        .unwrap();
 }
 
 /// Input, command, FCW, field and shared Work limits reject before committing a new screen.

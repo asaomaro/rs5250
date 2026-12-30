@@ -2,7 +2,7 @@
 //! Retained fields can preserve an old length; new metadata is not reapplied to a reused definition.
 use super::{
     commands::Reader,
-    error::{DisplayError, DisplayResource as D, UnsupportedFeature},
+    error::{DisplayError, DisplayResource as D},
     frame::{Frame, FrameField, PhysicalCell},
     limits::{DisplayLimits, Ledger},
 };
@@ -54,18 +54,21 @@ pub(super) fn start_field(
                             0x20 => DbcsType::Pure,
                             0x40 => DbcsType::Either,
                             0x80 => DbcsType::Open,
-                            _ => {
-                                return Err(DisplayError::UnsupportedFeature(
-                                    UnsupportedFeature::FieldControl,
-                                ));
-                            }
+                            _ => DbcsType::None,
                         }
                     } else {
                         DbcsType::None
                     };
                 }
-                0x86 if low == 0x80 => word_wrap = true,
-                0x86 => continuation = Some(low),
+                0x86 => {
+                    if low & 0x80 != 0 {
+                        word_wrap = true;
+                    }
+                    let cont = low & 0x7f;
+                    if cont != 0 {
+                        continuation = Some(cont);
+                    }
+                }
                 0x88 => {
                     progress = if low == 0 {
                         Progression::Sequential
@@ -88,18 +91,13 @@ pub(super) fn start_field(
                     self_check = match low {
                         0x40 => Some(SelfCheck::Mod11),
                         0xa0 => Some(SelfCheck::Mod10),
-                        _ => {
-                            return Err(DisplayError::UnsupportedFeature(
-                                UnsupportedFeature::FieldControl,
-                            ));
-                        }
+                        _ => None,
                     }
                 }
-                _ => {
-                    return Err(DisplayError::UnsupportedFeature(
-                        UnsupportedFeature::FieldControl,
-                    ));
-                }
+                // IBM i (e.g. SEU) emits FCWs such as 0x80 (Field Resequencing), 0x81, 0x84, 0x85.
+                // Match ACS/TS behavior: consume and ignore unimplemented 2-byte FCWs instead of
+                // terminating the session.
+                _ => {}
             }
         }
     }

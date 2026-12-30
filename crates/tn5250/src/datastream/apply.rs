@@ -282,42 +282,37 @@ impl Run<'_> {
                     return Err(DisplayError::InvalidOrder { offset: at });
                 }
                 let data = reader.bytes(length - 2, self.ledger)?;
-                if data[0] != 0xd9 {
-                    return Err(DisplayError::UnsupportedFeature(
-                        UnsupportedFeature::Command,
-                    ));
-                }
                 use super::effects::QueryKind;
-                let query = match data[1] {
-                    0x70 => {
-                        let mode = *data.get(2).ok_or(DisplayError::Truncated { offset: at })?;
-                        if mode == 0 {
-                            Some(QueryKind::DeviceCapabilities)
-                        } else {
-                            None
-                        }
-                    }
-                    0x71 => None,
-                    0x72 => {
-                        if length == 6 {
-                            if data[2] & 0x80 != 0 {
-                                // ACS DS5250::processWSF rejects a reply-shaped query with sense.
-                                self.effects.defer_sense(0x1005_0112);
-                                None
-                            } else if data[2] & 0x40 != 0 && data[3] == 0 {
-                                Some(QueryKind::Unicode)
+                let query = if data[0] != 0xd9 {
+                    None
+                } else {
+                    match data[1] {
+                        0x70 => {
+                            let mode = *data.get(2).ok_or(DisplayError::Truncated { offset: at })?;
+                            if mode == 0 {
+                                Some(QueryKind::DeviceCapabilities)
                             } else {
-                                Some(QueryKind::CharsetSummary)
+                                None
                             }
-                        } else {
-                            // DS5250 query72 only replies for length six; other complete lengths still clear READ (F55).
-                            None
                         }
-                    }
-                    _ => {
-                        return Err(DisplayError::UnsupportedFeature(
-                            UnsupportedFeature::Command,
-                        ));
+                        0x71 => None,
+                        0x72 => {
+                            if length == 6 {
+                                if data[2] & 0x80 != 0 {
+                                    // ACS DS5250::processWSF rejects a reply-shaped query with sense.
+                                    self.effects.defer_sense(0x1005_0112);
+                                    None
+                                } else if data[2] & 0x40 != 0 && data[3] == 0 {
+                                    Some(QueryKind::Unicode)
+                                } else {
+                                    Some(QueryKind::CharsetSummary)
+                                }
+                            } else {
+                                // DS5250 query72 only replies for length six; other complete lengths still clear READ (F55).
+                                None
+                            }
+                        }
+                        _ => None,
                     }
                 };
                 self.frame.controls.pending_read = 0;
@@ -425,16 +420,6 @@ impl DisplayState {
         }
         self.limits.check(D::InputBytes, record.len())?;
         let parsed = gds::parse_record_core(record).map_err(|_| DisplayError::MalformedRecord)?;
-        if parsed.flag2 != 0 || parsed.reserved.iter().any(|&b| b != 0) {
-            return Err(DisplayError::UnsupportedFeature(
-                UnsupportedFeature::RecordHeader,
-            ));
-        }
-        if parsed.raw_flag1 & !0x18 != 0 {
-            return Err(DisplayError::UnsupportedFeature(
-                UnsupportedFeature::RecordHeader,
-            ));
-        }
         let Transaction {
             mut frame,
             mut aux,
@@ -934,9 +919,9 @@ mod tests {
         for row in data["cases"].as_array().unwrap() {
             let id = row["id"].as_str().unwrap();
             let expected = match id {
-                "soh_len_5" | "soh_len_6" => Some("unsupported"),
-                "sba_zero_then_text" | "sba_zero_end" | "ea_double" => Some("address"),
-                "ea_1" | "ea_2" | "ea_5" => Some("order"),
+                "sba_zero_then_text" | "sba_zero_end" => Some("address"),
+                "ea_5" => Some("order"),
+                "soh_len_5" | "soh_len_6" | "ea_1" | "ea_2" | "ea_double" => Some("compat_ok"),
                 _ => None,
             };
             if let Some(kind) = expected {
@@ -957,22 +942,27 @@ mod tests {
                 let result =
                     state.apply_record(&build_record(2, &input, RecordOptions::default()).unwrap());
                 match kind {
-                    "unsupported" => {
-                        assert!(matches!(result, Err(DisplayError::UnsupportedFeature(_))))
+                    "compat_ok" => {
+                        result.unwrap();
+                        ok += 1;
                     }
                     "address" => {
-                        assert!(matches!(result, Err(DisplayError::InvalidAddress { .. })))
+                        assert!(matches!(result, Err(DisplayError::InvalidAddress { .. })));
+                        assert!(state.frame.cells.iter().all(|c| c.host == 0));
+                        refused += 1;
                     }
-                    _ => assert!(matches!(result, Err(DisplayError::InvalidOrder { .. }))),
+                    _ => {
+                        assert!(matches!(result, Err(DisplayError::InvalidOrder { .. })));
+                        assert!(state.frame.cells.iter().all(|c| c.host == 0));
+                        refused += 1;
+                    }
                 }
-                assert!(state.frame.cells.iter().all(|c| c.host == 0));
-                refused += 1;
             } else {
                 check_case(row);
                 ok += 1;
             }
         }
-        assert_eq!((ok, refused), (13, 8));
+        assert_eq!((ok, refused), (18, 3));
     }
 }
 

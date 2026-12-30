@@ -372,8 +372,9 @@ export class NativeApi {
   async snapshot(connection: string, signal?: AbortSignal): Promise<JsonObject> {
     return object(await this.request('GET', '/terminals/' + handle(connection), undefined, signal));
   }
-  async poll(connection: string, etag?: string, signal?: AbortSignal): Promise<{etag: string | undefined; snapshot: JsonObject | null}> {
-    const response = await this.perform('GET', '/terminals/' + handle(connection), undefined, signal, {headers: etag ? {'If-None-Match': etag} : {}});
+  async poll(connection: string, etag?: string, signal?: AbortSignal, waitMs?: number): Promise<{etag: string | undefined; snapshot: JsonObject | null}> {
+    const query = etag && waitMs && waitMs > 0 ? `?wait_ms=${Math.trunc(waitMs)}` : '';
+    const response = await this.perform('GET', '/terminals/' + handle(connection) + query, undefined, signal, {headers: etag ? {'If-None-Match': etag} : {}});
     if (response.status === 304) return {etag, snapshot: null};
     const next = response.headers.get('ETag');
     if (next !== null && next.length > 256) throw new NativeRequestError(0, 'INVALID_REPLY');

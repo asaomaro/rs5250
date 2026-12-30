@@ -392,11 +392,12 @@ fn message_boundaries_refuse_nested_truncated_and_geometry_changes() {
         ))
     ));
     s.config.alternate = ScreenSize::Size27x132;
-    assert!(matches!(
-        s.apply_record(&rec(&[4, 32, 0])),
-        Err(DisplayError::InvalidAddress { .. })
-    ));
+    s.apply_record(&rec(&[4, 32, 0])).unwrap();
+    assert_eq!(s.frame.cells.len(), 3564);
+    assert!(s.aux.message.is_none());
+    s.apply_record(&rec(&[4, 64])).unwrap();
     assert_eq!(s.frame.cells.len(), 1920);
+    s.apply_record(&rec(&[4, 33, 240, 240, 240, 241])).unwrap();
     assert!(s.aux.message.is_some());
     s.apply_record(&rec(&[4, 80])).unwrap();
     assert!(s.aux.message.is_some());
@@ -455,10 +456,9 @@ fn saved_nonempty_message_regions_and_control_lifetimes() {
                 continue;
             }
             3 => {
-                assert!(matches!(
-                    s.apply_record(&rec(&[4, 32, 0])),
-                    Err(DisplayError::InvalidAddress { .. })
-                ));
+                s.apply_record(&rec(&[4, 32, 0])).unwrap();
+                assert!(s.aux.message.is_none());
+                continue;
             }
             4 => {
                 assert!(matches!(

@@ -63,6 +63,7 @@ pub(crate) struct RegisteredTerminal {
     stop: watch::Sender<bool>,
     finished: watch::Sender<bool>,
     claimed: watch::Sender<bool>,
+    updates_seq: watch::Sender<u64>,
     claim_deadline: Instant,
 }
 
@@ -276,6 +277,7 @@ impl Registry {
             stop,
             finished: watch::channel(false).0,
             claimed,
+            updates_seq: watch::channel(0).0,
             claim_deadline: Instant::now() + ACQUISITION_WAIT,
         });
         book.entries.insert(handle, entry.clone());
@@ -396,6 +398,7 @@ impl Registry {
         if state.reserved_by != by {
             state.reserved_by = by;
             state.reserved_rev = state.reserved_rev.wrapping_add(1);
+            entry.notify_update();
         }
         Ok(())
     }
@@ -517,6 +520,7 @@ impl Registry {
             book.prune();
         }
         entry.finished.send_replace(true);
+        entry.notify_update();
     }
 }
 
@@ -643,6 +647,7 @@ impl RegisteredTerminal {
         if !state.closing {
             state.closing = true;
             self.stop.send_replace(true);
+            self.notify_update();
         }
     }
 
@@ -782,10 +787,41 @@ impl RegisteredTerminal {
         )))
     }
 
+    pub(super) fn notify_update(&self) {
+        self.updates_seq.send_modify(|n| *n = n.wrapping_add(1));
+    }
+
+    /// Waits up to `max_wait` until the terminal's publication tag differs from `expected_tag`
+    /// or the terminal reaches a terminal state (`Closed`/`Failed`), without holding locks or HTTP permits.
+    pub(crate) async fn wait_for_change(&self, expected_tag: &str, max_wait: Duration) {
+        let deadline = Instant::now() + max_wait;
+        let mut rx = self.updates_seq.subscribe();
+        let _ = rx.borrow_and_update();
+        loop {
+            match self.publication() {
+                Ok(Some(publication)) => {
+                    if matches!(
+                        publication,
+                        Publication::Closed | Publication::Failed | Publication::FailedWith(_)
+                    ) || publication.tag() != expected_tag
+                    {
+                        return;
+                    }
+                }
+                _ => return,
+            }
+            match tokio::time::timeout_at(deadline, rx.changed()).await {
+                Ok(Ok(())) => continue,
+                _ => return,
+            }
+        }
+    }
+
     fn install_saved(&self, frame: Option<(NativeVersion, Arc<Frame>)>) {
         let mut state = self.state.lock().expect("registered terminal");
         if !state.closing {
             state.phase = Phase::Saved(frame);
+            self.notify_update();
         }
     }
 }

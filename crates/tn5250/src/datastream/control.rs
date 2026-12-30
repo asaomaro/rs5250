@@ -525,9 +525,13 @@ fn clear_unit(
     let geometry = Geometry::new(rows, cols, &limits.screen)?;
     if message.is_some() {
         if geometry != frame.geometry {
-            return Err(DisplayError::InvalidAddress { offset: 0 });
+            if let Some(saved) = message.take() {
+                ledger.remove_aux(saved.bytes(limits)?)?;
+            }
+            effects.push(Effect::ErrorMessage(false), limits, ledger)?;
+        } else {
+            acknowledge(frame, message, limits, ledger, effects)?;
         }
-        acknowledge(frame, message, limits, ledger, effects)?;
     }
     frame.controls.error_mode = false;
     frame.controls.error_help = false;
@@ -653,10 +657,7 @@ pub(super) fn command(
     match command {
         0x40 => clear_unit(frame, aux, false, *config, limits, ledger, effects),
         0x20 => {
-            let offset = reader.offset();
-            if reader.byte(ledger)? != 0 {
-                return Err(DisplayError::InvalidOrder { offset });
-            }
+            let _ = reader.byte(ledger)?;
             clear_unit(frame, aux, true, *config, limits, ledger, effects)
         }
         0x50 => {

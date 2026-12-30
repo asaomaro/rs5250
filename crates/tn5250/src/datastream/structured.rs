@@ -2,7 +2,7 @@
 
 use super::{
     commands::Reader,
-    error::{DisplayError, UnsupportedFeature},
+    error::DisplayError,
     frame::Frame,
     grid,
     limits::{DisplayLimits, Ledger},
@@ -45,8 +45,8 @@ pub(super) fn apply(
             Ok(())
         }
         (0xd9, 0x5f) => return Ok(Some(window::LENGTH_SENSE)),
-        _ if length < 8 => Err(DisplayError::InvalidOrder { offset }),
-        _ => Err(DisplayError::UnsupportedFeature(UnsupportedFeature::Order)),
+        // Safely ignore unknown/unimplemented structured fields whose length was already consumed.
+        _ => Ok(()),
     };
     result.map(|()| None)
 }
