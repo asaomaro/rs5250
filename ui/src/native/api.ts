@@ -309,7 +309,7 @@ export class NativeApi {
           ? row.error
           : undefined;
       const code = rawCode !== undefined && /^[A-Z_]{1,64}$/.test(rawCode) ? rawCode : 'REQUEST_FAILED';
-      const message = typeof row.error === 'string' && row.error.length > 0 && row.error !== code ? row.error : undefined;
+      const message = rawCode === undefined && typeof row.error === 'string' && row.error.length > 0 && row.error !== code ? row.error : undefined;
       throw new NativeRequestError(response.status, code, message);
     }
     return value;

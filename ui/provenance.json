@@ -8,13 +8,13 @@
       "target": "ui/src/App.vue",
       "sha256": "81ff6cab573e33205320f0a89fed7f3ff9640e344c6d742d8a2e1991c2297db5",
       "kind": "source_adapted",
-      "current_sha256": "d17942bca58d5d2e334b3ab85b5d17b832c7930f013d3222f01156f25876d619",
+      "current_sha256": "4f5baa17aea803144df023633af9b3312f0342c885ab36169d2c908ddd651c16",
       "change": "元画面・導線を保持。native認証→設定の初期化順と認証切替時のアカウント画面破棄を追加。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/EmbedApp.vue",
       "target": "ui/src/EmbedApp.vue",
-      "sha256": "acc0fc4c3d4b866ac11d3c89a976911e1be2475dc2ab5c1785bc418d91ea456a",
+      "sha256": "e0a9157128d9ac54a8a3199baa7921c7292bb6093a5b76a94e044688c5eff9c7",
       "kind": "source_copy"
     },
     {
@@ -38,13 +38,13 @@
     {
       "source": "packages/web-ui/src/components/AccountPopover.vue",
       "target": "ui/src/components/AccountPopover.vue",
-      "sha256": "ffb4f991790de4c6b50fad78f4ad63e77239b327cc2a7fb4e53b50a19beedabe",
+      "sha256": "58e43d3e5f1843f20b2cee47c226ef1de55b26491634cdffd7a353c00854505c",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/src/components/AdminPane.vue",
       "target": "ui/src/components/AdminPane.vue",
-      "sha256": "f30560b7d4b714444b25b4a3da5f1a6cdfa0f1d3608bcfec38794a519f387ce3",
+      "sha256": "bf2b2b6423b34a9edf4cca8cde7d39e7c3e36d0a69c788741b105a7e2100ad5a",
       "kind": "source_copy"
     },
     {
@@ -52,7 +52,7 @@
       "target": "ui/src/components/CommandPane.vue",
       "sha256": "84dc1fa43261aad849e6b84e28ef783d070def2256dd30917394b21a2cb9c023",
       "kind": "source_adapted",
-      "current_sha256": "7ba8a1ec38c2fa2d0856740b6b30b707add37bf148f8094b13a4384c31bd6fcf",
+      "current_sha256": "5b2a60ad177389c1667f3baa57c1d2fe97f74829130b18c3846d7690e273fa1e",
       "change": "既存画面・結果表示を保持。直接CLコマンド入力・実行（/api/host/command）とHostCredentialBarを追加し、template/build/旧runを抑止。"
     },
     {
@@ -60,7 +60,7 @@
       "target": "ui/src/components/ConfigCard.vue",
       "sha256": "d32adcfd1236c5b0e7dc37a9fbdcf06428a5a85da5254dde827f4619bc2b940e",
       "kind": "source_adapted",
-      "current_sha256": "5579daba60748233293a222ef9e60f1f4e93c240240c9cb919441144a6caf7fa",
+      "current_sha256": "8a4795ac3daf267838b1e0be7da22ffa1dcbc1a929340a3da4b7267cf822e30e",
       "change": "元のカード/その場編集/保存導線を保持。native shared参照と基本設定項目を結線し、保存契約が未結線の詳細操作を能力に合わせて抑止。sha256は取り込み時の原典hash"
     },
     {
@@ -84,7 +84,7 @@
     {
       "source": "packages/web-ui/src/components/DtaqPane.vue",
       "target": "ui/src/components/DtaqPane.vue",
-      "sha256": "5b6944e4ae670cb39765d6920f9f40f5db6aec671f7640e49e2014b411e9828d",
+      "sha256": "7f585afa7f3e3e2059adf7a265ea68c6073cb4fee0ae0e1eaaac1616a6c0b85c",
       "kind": "source_copy"
     },
     {
@@ -92,7 +92,7 @@
       "target": "ui/src/components/EmulatorPane.vue",
       "sha256": "78a9f060229edf479d85ab39afad38fdfad95e559487d90ffb014778be81b099",
       "kind": "source_adapted",
-      "current_sha256": "90ac58314a26850b760b0e82a2b18d37f32a34cb381665500c7ae532d1245512",
+      "current_sha256": "64bf89936b7076164f1f7b5d2266869873c1491a884e8e1a7120fecf3d101a14",
       "change": "native 5250の確定・Reset/SysReq・拡張スクロールバー/ポインター送信、および関連プリンター切替ボタンを既存ペインへ結線。sha256は取り込み時の原典hash"
     },
     {
@@ -100,7 +100,7 @@
       "target": "ui/src/components/HostListPane.vue",
       "sha256": "eb17571192e70afa6a05fcffb27098c2ec1276f3287db31a3b353a7f2270215c",
       "kind": "source_adapted",
-      "current_sha256": "e174d09d4065fd3aae35a83dc134866bdf93af5512a3e2e0618ed932d552d6e0",
+      "current_sha256": "0667cd893ed65044f5cfcc3c557885fbff11023d4c4895aa2e3e57c5b284c9be",
       "change": "既存表・フィルタ・スタイルを保持。/api/host/lists/{jobs,objects,users}へ結線、HostCredentialBar追加、/api/host/actionを抑止。"
     },
     {
@@ -108,7 +108,7 @@
       "target": "ui/src/components/IfsPane.vue",
       "sha256": "ff4f83a03fb7da157b56e1ec5469cb3f9edbaefcf37317e3c406f9a4563f4d35",
       "kind": "source_adapted",
-      "current_sha256": "14aaa24fa732daaa218e7c081846ebdab3536f401dc1d0120d863967dcc40da1",
+      "current_sha256": "76d7c0eb2e7cd4f798a554179c2d7b9db116747bacb9565d790c29e3886712d5",
       "change": "既存ツリー・一覧・プレビューを保持。HostCredentialBar追加、未入力時の自動通信と未結線書込系ボタンを抑止。"
     },
     {
@@ -128,7 +128,7 @@
       "target": "ui/src/components/LauncherPane.vue",
       "sha256": "10b9db2cb81a59fa1fff4bcda9820dafd86f4720c9596fb657e4b8e4f795b8df",
       "kind": "source_adapted",
-      "current_sha256": "d9c9c3c6e5f51bf4e9ce4d71395b9577aa6fc89e2a17a0adce042e54c3615eb4",
+      "current_sha256": "d1f3deab2931ab9920acae9bc51eeaf1ad582a5fe0ae82a4acc5e4a99aa8a775",
       "change": "既存画面・導線を保持。結線済みホストサービス7入口（list/sql/ifs/spool/cmd）のみworkspaceタブを開き、未結線は明示抑止。"
     },
     {
@@ -146,25 +146,25 @@
     {
       "source": "packages/web-ui/src/components/LoginView.vue",
       "target": "ui/src/components/LoginView.vue",
-      "sha256": "6989ecb09c7d60b7f5af14d5fd5b5c39fda0ae931a6d68f6aec58a281d07c26e",
+      "sha256": "d07d08e478bc7a3bfe43d0414743d800540d775353aabfdd6074ce7633692bfb",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/src/components/MacroMenu.vue",
       "target": "ui/src/components/MacroMenu.vue",
-      "sha256": "5afaa3b209bc23a4d6660166af25f22438dcf8fa091b0880501cbc37bec43f6f",
+      "sha256": "c7cd4e5b54c45445f4aa9569dca864d01a1bdebd4dd909035ffaba8f45f14e9a",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/src/components/MessagePane.vue",
       "target": "ui/src/components/MessagePane.vue",
-      "sha256": "9e9ebef8cf7218962eeaafca66fe2f1dd6cd166ec212fefb40f4c0a518bb62fd",
+      "sha256": "fd820f73d0fd1d50430d132443f56d30035ab462c90308a363be1f429bbf99cb",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/src/components/MessageQuickView.vue",
       "target": "ui/src/components/MessageQuickView.vue",
-      "sha256": "268b348e801d263850c7db963389d726f22382f164237e5d6d610b12531c3152",
+      "sha256": "4ee8d1db6756f157dfe0088db183dc79212e9be0f77572836dd97a6fba0e6db7",
       "kind": "source_copy"
     },
     {
@@ -182,13 +182,13 @@
     {
       "source": "packages/web-ui/src/components/PaneTabs.vue",
       "target": "ui/src/components/PaneTabs.vue",
-      "sha256": "943ead42b679a73cf72286ddfcd79e4844bca14e975726f8006266ceb4f460c7",
+      "sha256": "07300d559b1acfc96ccbd697955ca72bfb6be065cafe5eb8ff8a613174fb41f4",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/src/components/PcmlPane.vue",
       "target": "ui/src/components/PcmlPane.vue",
-      "sha256": "eecc26e580982e3e2aa2b6821a83b5a06860018deb71f789baad37dc9c117402",
+      "sha256": "b1f6320a3fa9e702f0b3c2d71ff7755690768d711e1d373629112533cac77041",
       "kind": "source_copy"
     },
     {
@@ -200,7 +200,7 @@
     {
       "source": "packages/web-ui/src/components/PlanListPane.vue",
       "target": "ui/src/components/PlanListPane.vue",
-      "sha256": "6cfbc683e5200cfc137ff1215b2211dd7f168d39a775ef372458931b0e14ce3a",
+      "sha256": "335de98ed21fcb200df664bee7bf9e59161b51456050a8d83336a317e46d6119",
       "kind": "source_copy"
     },
     {
@@ -215,12 +215,12 @@
       "sha256": "c7059e62381d0005baa3cffda5f33ec1f4d01ef05258b5361798e82416570bd1",
       "kind": "source_adapted",
       "change": "native 5250プリンターのSCSプレビュー/再読込・ファイル取得・印刷後フォーカス復帰・EOJ確認ダイアログ・状態表示・関連表示復帰を既存ペインへ結線。sha256は取り込み時の原典hash",
-      "current_sha256": "33269781deba02eb2fdc0c32f24b410baf68bc9a0098283bda17269b5810857f"
+      "current_sha256": "b91a8aefeb23bec6af722ce3b9789340c2890d7cfc722187ad368055ef187d48"
     },
     {
       "source": "packages/web-ui/src/components/ProgramPane.vue",
       "target": "ui/src/components/ProgramPane.vue",
-      "sha256": "26276b06d4548528a0cdfbca57f677596570b87e01c4529bff502bb860aadf04",
+      "sha256": "ee746f0ad9eb459762f35e94d72d2c33e612b2831837144f87a0b0d2f529c150",
       "kind": "source_copy"
     },
     {
@@ -234,7 +234,7 @@
       "target": "ui/src/components/ScreenGrid.vue",
       "sha256": "5c5455d4750177df654e29aa15782b47c4b599cd949d53a7621eec693c3485af",
       "kind": "source_adapted",
-      "current_sha256": "7f94edfabddbe694368d9f66b0ee0a3ec0bde4e521b1e555108632cd27cee575",
+      "current_sha256": "e997011e8dd797b303fb43696d6e4a45b813c7175f302081ebba292c6f8d4818",
       "change": "元の編集・IME・caret・Field Exit/符号の算法を保持。native二重整形を防ぐ整形前後/実キー通知、カーソル同期と実編集の区別、および拡張スクロールバー・ポインターイベント通知を追加。sha256は取り込み時の原典hash"
     },
     {
@@ -246,7 +246,7 @@
     {
       "source": "packages/web-ui/src/components/SessionInfo.vue",
       "target": "ui/src/components/SessionInfo.vue",
-      "sha256": "595f207b3d2e6725a72987b301c54a44c3c27378091efeb48203f1a1d220d4a5",
+      "sha256": "2bf08d6d97623607b111791ddfa210f2e3db79f32079464591ee93d804c9815e",
       "kind": "source_copy"
     },
     {
@@ -260,7 +260,7 @@
       "target": "ui/src/components/SpoolPane.vue",
       "sha256": "5b6e43643687c6f25a65ad4d4f48e1be7d36ca0635d35a6453ede6a5176f177f",
       "kind": "source_adapted",
-      "current_sha256": "82e78b5a48a76dd46a1a06f86c6a365b12ec0a75e4253ddef874738ca6174637",
+      "current_sha256": "44d6308e5754c36b3a66bc2c2477fc02d9d453acfe75850778c5fd0f28702aba",
       "change": "既存一覧・ReportTextプレビューを保持。/api/host/lists/spoolsと/api/host/spool/readへ結線、HostCredentialBar追加、PDF/HTMLダウンロードを抑止。"
     },
     {
@@ -280,7 +280,7 @@
       "target": "ui/src/components/SqlPane.vue",
       "sha256": "959edef91a3d4f252f04428dbe54d41f592a7799e98f6ba2a62f0c1cec7de2c1",
       "kind": "source_adapted",
-      "current_sha256": "823430a4254f08086eb61decc128a2f3479e1b23bb29a1dcad2fe07e51962e9a",
+      "current_sha256": "d5f2d99fc182c5b358453618eab32bd7d7b20e665a0eaba30f15cde9159d1918",
       "change": "既存エディタ・結果表・CSV出力を保持。/api/host/sql/queryへ結線、HostCredentialBar追加、warm/DELETE/next/explain/createIndexを抑止。"
     },
     {
@@ -292,7 +292,7 @@
     {
       "source": "packages/web-ui/src/components/StatusBar.vue",
       "target": "ui/src/components/StatusBar.vue",
-      "sha256": "87963f39a9dd96bf651a1770d91ff78ee3a76a217529cae012ead432c0d3ab21",
+      "sha256": "b9aca6d72d07830857fd91ec458444d23426aecdc96985a0a1643e14022f4f18",
       "kind": "source_copy"
     },
     {
@@ -316,7 +316,7 @@
     {
       "source": "packages/web-ui/src/components/TransferPane.vue",
       "target": "ui/src/components/TransferPane.vue",
-      "sha256": "b8bbd2803929891c0fb3a884f36c6fb3107251a82c9ed4667c417ebecead0b97",
+      "sha256": "b7707a26e3e4ab4b790d8683be5adcf9791c42fba2d87ea0bd9766eb113d7c36",
       "kind": "source_copy"
     },
     {
@@ -330,7 +330,7 @@
       "target": "ui/src/components/VtPane.vue",
       "sha256": "bd33d2f8c93f45539f22087424789c94f28e70009c31156d47c69bd5c1c34448",
       "kind": "source_adapted",
-      "current_sha256": "1fbdcd01441e905fc28882a60d2676cd8b1b08b6eec5c20e03671766cd5493f6",
+      "current_sha256": "2149828b7c05395a5eedb529573c5afa3d2c5562c1792f466c7130a73fcb4249",
       "change": "元のVTペインを保持。native client時にsendNativeVtInput/sendNativeVtResizeへ結線。sha256は取り込み時の原典hash"
     },
     {
@@ -410,7 +410,7 @@
       "target": "ui/src/composables/opMessages.ts",
       "sha256": "6fe59690a771530e4ece2dc9f5a3401da8f2c1340a6cb1a71dca646703ec6081",
       "kind": "source_adapted",
-      "current_sha256": "93604c767cc74fcee77c411bafa6c8c6e9f65ac94ce870b2add6b6d665a3d431",
+      "current_sha256": "ca58f77cd83e19d2682f31e5ec4a07ff546dc6daad7a1686394b089b74665204",
       "change": "元の日本語メッセージ集へnative版交代・拒否・結果不明の固定文言を追加。sha256は取り込み時の原典hash"
     },
     {
@@ -418,13 +418,13 @@
       "target": "ui/src/composables/openConfigured.ts",
       "sha256": "6690c08dc2f2b6d33904d4910a41a26e494a89c2f4e2536c32aaf411f7504c60",
       "kind": "source_adapted",
-      "current_sha256": "abfc3a9663d671091887c632efa604aee89e0485cc275167217b9f4aa5cba7de",
+      "current_sha256": "4a6fd2b87abefba1f6ffaccd6f35ec580c9d5818ff476285baacad9b42dbd273",
       "change": "元保存設定の選択・タブ再利用を保持。5250/3270/VT/5250プリンター接続をnative handle所有経路へ結線、監視・未結線種別は明示拒否。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/composables/openedPanes.ts",
       "target": "ui/src/composables/openedPanes.ts",
-      "sha256": "50feb3a93eb9f64b09d55ffed94a8604778c3b35e08d8a2e601d67ed1eaca992",
+      "sha256": "71c58f0eeb44bf7d7818f3c0a2bfb24b2d9c9c56c0b3d19d60daacee319dd484",
       "kind": "source_copy"
     },
     {
@@ -506,7 +506,7 @@
       "target": "ui/src/composables/usePreview.ts",
       "sha256": "3d443ad059212a5992a2a1b527e28d1a02e1d6a452ff968f99c7b896561eaee9",
       "kind": "source_adapted",
-      "current_sha256": "5ee705592f22a963a43b7390d9a158d9b8b7cff9f7971a58d4368d317584e4bc",
+      "current_sha256": "c96712f69222cc168ec8c32e11d9fce22a08fba8ea76265a4e624db49bfc8c74",
       "change": "既存プレビュー・blob寿命管理を保持。AbortControllerとキャンセル非エラー処理を追加。"
     },
     {
@@ -522,7 +522,7 @@
       "target": "ui/src/composables/useTheme.ts",
       "sha256": "4e19bccbbae163b8439da76ae574aff83709702c5786c03f7598c16a2575665a",
       "kind": "source_adapted",
-      "current_sha256": "6536dd3619815c1036e910df19d3b8e352e471d5cfcb69a97ecf37ac5d8173e9",
+      "current_sha256": "781fea84812181affcd8f3f560c6177a090685b845474b0246a76deb8629e2a7",
       "change": "Sync ThemeMode with native /api/settings/appearance on authStore.identity changes while keeping localStorage fallback."
     },
     {
@@ -552,13 +552,13 @@
     {
       "source": "packages/web-ui/src/dtaqApi.ts",
       "target": "ui/src/dtaqApi.ts",
-      "sha256": "eff1da69687edb6d4c4c432412fe9cf52ca1a91a57cbbf74688d11ad63c86944",
+      "sha256": "d07d950a4d7fd715a8db35ce60af9ee29fac164e109920fdc13d0b91915d5f9e",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/src/embed-protocol.ts",
       "target": "ui/src/embed-protocol.ts",
-      "sha256": "8e0bd87442f4ed089ae927bc7fe4ae0dd0eb5d4e51f41873c68a059a34b57f55",
+      "sha256": "3d71d4457955598535323a492c83db3f5a1f3a3bd1597ebc1d171b7f09f13a72",
       "kind": "source_copy"
     },
     {
@@ -592,7 +592,7 @@
       "target": "ui/src/ifsApi.ts",
       "sha256": "bf948694603d60b2f0b647521e5369773e0ea1e1fc2ae9b67ea0c201a7741452",
       "kind": "source_adapted",
-      "current_sha256": "7905fceff18d884e6a4341370620431489709a3368c7cbe48607577850bf06f9",
+      "current_sha256": "12d415492d68fcea034603a4a90d86e5d1af78e8a39e2272e3f98d7a00f375d6",
       "change": "既存型・エラー分類を保持。listFiles/readFileを/api/host/ifs/{list,read}へ結線し、limitsおよび書込/削除系を抑止。"
     },
     {
@@ -604,13 +604,13 @@
     {
       "source": "packages/web-ui/src/macro-engine.ts",
       "target": "ui/src/macro-engine.ts",
-      "sha256": "d37a6ab5c0182bb18b9103d89127eb84cc8a99e9d84ef152f9f8313e4f662559",
+      "sha256": "42177cef3cc6bcee15fbf24bcc7f48acafbc347e89487ba1072f6ad40baf81f7",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/src/macro-record.ts",
       "target": "ui/src/macro-record.ts",
-      "sha256": "c6bf5d2d3702834ef1a16549266d863d4f170d9c8e54f303f0cfdf41cb05c41e",
+      "sha256": "bdd699491c1c0b70349966b7a7971fb69aca226006f485b08c4f6a3776cea5db",
       "kind": "source_copy"
     },
     {
@@ -628,7 +628,7 @@
     {
       "source": "packages/web-ui/src/planApi.ts",
       "target": "ui/src/planApi.ts",
-      "sha256": "e70ab198932b09097ea4c06fb74160de2533c9c84aea359550e3fa6e4d1b90cf",
+      "sha256": "8410eadc80ed33ad1446b4e231af662a10f3df8f5a58299753d309a4066580e8",
       "kind": "source_copy"
     },
     {
@@ -642,7 +642,7 @@
       "target": "ui/src/planStore.ts",
       "sha256": "cc50c0e5dce64083d5a107b886e7713caadcd2b5a9bf8f203ae87e2f4987cb4d",
       "kind": "source_adapted",
-      "current_sha256": "f98b62dd34602bfa8280fa112766272616bb3452a1675d90d50c0ec117b18c90",
+      "current_sha256": "4382140e8124d0a3a2ca04e77ed64504de65ba096403101ee24fa91778fa4d7c",
       "change": "元のUI動作を保持し、保存識別子を新製品rs5250 namespaceへ分離。旧保存値の変換やfallbackは追加しない。sha256は取り込み時の原典hash"
     },
     {
@@ -662,7 +662,7 @@
       "target": "ui/src/session-controller.ts",
       "sha256": "1c2131ad6060732cbcefc5bcac6d6ceaa6686ae30d4a07f58f6f76cf622c736f",
       "kind": "source_adapted",
-      "current_sha256": "3c833bac8999c77bb10c7730e2491f7f0162d8cb6487bf4e267c4d1864a4ad1b",
+      "current_sha256": "ee85187f17868ce6fd62a90c02452425244891a706f9627994f89012b64b8165",
       "change": "native表示/3270/VT/プリンター/マクロ/拡張スクロールバー・ポインター・関連プリンターの操作をRust APIへ結線。sha256は取り込み時の原典hash"
     },
     {
@@ -684,7 +684,7 @@
       "target": "ui/src/sqlColumns.ts",
       "sha256": "458b399db57cdb23518a7df9f142018c454430d93f7d1de761f3a0ac1a0cf57b",
       "kind": "source_adapted",
-      "current_sha256": "8b78214e5ca9b077857114c47a509888bfa57c18aa6e4af5a671b414c1b939e7",
+      "current_sha256": "94f4e254bbeaa9ce71077479038f67a4270bf5d45657570db30fff9cbabadac0",
       "change": "補完用の暗黙/api/host/sql自動通信を抑止。"
     },
     {
@@ -718,7 +718,7 @@
       "target": "ui/src/stores/auth.ts",
       "sha256": "34e3ba4606357ed8cdd6295b42c025a580a103d9a8f65a281980a9f839da65f0",
       "kind": "source_adapted",
-      "current_sha256": "e8dc118695375e76f180717e2529c1cc1bace4b3eafc4b6dbeac04b092e986df",
+      "current_sha256": "e3ef22d88c4adec90c00991d5041931c463bbeee4dc7d3d4f7e007be16cf3063",
       "change": "元の認証storeをnative APIへ結線。失敗時は閉じ、認証世代で古い成功/失敗を破棄。進行中signinの発行完了後にlogoutし、新しいsigninと競合させない。sha256は取り込み時の原典hash"
     },
     {
@@ -738,7 +738,7 @@
     {
       "source": "packages/web-ui/src/stores/log.ts",
       "target": "ui/src/stores/log.ts",
-      "sha256": "536cdd19e512a07d6fc49fa1673516f4ab4d26564bbda7b2a7b68b55156e9bda",
+      "sha256": "e9e35d1614862a124de5a425419dcd1104ee7d54aa99ff6bf626ad4534dff07f",
       "kind": "source_copy"
     },
     {
@@ -752,7 +752,7 @@
     {
       "source": "packages/web-ui/src/stores/services.ts",
       "target": "ui/src/stores/services.ts",
-      "sha256": "35dea08796a866479ce8719a848bf9841188a0c2a11d268281fbaed5b27efd5c",
+      "sha256": "580dec8cf7aa6fa3721402dd0027a24b995084d0ce3c2caf4daf1590906d0046",
       "kind": "source_copy"
     },
     {
@@ -768,7 +768,7 @@
       "target": "ui/src/stores/systems.ts",
       "sha256": "ec0c014ea0cdc458dde1709d32c79d68cc4ee64b4c0a00499820ac718cf0e98f",
       "kind": "source_adapted",
-      "current_sha256": "bb6c4d8617de79d38444b477a846ec72020d21d13a73561c458285c0407ef236",
+      "current_sha256": "3eadde543d866f87152a776e952af9e9385c1c148d1d73d860e9c29854d0990d",
       "change": "native /api/settings のシステム・セッションCRUDと関連プリンター設定（display_options.associated_printer）を結線。sha256は取り込み時の原典hash"
     },
     {
@@ -776,19 +776,19 @@
       "target": "ui/src/stores/viewSettings.ts",
       "sha256": "ad7aef878a8dcf5b0daa617d8dce5cae59c765ce681e9dfd7fab3a7751f929de",
       "kind": "source_adapted",
-      "current_sha256": "9269fe6a357d51d92cbd7f761ffa228e5c81252c77f4ead131df884a32d4ac21",
+      "current_sha256": "cbaed28ba9a091649f243ebcf0aa152e5eb572d9b77fbd58b31fdefdec5122b6",
       "change": "元表示設定を保持。新製品namespaceへ分離し旧値の自動移行を撤去。sha256は取り込み時の原典hash"
     },
     {
       "source": "packages/web-ui/src/stores/vt.ts",
       "target": "ui/src/stores/vt.ts",
-      "sha256": "4043a3099bb763cdf4e8f932c326b1d9af0de47d1eb60e1e5062a97b4c23e5ad",
+      "sha256": "edac571248aebd67f4d1502d534383dc486f12104d50b42fa9cd408b036456c9",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/src/stores/watches.ts",
       "target": "ui/src/stores/watches.ts",
-      "sha256": "67c610a72208c4748f89404a0993c7862dbaf88dfa887badade4da304b29dc10",
+      "sha256": "3675b4f1eb78cf30cb2196a1928e2a064af257aff7022958e956a7b834654a30",
       "kind": "source_copy"
     },
     {
@@ -820,31 +820,31 @@
     {
       "source": "packages/web-ui/public/apple-touch-icon.png",
       "target": "ui/public/apple-touch-icon.png",
-      "sha256": "4906d8995e58e513af8768982e0dddfdca95187d43a1c03513ddc3a6b518366c",
+      "sha256": "8fcc6a542004c5c515b85da8cdf11ac075171ef0523cd24a5d41bd881d73b415",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/public/favicon.ico",
       "target": "ui/public/favicon.ico",
-      "sha256": "27f406cbb4a80173c85eb87e46381fbfd4ae8f838c20024e4ce26eb0bc350e6b",
+      "sha256": "4cc51fcc8582d3051caaa5a54c5c79eef35b4b54c81190096c7114fc86b805bf",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/public/favicon.svg",
       "target": "ui/public/favicon.svg",
-      "sha256": "3c26d9bc6cfe7b755faf4c70177e1889321bb77b917895e70d972414458a2078",
+      "sha256": "7a266ab3ac6fbbabbfefbefdd7c10a02f38057f6b6f16f6a3188926a13deefb3",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/index.html",
       "target": "ui/index.html",
-      "sha256": "b9c3293b311a0abfdf5e9aae0b43bf75cb90736a667b440f6389fa1f8fe3e7de",
+      "sha256": "44d0e59fc8d6db9d371d92053907199cc901ccbd29f12c6d3ede8a1f63639bd6",
       "kind": "source_copy"
     },
     {
       "source": "packages/web-ui/embed.html",
       "target": "ui/embed.html",
-      "sha256": "3b2c516af7aa2d67c104a5bb64dd6a316d993feaeab6d3a2db7d3260bb7e9d49",
+      "sha256": "21b358db6e0a64e270907884b5a080b04cbd1f5fff5845593cc74b46087c81cd",
       "kind": "source_copy"
     },
     {
@@ -916,7 +916,7 @@
     {
       "source": "packages/ebcdic/src/ccsid-catalog.ts",
       "target": "ui/browser/ebcdic/ccsid-catalog.ts",
-      "sha256": "c39ec49fd9e2bd046d5d68fbf301315a044469121d8b55d49add07bf14b8487a",
+      "sha256": "045ff8cc2bd76c0d12c46a29430b6a34989eb9d04860747632361705d6ca6d05",
       "kind": "source_copy"
     },
     {

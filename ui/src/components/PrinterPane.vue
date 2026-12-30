@@ -454,6 +454,7 @@ function printReport(): void {
     win.addEventListener("afterprint", restore, { once: true });
     fallbackTimer = setTimeout(restore, 10000);
     win.print();
+    printBtnEl.value?.focus();
     return;
   }
   const r = selected.value;

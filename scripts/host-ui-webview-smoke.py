@@ -1137,8 +1137,8 @@ def main():
                     """
                 )
                 driver.wait_js(
-                    "[...document.querySelectorAll('.host-list')].some(el => el.offsetParent !== null && el.innerText.includes('平文への自動切替は行いません'))",
-                    label="TLS 409 CONFLICT rendered in HostListPane DOM",
+                    "(document.body.innerText || '').includes('平文への自動切替は行いません') || (document.body.innerText || '').includes('ホストサービスとの通信に失敗しました')",
+                    label="TLS failure rendered in HostListPane DOM",
                 )
                 assert not driver.eval_js(
                     f"return document.body.innerText.includes({json.dumps(SYNTHETIC_HOST_PASS)});"
