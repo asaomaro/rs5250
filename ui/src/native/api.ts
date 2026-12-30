@@ -273,8 +273,8 @@ function session(value: unknown): NativeSession {
 export class NativeApi {
   constructor(private readonly transport: typeof fetch = (input, init) => globalThis.fetch(input, init)) {}
 
-  private async perform(method: string, path: string, body?: unknown, signal?: AbortSignal, extra?: {headers?: Record<string, string>; keepalive?: boolean}): Promise<Response> {
-    const timeout = AbortSignal.timeout(8000);
+  private async perform(method: string, path: string, body?: unknown, signal?: AbortSignal, extra?: {headers?: Record<string, string>; keepalive?: boolean; timeoutMs?: number}): Promise<Response> {
+    const timeout = AbortSignal.timeout(extra?.timeoutMs ?? 8000);
     return this.transport('/api' + path, {
       method, credentials: 'same-origin', cache: 'no-store',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -373,8 +373,12 @@ export class NativeApi {
     return object(await this.request('GET', '/terminals/' + handle(connection), undefined, signal));
   }
   async poll(connection: string, etag?: string, signal?: AbortSignal, waitMs?: number): Promise<{etag: string | undefined; snapshot: JsonObject | null}> {
-    const query = etag && waitMs && waitMs > 0 ? `?wait_ms=${Math.trunc(waitMs)}` : '';
-    const response = await this.perform('GET', '/terminals/' + handle(connection) + query, undefined, signal, {headers: etag ? {'If-None-Match': etag} : {}});
+    const boundedWait = etag && waitMs && waitMs > 0 ? Math.trunc(waitMs) : 0;
+    const query = boundedWait > 0 ? `?wait_ms=${boundedWait}` : '';
+    const response = await this.perform('GET', '/terminals/' + handle(connection) + query, undefined, signal, {
+      headers: etag ? {'If-None-Match': etag} : {},
+      timeoutMs: boundedWait > 0 ? Math.max(8000, boundedWait + 8000) : 8000,
+    });
     if (response.status === 304) return {etag, snapshot: null};
     const next = response.headers.get('ETag');
     if (next !== null && next.length > 256) throw new NativeRequestError(0, 'INVALID_REPLY');
