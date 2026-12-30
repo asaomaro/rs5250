@@ -15,13 +15,23 @@ use axum::{
     Extension, Router,
     body::{Body, to_bytes},
     extract::{Path, Query, Request, State, rejection::{PathRejection, QueryRejection}},
-    http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
+    response::{
+        IntoResponse, Response,
+        sse::{Event, KeepAlive, Sse},
+    },
     routing::{delete, get, post},
 };
+use futures_core::Stream;
 use serde::Deserialize;
-use std::{sync::Arc, time::Duration};
-use tokio::sync::{OwnedSemaphorePermit, oneshot};
+use std::{
+    convert::Infallible,
+    pin::Pin,
+    sync::Arc,
+    task::{Context, Poll},
+    time::Duration,
+};
+use tokio::sync::{OwnedSemaphorePermit, mpsc, oneshot};
 
 const MAX_INPUT_BODY: usize = 32768;
 // A full alternate-screen draft is one bounded intent, never a sequence of input HTTP requests.
@@ -48,6 +58,7 @@ pub(super) fn routes(api: Api) -> Router {
     Router::new()
         .route("/terminals", get(list).post(start))
         .route("/terminals/{handle}", get(snapshot).delete(disconnect))
+        .route("/terminals/{handle}/events", get(events))
         .route("/terminals/{handle}/printer", get(associated_printer))
         .route("/terminals/{handle}/input", post(input))
         .route("/terminals/{handle}/macro-step", post(macro_step))
@@ -271,6 +282,88 @@ async fn snapshot(
         .unwrap_or_else(IntoResponse::into_response);
     let reply = hold_body(reply, permit).await;
     publish_entry(&api, &actor, &entry, reply)
+}
+
+struct SseStream(mpsc::Receiver<Result<Event, Infallible>>);
+
+impl Stream for SseStream {
+    type Item = Result<Event, Infallible>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.0.poll_recv(cx)
+    }
+}
+
+/// Streams versioned terminal snapshots over SSE immediately as host records arrive,
+/// avoiding per-frame HTTP reconnect latency (e.g. multi-record WINDOW border screens).
+async fn events(
+    State(api): State<Api>,
+    Extension(access): Extension<Access>,
+    handle: Handle,
+) -> Response {
+    let (actor, entry) = match find(&api, access, handle) {
+        Ok(found) => found,
+        Err(error) => return error.into_response(),
+    };
+    if let Err(error) = entry.claim(&api.authority, &actor) {
+        return error.into_response();
+    }
+    let (tx, rx) = mpsc::channel::<Result<Event, Infallible>>(16);
+    let authority = api.authority.clone();
+    tokio::spawn(async move {
+        let mut updates = entry.subscribe_updates();
+        let _ = updates.borrow_and_update();
+        let mut last_tag: Option<String> = None;
+        loop {
+            if authority.admit(&actor, Some(entry.creator())).is_err() {
+                break;
+            }
+            match entry.publication() {
+                Ok(Some(publication)) => {
+                    let terminal_state = publication.is_terminal();
+                    let tag = publication.tag();
+                    if last_tag.as_deref() != Some(tag.as_str()) {
+                        match publication.into_snapshot_json() {
+                            Ok((etag, body)) => {
+                                last_tag = Some(etag.clone());
+                                let event = Event::default().event("snapshot").id(etag).data(body);
+                                if tx.send(Ok(event)).await.is_err() {
+                                    break;
+                                }
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                    if terminal_state {
+                        break;
+                    }
+                }
+                _ => break,
+            }
+            if updates.changed().await.is_err() {
+                break;
+            }
+        }
+    });
+    let mut response = Sse::new(SseStream(rx))
+        .keep_alive(
+            KeepAlive::new()
+                .interval(Duration::from_secs(15))
+                .text("keep-alive"),
+        )
+        .into_response();
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    response.headers_mut().insert(
+        header::HeaderName::from_static("x-accel-buffering"),
+        HeaderValue::from_static("no"),
+    );
+    response
 }
 
 async fn input(

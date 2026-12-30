@@ -271,11 +271,19 @@ function session(value: unknown): NativeSession {
 
 /** Each operation owns a bounded request; aborts never trigger a second host operation. */
 export class NativeApi {
-  constructor(private readonly transport: typeof fetch = (input, init) => globalThis.fetch(input, init)) {}
+  readonly supportsEvents: boolean;
+  constructor(private readonly transport?: typeof fetch) {
+    this.supportsEvents = transport === undefined && typeof EventSource === 'function';
+  }
+
+  eventsUrl(connection: string): string {
+    return '/api/terminals/' + handle(connection) + '/events';
+  }
 
   private async perform(method: string, path: string, body?: unknown, signal?: AbortSignal, extra?: {headers?: Record<string, string>; keepalive?: boolean; timeoutMs?: number}): Promise<Response> {
     const timeout = AbortSignal.timeout(extra?.timeoutMs ?? 8000);
-    return this.transport('/api' + path, {
+    const run = this.transport ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
+    return run('/api' + path, {
       method, credentials: 'same-origin', cache: 'no-store',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: {...extra?.headers, ...(body === undefined ? {} : {'Content-Type': 'application/json'})},

@@ -17,6 +17,11 @@ export class NativeTerminalClient {
   readonly kind = 'native' as const;
   private readonly lifetime = new AbortController();
   private reading: AbortController | undefined;
+  private eventSource: EventSource | undefined;
+  private connectWaiter: {
+    resolve: (payload: NativeDisplayPayload) => void;
+    reject: (error: unknown) => void;
+  } | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private handle: string | undefined;
   private latest: NativeView | undefined;
@@ -63,6 +68,9 @@ export class NativeTerminalClient {
         throw new NativeRequestError(0, 'CLOSED');
       }
       this.handle = handle;
+      if (this.api.supportsEvents) {
+        return await this.connectViaEvents(handle, epoch);
+      }
       const deadline = Date.now() + 30000;
       while (this.active(epoch)) {
         const started = Date.now();
@@ -154,11 +162,11 @@ export class NativeTerminalClient {
       throw error;
     } finally {
       this.mutating = false;
-      if (triggerImmediatePoll && this.phase === 'open') {
+      if (triggerImmediatePoll && this.phase === 'open' && !this.eventSource) {
         void this.read();
       } else {
         this.flushVtQueue();
-        this.schedule(0);
+        if (!this.eventSource) this.schedule(0);
       }
     }
   }
@@ -217,7 +225,7 @@ export class NativeTerminalClient {
       throw error;
     } finally {
       this.mutating = false;
-      this.schedule(0);
+      if (!this.eventSource) this.schedule(0);
     }
   }
 
@@ -227,8 +235,14 @@ export class NativeTerminalClient {
     this.phase = 'closed';
     this.epoch++;
     this.vtPausedForPoll = false;
+    this.stopEventStream();
     this.cancelRead();
     this.lifetime.abort();
+    if (this.connectWaiter) {
+      const waiter = this.connectWaiter;
+      this.connectWaiter = undefined;
+      waiter.reject(new NativeRequestError(0, 'CLOSED'));
+    }
     const pending = this.vtQueue.splice(0, this.vtQueue.length);
     for (const item of pending) item.reject(new NativeRequestError(0, 'CLOSED'));
     this.latest = undefined;
@@ -252,14 +266,27 @@ export class NativeTerminalClient {
       if (signal.aborted) done(); else signal.addEventListener('abort', done, {once: true});
     });
   }
+  private isOlderVersion(incoming: string, current: string | undefined): boolean {
+    if (current === undefined) return false;
+    const inc = Number(incoming);
+    const cur = Number(current);
+    return Number.isFinite(inc) && Number.isFinite(cur) && inc < cur;
+  }
+
   private consume(snapshot: unknown, origin: 'host' | 'input' = 'host'): NativeDisplayPayload | undefined {
     if (snapshot === null) return undefined;
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new NativeRequestError(0, 'INVALID_REPLY');
     const value = snapshot as Record<string, unknown>;
     if (value.state === 'connecting') return undefined;
     if (value.state === 'closed' || value.state === 'failed') {
+      const state = value.state;
+      if (this.connectWaiter) {
+        const waiter = this.connectWaiter;
+        this.connectWaiter = undefined;
+        waiter.reject(new NativeRequestError(0, 'CONNECTION_ENDED'));
+      }
       void this.close().catch(() => {});
-      this.events.ended(value.state);
+      this.events.ended(state);
       throw new NativeRequestError(0, 'CONNECTION_ENDED');
     }
     if (value.state !== 'open') throw new NativeRequestError(0, 'INVALID_REPLY');
@@ -267,21 +294,135 @@ export class NativeTerminalClient {
     if (value.protocol === 'tn3270' || value.protocol === 'vt') {
       this.protocol = value.protocol;
       const frame = nativeFrame(value.view);
+      if (origin === 'input' && this.isOlderVersion(frame.version, this.latestFrame?.version)) {
+        return {protocol: value.protocol, frame: this.latestFrame!};
+      }
       this.latest = undefined;
       this.latestFrame = frame;
+      const payload: NativeDisplayPayload = {protocol: value.protocol, frame};
+      if (this.connectWaiter) {
+        this.phase = 'open';
+        const waiter = this.connectWaiter;
+        this.connectWaiter = undefined;
+        waiter.resolve(payload);
+        return payload;
+      }
       this.events.frame?.(value.protocol, frame, origin);
-      return {protocol: value.protocol, frame};
+      return payload;
     }
     this.protocol = 'tn5250';
     const view = nativeView(value.view);
+    if (origin === 'input' && this.isOlderVersion(view.version, this.latest?.version)) {
+      return {protocol: 'tn5250', view: this.latest!};
+    }
     // A changed ETag can carry only indicators. The store preserves drafts when the version is unchanged.
     this.latestFrame = undefined;
     this.latest = view;
+    const payload: NativeDisplayPayload = {protocol: 'tn5250', view};
+    if (this.connectWaiter) {
+      this.phase = 'open';
+      const waiter = this.connectWaiter;
+      this.connectWaiter = undefined;
+      waiter.resolve(payload);
+      return payload;
+    }
     this.events.view(view, origin);
-    return {protocol: 'tn5250', view};
+    return payload;
   }
+
+  private stopEventStream(): void {
+    if (this.eventSource) {
+      this.eventSource.close();
+      this.eventSource = undefined;
+    }
+  }
+
+  private startEventStream(handle: string): void {
+    this.stopEventStream();
+    const es = new EventSource(this.api.eventsUrl(handle));
+    this.eventSource = es;
+    es.addEventListener('snapshot', (ev: Event) => {
+      if (this.phase === 'closed' || this.eventSource !== es) return;
+      const msg = ev as MessageEvent;
+      if (typeof msg.lastEventId === 'string' && msg.lastEventId.length > 0) {
+        this.etag = msg.lastEventId;
+      }
+      try {
+        const snapshot: unknown = JSON.parse(String(msg.data));
+        this.consume(snapshot, 'host');
+        if (this.vtPausedForPoll) {
+          this.vtPausedForPoll = false;
+          this.flushVtQueue();
+        }
+      } catch (error) {
+        if (error instanceof NativeRequestError && error.code === 'CONNECTION_ENDED') return;
+        if (this.eventSource === es) {
+          this.stopEventStream();
+          if (this.connectWaiter) {
+            const waiter = this.connectWaiter;
+            this.connectWaiter = undefined;
+            waiter.reject(error);
+          } else {
+            this.events.ended('unavailable');
+            void this.close().catch(() => {});
+          }
+        }
+      }
+    });
+    es.onerror = () => {
+      if (this.phase === 'closed' || this.eventSource !== es) return;
+      // Only fall back / fail when EventSource gives up (CLOSED); transient CONNECTING auto-reconnects.
+      if (es.readyState === EventSource.CLOSED) {
+        this.stopEventStream();
+        if (this.connectWaiter) {
+          const waiter = this.connectWaiter;
+          this.connectWaiter = undefined;
+          waiter.reject(new NativeRequestError(0, 'UNAVAILABLE'));
+        } else if (this.phase === 'open') {
+          this.schedule(0);
+        }
+      }
+    };
+  }
+
+  private connectViaEvents(handle: string, epoch: number): Promise<NativeDisplayPayload> {
+    return new Promise<NativeDisplayPayload>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        if (this.connectWaiter) {
+          this.connectWaiter = undefined;
+          reject(new NativeRequestError(0, 'CONNECT_TIMEOUT'));
+        }
+      }, 30000);
+      const onAbort = () => {
+        clearTimeout(timeout);
+        if (this.connectWaiter) {
+          this.connectWaiter = undefined;
+          reject(new NativeRequestError(0, 'CLOSED'));
+        }
+      };
+      this.lifetime.signal.addEventListener('abort', onAbort, {once: true});
+      this.connectWaiter = {
+        resolve: (payload) => {
+          clearTimeout(timeout);
+          this.lifetime.signal.removeEventListener('abort', onAbort);
+          if (!this.active(epoch)) {
+            reject(new NativeRequestError(0, 'CLOSED'));
+            return;
+          }
+          resolve(payload);
+        },
+        reject: (error) => {
+          clearTimeout(timeout);
+          this.lifetime.signal.removeEventListener('abort', onAbort);
+          reject(error);
+        },
+      };
+      this.startEventStream(handle);
+    });
+  }
+
   private schedule(delayMs = 0): void {
-    if (this.phase !== 'open' || this.mutating || this.timer !== undefined) return;
+    if (this.phase !== 'open' || this.mutating || this.eventSource || this.timer !== undefined) return;
     this.timer = setTimeout(() => { this.timer = undefined; void this.read(); }, delayMs);
   }
   private async read(): Promise<void> {
