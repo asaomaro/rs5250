@@ -109,8 +109,14 @@ fn editable_cells(frame: &Frame, id: usize, ledger: &mut Ledger) -> Result<(), D
         .get(field.spec.start..end)
         .ok_or(DisplayError::InvalidFrame)?;
     ledger.screen.charge(ScreenResource::Work, cells.len())?;
-    if cells.iter().any(|c| {
-        c.nls.is_some() || c.scrollbar.is_some() || (c.field_attribute && c.marker.is_none())
+    let is_pure = field.spec.dbcs == DbcsType::Pure;
+    let last_idx = cells.len().saturating_sub(1);
+    if cells.iter().enumerate().any(|(idx, c)| {
+        let disallowed_nls = c.nls.is_some()
+            && !(is_pure
+                && ((idx == 0 && c.nls == Some(super::super::frame::NlsMarker::Begin))
+                    || (idx == last_idx && c.nls == Some(super::super::frame::NlsMarker::End))));
+        disallowed_nls || c.scrollbar.is_some() || (c.field_attribute && c.marker.is_none())
     }) {
         return Err(DisplayError::UnsupportedFeature(
             UnsupportedFeature::FieldControl,
