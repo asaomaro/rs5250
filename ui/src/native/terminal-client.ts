@@ -65,17 +65,18 @@ export class NativeTerminalClient {
       this.handle = handle;
       const deadline = Date.now() + 30000;
       while (this.active(epoch)) {
-        const response = await this.api.poll(handle, this.etag, this.lifetime.signal);
+        const started = Date.now();
+        const response = await this.api.poll(handle, this.etag, this.lifetime.signal, this.etag ? 5000 : undefined);
         if (!this.active(epoch)) break;
         this.etag = response.etag;
         const payload = this.consume(response.snapshot);
         if (payload) {
           this.phase = 'open';
-          this.schedule();
+          this.schedule(10);
           return payload;
         }
         if (Date.now() >= deadline) throw new NativeRequestError(0, 'CONNECT_TIMEOUT');
-        await this.pause(100);
+        if (Date.now() - started < 50) await this.pause(50);
       }
       throw new NativeRequestError(0, 'CLOSED');
     } catch (error) {
@@ -157,7 +158,7 @@ export class NativeTerminalClient {
         void this.read();
       } else {
         this.flushVtQueue();
-        this.schedule();
+        this.schedule(0);
       }
     }
   }
@@ -216,7 +217,7 @@ export class NativeTerminalClient {
       throw error;
     } finally {
       this.mutating = false;
-      this.schedule();
+      this.schedule(0);
     }
   }
 
@@ -279,18 +280,26 @@ export class NativeTerminalClient {
     this.events.view(view, origin);
     return {protocol: 'tn5250', view};
   }
-  private schedule(): void {
+  private schedule(delayMs = 0): void {
     if (this.phase !== 'open' || this.mutating || this.timer !== undefined) return;
-    this.timer = setTimeout(() => { this.timer = undefined; void this.read(); }, 200);
+    this.timer = setTimeout(() => { this.timer = undefined; void this.read(); }, delayMs);
   }
   private async read(): Promise<void> {
     if (this.phase !== 'open' || this.mutating || !this.handle) return;
     const epoch = this.epoch, controller = new AbortController();
     this.reading = controller;
+    const started = Date.now();
+    let gotSnapshot = false;
     try {
-      const response = await this.api.poll(this.handle, this.etag, AbortSignal.any([controller.signal, this.lifetime.signal]));
+      const response = await this.api.poll(
+        this.handle,
+        this.etag,
+        AbortSignal.any([controller.signal, this.lifetime.signal]),
+        this.etag ? 15000 : undefined,
+      );
       if (!this.active(epoch) || controller.signal.aborted) return;
       this.etag = response.etag;
+      gotSnapshot = response.snapshot !== null;
       this.consume(response.snapshot);
     } catch {
       if (!this.active(epoch) || controller.signal.aborted) return;
@@ -302,7 +311,8 @@ export class NativeTerminalClient {
         this.vtPausedForPoll = false;
         this.flushVtQueue();
       }
-      this.schedule();
+      // Immediately start the next long-poll unless a 304 returned instantaneously (e.g. mock/legacy).
+      this.schedule(gotSnapshot || Date.now() - started >= 50 ? 0 : 50);
     }
   }
 }

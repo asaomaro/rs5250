@@ -204,10 +204,23 @@ impl Runner {
                 },
                 input = self.incoming.recv() => input,
                 next = latest.changed() => {
-                    if matches!(next, Some(SessionState::Live { .. })) {
-                        continue;
+                    match next {
+                        Some(SessionState::Live { .. }) => {
+                            self.entry.notify_update();
+                            continue;
+                        }
+                        Some(SessionState::Closed(end)) => {
+                            if let ts5250_tn5250::session::client::SessionEnd::Failure(err) = end {
+                                eprintln!("[rs5250] 5250 session failed: {err:?}");
+                            }
+                            self.entry.notify_update();
+                            break;
+                        }
+                        None => {
+                            self.entry.notify_update();
+                            break;
+                        }
                     }
-                    break;
                 },
             };
             let Some(job) = job else { break };
@@ -222,6 +235,7 @@ impl Runner {
     fn publish_live(&self, session: &DisplaySession) {
         self.entry.state.lock().expect("registered terminal").phase =
             Phase::Live(session.subscribe());
+        self.entry.notify_update();
     }
 
     async fn establish_associated(
@@ -261,6 +275,7 @@ impl Runner {
                 if !printer.can_establish_display() { return Err(associated_failure()); }
                 state.association = PrinterAssociation::Linked(printer.weak_entry());
                 state.phase = Phase::Live(session.subscribe());
+                self.entry.notify_update();
                 Ok(())
             }
         }

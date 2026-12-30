@@ -599,17 +599,19 @@ impl State {
                     self.presentation = Presentation::Banner;
                 }
                 WireEvent::Record(bytes) => {
-                    if self.is_display_record(bytes.as_slice())? {
-                        if self.progress != Progress::Complete {
-                            self.hold(bytes)?;
-                        } else {
-                            let applied = self.display.apply_record(bytes.as_slice())?;
-                            display = Some(
-                                self.forward_effects(transport, applied, deadline, None)
-                                    .await?,
-                            );
-                            self.presentation = Presentation::Display;
-                            self.startup_deadline = None;
+                    for chunk in split_gds_records(bytes) {
+                        if self.is_display_record(chunk.as_slice())? {
+                            if self.progress != Progress::Complete {
+                                self.hold(chunk)?;
+                            } else {
+                                let applied = self.display.apply_record(chunk.as_slice())?;
+                                display = Some(
+                                    self.forward_effects(transport, applied, deadline, None)
+                                        .await?,
+                                );
+                                self.presentation = Presentation::Display;
+                                self.startup_deadline = None;
+                            }
                         }
                     }
                 }
@@ -855,6 +857,37 @@ async fn until<T>(
         .map_err(|_| ConversationError::Timeout)?;
     ensure_deadline(deadline)?;
     result
+}
+
+/// Splits concatenated GDS records carried inside a single Telnet `IAC EOR` frame.
+/// If the lengths do not partition the frame cleanly, returns the original frame intact so
+/// downstream GDS validation reports the framing error.
+fn split_gds_records(bytes: Bytes) -> Vec<Bytes> {
+    let raw = bytes.as_slice();
+    if raw.len() < 10 {
+        return vec![bytes];
+    }
+    let first_len = usize::from(u16::from_be_bytes([raw[0], raw[1]]));
+    if first_len < 10 || first_len >= raw.len() {
+        return vec![bytes];
+    }
+    let mut spans = Vec::new();
+    let mut offset = 0;
+    while offset < raw.len() {
+        if raw.len() - offset < 10 {
+            return vec![bytes];
+        }
+        let len = usize::from(u16::from_be_bytes([raw[offset], raw[offset + 1]]));
+        if len < 10 || offset + len > raw.len() {
+            return vec![bytes];
+        }
+        spans.push((offset, offset + len));
+        offset += len;
+    }
+    spans
+        .into_iter()
+        .map(|(start, end)| Bytes::new(raw[start..end].to_vec()))
+        .collect()
 }
 
 #[cfg(test)]

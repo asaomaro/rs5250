@@ -238,7 +238,7 @@ pub(super) fn translate(
                     } else if pair == 0x1e1e {
                         '；'
                     } else {
-                        super::text_tables::dbcs(ccsid, pair)?
+                        super::text_tables::dbcs(ccsid, pair).unwrap_or('\u{FFFD}')
                     };
                     frame.physical_mut(previous)?.translated = T::Scalar(decoded);
                     frame.physical_mut(i)?.translated = T::Scalar(decoded);
@@ -270,7 +270,17 @@ pub(super) fn finish_run(
     ccsid: u32,
     ledger: &mut super::limits::Ledger,
 ) -> Result<(), super::error::DisplayError> {
-    track(frame, start, len)?;
+    let total = frame.cells.len();
+    if start + len <= total {
+        track(frame, start, len)?;
+    } else {
+        let first = total - start;
+        let second = len - first;
+        track(frame, start, first)?;
+        if second > 0 {
+            track(frame, 0, second)?;
+        }
+    }
     if crate::terminal_type::is_dbcs_ccsid(ccsid) {
         if touched {
             track(frame, 0, frame.cells.len() - 1)?;

@@ -14,19 +14,26 @@ use crate::{
 use axum::{
     Extension, Router,
     body::{Body, to_bytes},
-    extract::{Path, Request, State, rejection::PathRejection},
+    extract::{Path, Query, Request, State, rejection::{PathRejection, QueryRejection}},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{delete, get, post},
 };
 use serde::Deserialize;
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 use tokio::sync::{OwnedSemaphorePermit, oneshot};
 
 const MAX_INPUT_BODY: usize = 32768;
 // A full alternate-screen draft is one bounded intent, never a sequence of input HTTP requests.
 const MAX_DRAFT_BODY: usize = 256 * 1024;
 const MAX_SAVED_REPLY: usize = 8 * 1024 * 1024;
+const MAX_SNAPSHOT_WAIT_MS: u64 = 25_000;
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct SnapshotQuery {
+    wait_ms: Option<u64>,
+}
 
 impl IntoResponse for RegistryError {
     fn into_response(self) -> Response {
@@ -67,6 +74,7 @@ pub(crate) async fn call_snapshot(api: Api, principal: Principal, handle: String
         State(api),
         Extension(Access::from_principal(principal)),
         Ok(Path(handle)),
+        Ok(Query(SnapshotQuery::default())),
         HeaderMap::new(),
     )
     .await
@@ -230,19 +238,31 @@ async fn snapshot(
     State(api): State<Api>,
     Extension(access): Extension<Access>,
     handle: Handle,
+    query: Result<Query<SnapshotQuery>, QueryRejection>,
     headers: HeaderMap,
 ) -> Response {
+    let Query(query) = match query {
+        Ok(query) => query,
+        Err(_) => return terminal::Error::Invalid.into_response(),
+    };
     let (actor, entry) = match find(&api, access, handle) {
         Ok(found) => found,
-        Err(error) => return error.into_response(),
-    };
-    let permit = match api.terminals.reserve_http() {
-        Ok(permit) => permit,
         Err(error) => return error.into_response(),
     };
     if let Err(error) = entry.claim(&api.authority, &actor) {
         return error.into_response();
     }
+    if let Some(wait_ms) = query.wait_ms.filter(|&ms| ms > 0)
+        && let Some(etag) = terminal::one_header(&headers, "if-none-match")
+    {
+        entry
+            .wait_for_change(etag, Duration::from_millis(wait_ms.min(MAX_SNAPSHOT_WAIT_MS)))
+            .await;
+    }
+    let permit = match api.terminals.reserve_http() {
+        Ok(permit) => permit,
+        Err(error) => return error.into_response(),
+    };
     let reply = entry
         .publication()
         .and_then(|publication| {

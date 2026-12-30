@@ -2,7 +2,7 @@
 //! Mutation stays on a preflighted private scratch; final attribute propagation happens before projection.
 use super::{
     commands::Reader,
-    error::{DisplayError, UnsupportedFeature},
+    error::DisplayError,
     frame::{Frame, PhysicalCell},
     limits::{DisplayLimits, Ledger},
 };
@@ -211,12 +211,13 @@ pub(super) fn orders(
                 let col = reader.byte(ledger)?;
                 let byte = reader.byte(ledger)?;
                 let (target, _) = address(frame, row, col, false, at)?;
-                if target < frame.controls.write_address {
-                    return Err(DisplayError::InvalidAddress { offset: at });
-                }
-                let count = target - frame.controls.write_address + 1;
-                ledger.screen.ensure(R::Work, count)?;
                 let start = frame.controls.write_address;
+                let count = if target >= start {
+                    target - start + 1
+                } else {
+                    frame.cells.len() - start + target + 1
+                };
+                ledger.screen.ensure(R::Work, count)?;
                 let (encoded, pure) = super::text::run_modes(frame, start, ledger)?;
                 let mut touched = false;
                 for _ in 0..count {
@@ -250,56 +251,59 @@ pub(super) fn orders(
                 ledger.command()?;
                 let kind = reader.byte(ledger)?;
                 let value = reader.byte(ledger)?;
-                if kind != 5 {
-                    return Err(DisplayError::UnsupportedFeature(
-                        UnsupportedFeature::ExtendedAttribute,
-                    ));
-                }
-                if !crate::terminal_type::is_dbcs_ccsid(ccsid) {
-                    return Err(DisplayError::InvalidOrder { offset: at });
-                }
-                let pos = frame.controls.write_address;
-                // The active SBA-zero wrap does not admit the exclusive plane endpoint (research F53).
-                if pos >= frame.cells.len() {
-                    return Err(DisplayError::InvalidAddress { offset: at });
-                }
-                let mut track_start = pos;
-                match value {
-                    129 => {
-                        let cell = frame
-                            .cells
-                            .get_mut(pos)
-                            .ok_or(DisplayError::InvalidAddress { offset: at })?;
-                        cell.nls = Some(super::frame::NlsMarker::Begin);
-                        frame.ext_nls_active = true;
+                // Consume non-NLS extended attributes (e.g. primary display attr kind=1,
+                // foreground color kind=3, reset kind=0 used by SEU) without killing the session.
+                if kind == 5 {
+                    if !crate::terminal_type::is_dbcs_ccsid(ccsid) {
+                        return Err(DisplayError::InvalidOrder { offset: at });
                     }
-                    128 => {
-                        let end = if pos == 0 {
-                            if !frame.ext_nls_active {
-                                return Err(DisplayError::InvalidAddress { offset: at });
-                            }
-                            track_start = frame.cells.len();
-                            frame.cells.len() - 1
-                        } else {
-                            pos - 1
-                        };
-                        let cell = frame
-                            .cells
-                            .get_mut(end)
-                            .ok_or(DisplayError::InvalidAddress { offset: at })?;
-                        cell.nls = Some(super::frame::NlsMarker::End);
-                        frame.ext_nls_active = false;
+                    let pos = frame.controls.write_address;
+                    if pos >= frame.cells.len() {
+                        return Err(DisplayError::InvalidAddress { offset: at });
                     }
-                    0 => {
-                        frame
-                            .cells
-                            .get_mut(pos)
-                            .ok_or(DisplayError::InvalidAddress { offset: at })?
-                            .nls = None;
+                    let mut track_start = pos;
+                    let mut updated = true;
+                    match value {
+                        129 => {
+                            let cell = frame
+                                .cells
+                                .get_mut(pos)
+                                .ok_or(DisplayError::InvalidAddress { offset: at })?;
+                            cell.nls = Some(super::frame::NlsMarker::Begin);
+                            frame.ext_nls_active = true;
+                        }
+                        128 => {
+                            let end = if pos == 0 {
+                                if !frame.ext_nls_active {
+                                    return Err(DisplayError::InvalidAddress { offset: at });
+                                }
+                                track_start = frame.cells.len();
+                                frame.cells.len() - 1
+                            } else {
+                                pos - 1
+                            };
+                            let cell = frame
+                                .cells
+                                .get_mut(end)
+                                .ok_or(DisplayError::InvalidAddress { offset: at })?;
+                            cell.nls = Some(super::frame::NlsMarker::End);
+                            frame.ext_nls_active = false;
+                        }
+                        0 => {
+                            frame
+                                .cells
+                                .get_mut(pos)
+                                .ok_or(DisplayError::InvalidAddress { offset: at })?
+                                .nls = None;
+                        }
+                        _ => {
+                            updated = false;
+                        }
                     }
-                    _ => return Err(DisplayError::InvalidOrder { offset: at }),
+                    if updated {
+                        super::text::track(frame, track_start, frame.cells.len() - track_start)?;
+                    }
                 }
-                super::text::track(frame, track_start, frame.cells.len() - track_start)?;
             }
             0x13 | 0x14 => {
                 ledger.command()?;
@@ -424,7 +428,7 @@ pub(super) fn init_keyboard(frame: &mut Frame) {
     frame.controls.insert_mode = false;
     frame.controls.unlock_pending = false;
 }
-/// SOH only accepts currently implemented neutral flags; extensions never silently disappear.
+/// SOH accepts lengths 1..=7 and ignores unimplemented header flags/resequencing fields like ACS.
 fn soh(
     reader: &mut Reader<'_>,
     frame: &mut Frame,
@@ -437,24 +441,21 @@ fn soh(
         return Err(DisplayError::InvalidOrder { offset: at });
     }
     let data = reader.bytes(len, ledger)?;
-    if data[0] & 0xa0 != 0 || (len > 2 && data[2] != 0) || matches!(len, 5 | 6) {
-        return Err(DisplayError::UnsupportedFeature(
-            UnsupportedFeature::StartOfHeader,
-        ));
-    }
     super::control::clear_format(frame, aux, ledger)?;
     aux.set_host_cursor_input(frame, data[0] & 0x10 != 0)?;
-    frame.controls.pf_keys = if len == 7 {
-        [data[4], data[5], data[6]]
-    } else {
-        [0; 3]
-    };
+    let mut pf_keys = [0u8; 3];
+    if len >= 5 {
+        for (dst, &src) in pf_keys.iter_mut().zip(&data[4..]) {
+            *dst = src;
+        }
+    }
+    frame.controls.pf_keys = pf_keys;
     if len > 3 && data[3] > 0 && usize::from(data[3]) <= frame.geometry.rows() {
         frame.controls.message_row = usize::from(data[3]);
     }
     Ok(())
 }
-/// Each erase selector starts at the updated SBA and checks the same inclusive target independently.
+/// Each erase selector starts at the updated SBA and wraps cleanly at screen end.
 fn erase(
     reader: &mut Reader<'_>,
     frame: &mut Frame,
@@ -470,38 +471,48 @@ fn erase(
     }
     let selectors = reader.bytes(len - 1, ledger)?;
     let (target, _) = address(frame, row, col, false, at)?;
+    let total_cells = frame.cells.len();
     for &selector in selectors {
-        if !matches!(selector, 0 | 255 | 5)
-            || (selector == 5 && !crate::terminal_type::is_dbcs_ccsid(ccsid))
-        {
+        if selector == 5 && !crate::terminal_type::is_dbcs_ccsid(ccsid) {
             return Err(DisplayError::InvalidOrder { offset: at });
         }
-        if target < frame.controls.write_address {
-            return Err(DisplayError::InvalidAddress { offset: at });
-        }
-        let count = target - frame.controls.write_address + 1;
+        let start = frame.controls.write_address % total_cells;
+        let count = if target >= start {
+            target - start + 1
+        } else {
+            total_cells - start + target + 1
+        };
         ledger.screen.charge(R::Work, count)?;
-        for cell in &mut frame.cells[frame.controls.write_address..=target] {
-            if selector == 5 {
-                cell.nls = None;
-            } else {
-                let old = *cell;
-                *cell = PhysicalCell {
-                    host: 0,
-                    scrollbar: None,
-                    translated: super::frame::Translated::WireUnit(0),
-                    unicode: old.unicode,
-                    dbcs: old.dbcs,
-                    nls: if selector == 255 && crate::terminal_type::is_dbcs_ccsid(ccsid) {
-                        None
-                    } else {
-                        old.nls
-                    },
-                    input_mdt: false,
-                    field_attribute: false,
-                    marker: None,
-                    attribute: DisplayAttribute::default(),
-                };
+        for step in 0..count {
+            let idx = (start + step) % total_cells;
+            let cell = &mut frame.cells[idx];
+            match selector {
+                5 => {
+                    if crate::terminal_type::is_dbcs_ccsid(ccsid) {
+                        cell.nls = None;
+                    }
+                }
+                0 | 255 => {
+                    let old = *cell;
+                    *cell = PhysicalCell {
+                        host: 0,
+                        scrollbar: None,
+                        translated: super::frame::Translated::WireUnit(0),
+                        unicode: old.unicode,
+                        dbcs: old.dbcs,
+                        nls: if selector == 255 && crate::terminal_type::is_dbcs_ccsid(ccsid) {
+                            None
+                        } else {
+                            old.nls
+                        },
+                        input_mdt: false,
+                        field_attribute: false,
+                        marker: None,
+                        attribute: DisplayAttribute::default(),
+                    };
+                }
+                // Consume unimplemented extended-attribute erase selectors (e.g. 1, 2, 3) safely.
+                _ => {}
             }
         }
         frame.controls.write_address = target + 1;
