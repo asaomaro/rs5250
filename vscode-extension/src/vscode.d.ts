@@ -20,6 +20,7 @@ declare module "vscode" {
   }
   export namespace env {
     export function asExternalUri(target: Uri): Thenable<Uri>;
+    export function openExternal(target: Uri): Thenable<boolean>;
   }
   export class Position {
     constructor(line: number, character: number);

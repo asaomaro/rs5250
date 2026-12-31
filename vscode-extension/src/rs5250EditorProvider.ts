@@ -1,6 +1,8 @@
 /**
  * Custom Editor provider binding `.rs5250*` documents to the native Rust
- * `rs5250-server` and existing Vue UI (`ui/dist`) inside a VS Code Webview.
+ * `rs5250-server` and single-app Vue UI (`ui/dist/embed.html`) inside a VS Code Webview.
+ * Each `.rs5250*` file opens exactly one dedicated app (emulator / printer / spool / sql / ifs),
+ * matching the TypeScript version's `embed.html` + `postMessage` contract.
  */
 
 import { basename, extname } from "node:path";
@@ -11,9 +13,26 @@ import {
   type SettingsSession,
   type SettingsSystem,
 } from "./nativeClient.js";
-import { kindFromFilename, parseDocument, serializeDocument, type Rs5250Document, type Rs5250DocumentKind } from "./schema.js";
+import {
+  EMBED_CONNECTION_KEYS,
+  embedConnectionError,
+  type ConnectPayload,
+  type EmbedAppKind,
+  type HostToWebviewMessage,
+  type SettingsFormValues,
+  type WebviewToHostMessage,
+} from "./protocol.js";
+import {
+  appKindFromDocumentKind,
+  kindFromFilename,
+  parseDocument,
+  serializeDocument,
+  type Rs5250Document,
+  type Rs5250DocumentKind,
+  type Rs5250Security,
+} from "./schema.js";
 import type { ExtensionSecretCrypto } from "./secretCrypto.js";
-import { buildErrorWebviewHtml, buildSetupWebviewHtml, buildWebviewHtml } from "./webviewHtml.js";
+import { buildErrorWebviewHtml, buildWebviewHtml } from "./webviewHtml.js";
 
 export type SettingsScope = "personal" | "shared";
 
@@ -50,11 +69,13 @@ export interface EditorProviderDeps {
   log: (message: string) => void;
   /** Optional URI resolver (wraps `vscode.env.asExternalUri` for Remote VS Code). */
   asExternalUri?: (targetUrl: string) => Promise<string>;
+  /** Optional external URL opener (wraps `vscode.env.openExternal`). */
+  openExternal?: (url: string) => Promise<void>;
   /** Optional listener registration for external edits to open `.rs5250*` documents. */
   onDidChangeTextDocument?: (
     listener: (event: { document: TextDocumentLike }) => void
   ) => DisposableLike;
-  /** Optional callback to persist updated document content (used by empty-file setup form). */
+  /** Optional callback to persist updated document content when `SettingsForm` saves. */
   writeDocument?: (document: TextDocumentLike, content: string) => Promise<void>;
   /** Optional override for syncing document settings/credentials to `rs5250-server`. */
   syncDocument?: (
@@ -160,6 +181,33 @@ function asSession(value: unknown): SettingsSession | null {
   return value as unknown as SettingsSession;
 }
 
+function defaultPortForKind(kind: Rs5250DocumentKind, security: Rs5250Security): number {
+  if (kind === "spool" || kind === "sql" || kind === "ifs") {
+    return security === "tls" ? 9476 : 9470;
+  }
+  return security === "tls" ? 992 : 23;
+}
+
+function isSessionApp(app: EmbedAppKind): boolean {
+  return app === "emulator" || app === "printer";
+}
+
+function isSettingsFormValues(v: unknown): v is SettingsFormValues {
+  if (!isRecord(v)) return false;
+  return typeof v.host === "string" && embedConnectionError(v) === undefined;
+}
+
+function titleFromFilename(fsPath: string): string {
+  const name = basename(fsPath);
+  const ext = extname(name);
+  const stem = ext ? name.slice(0, -ext.length) : name;
+  return stem.trim() || "rs5250";
+}
+
+function normalizeEol(text: string): string {
+  return text.replace(/\r\n/g, "\n");
+}
+
 export interface UpsertOptions {
   autoSignon?: boolean;
 }
@@ -213,20 +261,15 @@ export function upsertSystemAndSession(
         security: doc.security,
       },
     };
-    if (doc.user !== undefined) {
-      updated.signon_user = doc.user;
-    }
-    if (options?.autoSignon === true) {
-      updated.auto_signon = true;
-    }
-    if (
-      existing.label !== updated.label ||
-      existing.endpoint.host !== updated.endpoint.host ||
-      existing.endpoint.port !== updated.endpoint.port ||
-      existing.endpoint.security !== updated.endpoint.security ||
-      existing.signon_user !== updated.signon_user ||
-      existing.auto_signon !== updated.auto_signon
-    ) {
+    if (doc.user !== undefined) updated.signon_user = doc.user;
+    if (options?.autoSignon === true) updated.auto_signon = true;
+    if (doc.ccsid !== undefined) updated.ccsid = doc.ccsid;
+    if (doc.spoolCcsid !== undefined) updated.spool_ccsid = doc.spoolCcsid;
+    if (doc.katakanaVariant !== undefined) updated.katakana_variant = doc.katakanaVariant;
+    if (doc.ifsPath !== undefined) updated.ifs_path = doc.ifsPath;
+    if (doc.sqlInitial !== undefined) updated.sql_initial = doc.sqlInitial;
+
+    if (!jsonValuesEqual(existing, updated)) {
       systems[systemIndex] = updated;
       changed = true;
     }
@@ -245,6 +288,11 @@ export function upsertSystemAndSession(
       },
       ...(doc.user !== undefined ? { signon_user: doc.user } : {}),
       ...(options?.autoSignon === true ? { auto_signon: true } : {}),
+      ...(doc.ccsid !== undefined ? { ccsid: doc.ccsid } : {}),
+      ...(doc.spoolCcsid !== undefined ? { spool_ccsid: doc.spoolCcsid } : {}),
+      ...(doc.katakanaVariant !== undefined ? { katakana_variant: doc.katakanaVariant } : {}),
+      ...(doc.ifsPath !== undefined ? { ifs_path: doc.ifsPath } : {}),
+      ...(doc.sqlInitial !== undefined ? { sql_initial: doc.sqlInitial } : {}),
     };
     systems.push(system);
     changed = true;
@@ -272,6 +320,35 @@ export function upsertSystemAndSession(
       );
     }
 
+    const applyDisplayOptions = (
+      base: Record<string, unknown> | undefined
+    ): Record<string, unknown> | undefined => {
+      if (sessionKind === "vt") {
+        if (targetCcsid !== null || targetDevice !== null) {
+          return {
+            ...(isRecord(base) ? base : {}),
+            protocol: "vt",
+            host_profile: "ibm_i",
+          };
+        }
+        return base;
+      }
+      if (sessionKind === "display") {
+        if (doc.screenSize === undefined && doc.enhanced === undefined) {
+          return base;
+        }
+        const next: Record<string, unknown> = isRecord(base) ? { ...base } : {};
+        if (doc.screenSize !== undefined) {
+          next.size = doc.screenSize === "27x132" ? "wide" : "normal";
+        }
+        if (doc.enhanced !== undefined) {
+          next.profile = doc.enhanced ? "enhanced" : "standard";
+        }
+        return next;
+      }
+      return base;
+    };
+
     if (sessionIndex >= 0) {
       const existing = parsedSessions[sessionIndex]!;
       const updated: SettingsSession = {
@@ -287,13 +364,12 @@ export function upsertSystemAndSession(
         delete updated.display_options;
         delete updated.printer_options;
       }
-      if (sessionKind === "vt" && (targetCcsid !== null || targetDevice !== null)) {
-        const existingVtOptions = isRecord(updated.display_options) ? updated.display_options : {};
-        updated.display_options = {
-          ...existingVtOptions,
-          protocol: "vt",
-          host_profile: "ibm_i",
-        };
+      const nextDisplayOpts = applyDisplayOptions(updated.display_options);
+      if (nextDisplayOpts !== undefined) {
+        updated.display_options = nextDisplayOpts;
+      }
+      if (doc.watermark !== undefined) {
+        updated.watermark = doc.watermark;
       }
       if (
         existing.label !== updated.label ||
@@ -302,7 +378,8 @@ export function upsertSystemAndSession(
         (existing.ccsid ?? null) !== updated.ccsid ||
         (existing.device ?? null) !== updated.device ||
         !jsonValuesEqual(existing.display_options, updated.display_options) ||
-        !jsonValuesEqual(existing.printer_options, updated.printer_options)
+        !jsonValuesEqual(existing.printer_options, updated.printer_options) ||
+        !jsonValuesEqual(existing.watermark, updated.watermark)
       ) {
         sessions[sessionIndex] = updated;
         changed = true;
@@ -319,6 +396,7 @@ export function upsertSystemAndSession(
           [system.id, sessionKind, doc.deviceName ?? "", doc.ccsid ? String(doc.ccsid) : ""],
           usedSessionIds
         );
+      const nextDisplayOpts = applyDisplayOptions(undefined);
       const created: SettingsSession = {
         id,
         label: doc.label,
@@ -326,9 +404,8 @@ export function upsertSystemAndSession(
         kind: sessionKind,
         ccsid: targetCcsid,
         device: targetDevice,
-        ...(sessionKind === "vt" && (targetCcsid !== null || targetDevice !== null)
-          ? { display_options: { protocol: "vt", host_profile: "ibm_i" } }
-          : {}),
+        ...(nextDisplayOpts !== undefined ? { display_options: nextDisplayOpts } : {}),
+        ...(doc.watermark !== undefined ? { watermark: doc.watermark } : {}),
       };
       sessions.push(created);
       sessionId = created.id;
@@ -414,7 +491,7 @@ export async function syncDocumentToServer(
 }
 
 /**
- * Build the loopback iframe initial path with parsed `.rs5250*` document parameters.
+ * Build the loopback iframe initial path for legacy/inspection helpers.
  * Raw or encrypted passwords are NEVER placed in the URL query string.
  */
 export function buildInitialPath(doc: Rs5250Document, scope?: SettingsScope): string {
@@ -435,56 +512,133 @@ export function buildInitialPath(doc: Rs5250Document, scope?: SettingsScope): st
   return `/?${params.toString()}`;
 }
 
+/** Convert a native v1 `.rs5250*` document into a `ConnectPayload` for `embed.html`. */
+function buildPayloadFromDocument(
+  doc: Rs5250Document,
+  title: string,
+  secretCrypto: ExtensionSecretCrypto,
+  includeSessionSecrets: boolean
+): ConnectPayload {
+  const app = appKindFromDocumentKind(doc.kind);
+  const payload: ConnectPayload = {
+    app,
+    host: doc.host,
+    title: doc.label || title,
+    port: doc.port,
+    tls: doc.security === "tls",
+  };
+  if (doc.ccsid !== undefined) payload.ccsid = doc.ccsid;
+  if (doc.spoolCcsid !== undefined) payload.spoolCcsid = doc.spoolCcsid;
+  if (doc.katakanaVariant !== undefined) payload.katakanaVariant = doc.katakanaVariant;
+  if (doc.kind === "display") {
+    payload.terminal = doc.protocol === "tn3270" ? "3270" : "5250";
+  }
+  if (doc.deviceName !== undefined) payload.deviceName = doc.deviceName;
+  if (doc.screenSize !== undefined) payload.screenSize = doc.screenSize;
+  if (doc.watermark !== undefined) payload.watermark = doc.watermark;
+  for (const key of EMBED_CONNECTION_KEYS) {
+    if (doc[key] !== undefined) Object.assign(payload, { [key]: doc[key] });
+  }
+  if (doc.user !== undefined && (includeSessionSecrets || isSessionApp(app))) {
+    payload.user = doc.user;
+  }
+  if (includeSessionSecrets && isSessionApp(app) && doc.encryptedPassword) {
+    try {
+      payload.password = secretCrypto.decrypt(doc.encryptedPassword);
+    } catch {
+      // Keep payload usable for manual sign-on if stored ciphertext cannot be decrypted.
+    }
+  }
+  return payload;
+}
+
+/** Build a new validated v1 `Rs5250Document` by merging `SettingsFormValues` onto an optional existing doc. */
+function buildDocumentFromSettings(
+  kind: Rs5250DocumentKind,
+  title: string,
+  values: SettingsFormValues,
+  existing: Rs5250Document | undefined,
+  secretCrypto: ExtensionSecretCrypto
+): Rs5250Document {
+  const host = values.host.trim();
+  const security: Rs5250Security = values.tls ? "tls" : "plaintext";
+  const port = values.port ?? defaultPortForKind(kind, security);
+  const next: Rs5250Document = {
+    version: 1,
+    kind,
+    label: existing?.label || title,
+    host,
+    port,
+    security,
+  };
+  if (kind === "display") {
+    next.protocol =
+      values.terminal === "3270"
+        ? "tn3270"
+        : existing?.protocol === "vt"
+          ? "vt"
+          : "tn5250";
+  }
+  if (values.ccsid !== undefined) next.ccsid = values.ccsid;
+  if (values.spoolCcsid !== undefined) next.spoolCcsid = values.spoolCcsid;
+  if (values.katakanaVariant !== undefined) next.katakanaVariant = values.katakanaVariant;
+  if (values.deviceName !== undefined && values.deviceName.trim() !== "") {
+    next.deviceName = values.deviceName.trim();
+  }
+  if (values.screenSize !== undefined && kind === "display" && values.terminal !== "3270") {
+    next.screenSize = values.screenSize;
+  }
+  if (values.watermark !== undefined) next.watermark = values.watermark;
+  for (const key of EMBED_CONNECTION_KEYS) {
+    if (values[key] !== undefined) {
+      Object.assign(next, { [key]: values[key] });
+    }
+  }
+  if (values.user !== undefined && values.user.trim() !== "") {
+    next.user = values.user.trim();
+  }
+  if (values.password !== undefined && values.password.length > 0) {
+    next.encryptedPassword = secretCrypto.encrypt(values.password);
+  } else if (existing?.encryptedPassword) {
+    next.encryptedPassword = existing.encryptedPassword;
+  }
+  if (existing?.systemId !== undefined) next.systemId = existing.systemId;
+  if (existing?.sessionId !== undefined) next.sessionId = existing.sessionId;
+  return parseDocument(JSON.stringify(next));
+}
+
 export class Rs5250EditorProvider {
   static readonly viewType = "rs5250.editor";
 
   constructor(private readonly deps: EditorProviderDeps) {}
 
-  /** Open a `.rs5250*` document in a strict-CSP Webview backed by `rs5250-server` + `ui/dist`. */
+  /** Open a `.rs5250*` document in a single-app `embed.html` Webview backed by `rs5250-server`. */
   async resolveCustomTextEditor(
     document: TextDocumentLike,
     webviewPanel: WebviewPanelLike
   ): Promise<Rs5250Document | undefined> {
-    const initialText = document.getText();
-    const isInitiallyEmpty = initialText.trim().length === 0;
-    let initialParsed: Rs5250Document | undefined;
-    let setupKind: Rs5250DocumentKind | undefined;
-
-    if (isInitiallyEmpty) {
-      try {
-        setupKind = kindFromFilename(document.uri.fsPath);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        this.deps.log(`Invalid rs5250 document (${document.uri.fsPath}): ${message}`);
-        webviewPanel.webview.options = { enableScripts: false };
-        webviewPanel.title = "Invalid rs5250 Document";
-        webviewPanel.webview.html = buildErrorWebviewHtml(message);
-        return undefined;
-      }
-    } else {
-      try {
-        initialParsed = parseDocument(initialText);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        this.deps.log(`Invalid rs5250 document (${document.uri.fsPath}): ${message}`);
-        webviewPanel.webview.options = { enableScripts: false };
-        webviewPanel.title = "Invalid rs5250 Document";
-        webviewPanel.webview.html = buildErrorWebviewHtml(message);
-        return undefined;
-      }
+    let docKind: Rs5250DocumentKind;
+    try {
+      docKind = kindFromFilename(document.uri.fsPath);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.deps.log(`Unsupported rs5250 document (${document.uri.fsPath}): ${message}`);
+      webviewPanel.webview.options = { enableScripts: false };
+      webviewPanel.title = "Invalid rs5250 Document";
+      webviewPanel.webview.html = buildErrorWebviewHtml(message);
+      return undefined;
     }
+
+    const appKind = appKindFromDocumentKind(docKind);
+    const title = titleFromFilename(document.uri.fsPath);
 
     let disposed = false;
     let acquired = false;
     let released = false;
-    let servicePort: number | undefined;
-    let acquiringPromise: Promise<number | undefined> | undefined;
-    let changeSubscription: DisposableLike | undefined;
-    let messageSubscription: DisposableLike | undefined;
-    let updateGeneration = 0;
-    const normalizeEol = (text: string): string => text.replace(/\r\n/g, "\n");
-    let lastAppliedText = normalizeEol(initialText);
-    let inSetupMode = isInitiallyEmpty;
+    let messageSub: DisposableLike | undefined;
+    let changeSub: DisposableLike | undefined;
+    let lastWritten: string | undefined;
+    let queue: Promise<void> = Promise.resolve();
 
     const releaseOnce = () => {
       if (released) return;
@@ -492,64 +646,127 @@ export class Rs5250EditorProvider {
       void this.deps.releaseService();
     };
 
-    const ensureService = async (): Promise<number | undefined> => {
-      if (servicePort !== undefined) return servicePort;
-      if (!acquiringPromise) {
-        acquiringPromise = (async () => {
-          const { port } = await this.deps.acquireService();
-          acquired = true;
-          if (disposed) {
-            releaseOnce();
-            return undefined;
-          }
-          servicePort = port;
-          return port;
-        })();
-      }
-      try {
-        return await acquiringPromise;
-      } catch (err) {
-        acquiringPromise = undefined;
-        throw err;
-      }
-    };
-
     webviewPanel.onDidDispose(() => {
       disposed = true;
-      changeSubscription?.dispose();
-      changeSubscription = undefined;
-      messageSubscription?.dispose();
-      messageSubscription = undefined;
+      messageSub?.dispose();
+      messageSub = undefined;
+      changeSub?.dispose();
+      changeSub = undefined;
       if (acquired) {
         releaseOnce();
       }
     });
 
-    const applyDocument = async (
-      rawText: string,
-      preParsed?: Rs5250Document
-    ): Promise<Rs5250Document | undefined> => {
-      const generation = ++updateGeneration;
-      let parsed: Rs5250Document;
-      if (preParsed) {
-        parsed = preParsed;
-      } else {
+    let port: number;
+    try {
+      ({ port } = await this.deps.acquireService());
+      acquired = true;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.deps.log(`Failed to start rs5250-server: ${message}`);
+      if (!disposed) {
+        webviewPanel.webview.options = { enableScripts: false };
+        webviewPanel.title = "rs5250 Error";
+        webviewPanel.webview.html = buildErrorWebviewHtml(message, "Failed to start rs5250-server");
+      }
+      return undefined;
+    }
+
+    if (disposed) {
+      releaseOnce();
+      return undefined;
+    }
+
+    const embedPath = `/embed.html?app=${encodeURIComponent(appKind)}`;
+    const localUrl = `http://127.0.0.1:${port}${embedPath}`;
+    let externalUrl: string | undefined;
+    if (this.deps.asExternalUri) {
+      try {
+        externalUrl = await this.deps.asExternalUri(localUrl);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.deps.log(`asExternalUri fallback to loopback: ${message}`);
+      }
+    }
+
+    if (disposed) {
+      releaseOnce();
+      return undefined;
+    }
+
+    const post = (msg: HostToWebviewMessage): void => {
+      if (!disposed) {
+        void webviewPanel.webview.postMessage?.(msg);
+      }
+    };
+
+    const sendLoaded = (): void => {
+      const raw = document.getText();
+      if (raw.trim().length === 0) {
+        post({ type: "loaded", payload: { app: appKind, host: "", title } });
+        return;
+      }
+      try {
+        const parsed = parseDocument(raw);
+        post({
+          type: "loaded",
+          payload: buildPayloadFromDocument(parsed, title, this.deps.secretCrypto, false),
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.deps.log(`Invalid rs5250 document (${document.uri.fsPath}): ${message}`);
+        post({ type: "fileInvalid", message });
+      }
+    };
+
+    const handleSave = async (values: SettingsFormValues): Promise<void> => {
+      const raw = document.getText();
+      let existing: Rs5250Document | undefined;
+      if (raw.trim().length > 0) {
         try {
-          parsed = parseDocument(rawText);
-        } catch (err) {
-          if (disposed || generation !== updateGeneration) return undefined;
-          const message = err instanceof Error ? err.message : String(err);
-          this.deps.log(`Invalid rs5250 document (${document.uri.fsPath}): ${message}`);
-          webviewPanel.webview.options = { enableScripts: false };
-          webviewPanel.title = "Invalid rs5250 Document";
-          webviewPanel.webview.html = buildErrorWebviewHtml(message);
-          return undefined;
+          existing = parseDocument(raw);
+        } catch {
+          existing = undefined;
         }
       }
+      try {
+        const nextDoc = buildDocumentFromSettings(
+          docKind,
+          title,
+          values,
+          existing,
+          this.deps.secretCrypto
+        );
+        const serialized = serializeDocument(nextDoc);
+        lastWritten = normalizeEol(serialized);
+        if (this.deps.writeDocument) {
+          await this.deps.writeDocument(document, serialized);
+        }
+        post({
+          type: "saved",
+          payload: buildPayloadFromDocument(nextDoc, title, this.deps.secretCrypto, false),
+        });
+      } catch (err) {
+        lastWritten = undefined;
+        const message = err instanceof Error ? err.message : String(err);
+        this.deps.log(`Failed to save rs5250 document (${document.uri.fsPath}): ${message}`);
+        post({ type: "saveError", message });
+      }
+    };
 
-      const port = await ensureService();
-      if (port === undefined || disposed || generation !== updateGeneration) {
-        return undefined;
+    const handleConnect = async (): Promise<void> => {
+      const raw = document.getText();
+      if (raw.trim().length === 0) {
+        post({ type: "saveError", message: "ホストを入力して保存してください。" });
+        return;
+      }
+      let parsed: Rs5250Document;
+      try {
+        parsed = parseDocument(raw);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        post({ type: "fileInvalid", message });
+        return;
       }
 
       let decryptedPassword: string | undefined;
@@ -562,7 +779,7 @@ export class Rs5250EditorProvider {
         }
       }
 
-      let synced: SyncDocumentResult | void = undefined;
+      let synced: SyncDocumentResult | void;
       try {
         synced = this.deps.syncDocument
           ? await this.deps.syncDocument(port, parsed, decryptedPassword)
@@ -570,134 +787,94 @@ export class Rs5250EditorProvider {
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         this.deps.log(`Failed to sync rs5250 document to server: ${message}`);
+        post({ type: "saveError", message: `接続設定を反映できません: ${message}` });
+        return;
       }
 
-      if (disposed || generation !== updateGeneration) {
-        return undefined;
+      if (disposed) return;
+
+      const scope: SettingsScope = synced?.scope ?? (decryptedPassword ? "shared" : "personal");
+      const systemId = synced?.systemId ?? parsed.systemId;
+      const sessionId = synced?.sessionId ?? parsed.sessionId;
+      const payload = buildPayloadFromDocument(parsed, title, this.deps.secretCrypto, true);
+      if (systemId) {
+        payload.systemRef = `${scope}:${systemId}`;
       }
-
-      const effectiveDoc: Rs5250Document = {
-        ...parsed,
-        systemId: parsed.systemId ?? synced?.systemId,
-        sessionId: parsed.sessionId ?? synced?.sessionId,
-      };
-      const effectiveScope: SettingsScope | undefined =
-        synced?.scope ?? (decryptedPassword ? "shared" : undefined);
-      const initialPath = buildInitialPath(effectiveDoc, effectiveScope);
-      const localUrl = `http://127.0.0.1:${port}${initialPath}`;
-      let externalUrl: string | undefined;
-      if (this.deps.asExternalUri) {
-        try {
-          externalUrl = await this.deps.asExternalUri(localUrl);
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          this.deps.log(`asExternalUri fallback to loopback: ${message}`);
-        }
+      if (isSessionApp(appKind) && sessionId) {
+        payload.sessionRef = `${scope}:${sessionId}`;
       }
-
-      if (disposed || generation !== updateGeneration) {
-        return undefined;
-      }
-
-      inSetupMode = false;
-      messageSubscription?.dispose();
-      messageSubscription = undefined;
-
-      webviewPanel.webview.options = { enableScripts: true };
-      webviewPanel.title = parsed.label;
-      webviewPanel.webview.html = buildWebviewHtml({
-        port,
-        title: parsed.label,
-        initialPath,
-        externalUrl,
-      });
-      this.deps.log(`Opened rs5250 panel (${parsed.kind}) on loopback port ${port}`);
-      return parsed;
+      post({ type: "connect", payload });
     };
 
+    const handleMessage = async (msg: WebviewToHostMessage): Promise<void> => {
+      if (disposed) return;
+      if (msg.type === "ready") {
+        sendLoaded();
+      } else if (msg.type === "save") {
+        if (!isSettingsFormValues(msg.payload)) {
+          post({ type: "saveError", message: "保存内容の形式が不正です。" });
+        } else {
+          await handleSave(msg.payload);
+        }
+      } else if (msg.type === "connect") {
+        await handleConnect();
+      } else if (msg.type === "openExternal" && typeof msg.url === "string") {
+        try {
+          await this.deps.openExternal?.(msg.url);
+        } catch {
+          // Ignore invalid external URLs.
+        }
+      }
+    };
+
+    if (webviewPanel.webview.onDidReceiveMessage) {
+      messageSub = webviewPanel.webview.onDidReceiveMessage((raw) => {
+        if (!isRecord(raw) || typeof raw.type !== "string") return;
+        const msg = raw as unknown as WebviewToHostMessage;
+        queue = queue
+          .then(() => handleMessage(msg))
+          .catch((err) => {
+            const message = err instanceof Error ? err.message : String(err);
+            this.deps.log(`メッセージ処理に失敗: ${message}`);
+          });
+      });
+    }
+
     if (this.deps.onDidChangeTextDocument) {
-      changeSubscription = this.deps.onDidChangeTextDocument((event) => {
+      changeSub = this.deps.onDidChangeTextDocument((event) => {
         if (disposed) return;
         if (event.document.uri.fsPath !== document.uri.fsPath) return;
-        const nextText = event.document.getText();
-        const normalizedNext = normalizeEol(nextText);
-        if (normalizedNext === lastAppliedText) return;
-        if (inSetupMode && nextText.trim().length === 0) return;
-        lastAppliedText = normalizedNext;
-        void applyDocument(nextText);
+        queue = queue
+          .then(() => {
+            if (disposed) return;
+            const currentText = normalizeEol(event.document.getText());
+            if (currentText === lastWritten) return;
+            sendLoaded();
+          })
+          .catch(() => {});
       });
     }
 
-    if (isInitiallyEmpty && setupKind) {
-      const fileName = basename(document.uri.fsPath);
-      const ext = extname(fileName);
-      const stem = ext ? fileName.slice(0, -ext.length) : fileName;
-      const defaultLabel = stem.trim() || "New Connection";
+    webviewPanel.webview.options = { enableScripts: true };
+    webviewPanel.title = title;
+    webviewPanel.webview.html = buildWebviewHtml({
+      port,
+      appKind,
+      title,
+      initialPath: embedPath,
+      externalUrl,
+    });
+    this.deps.log(`Opened rs5250 single-app panel (${appKind}) on loopback port ${port}`);
 
-      webviewPanel.webview.options = { enableScripts: true };
-      webviewPanel.title = `${defaultLabel} (Setup)`;
-      webviewPanel.webview.html = buildSetupWebviewHtml({
-        kind: setupKind,
-        defaultLabel,
-        fileName,
-      });
-      this.deps.log(`Opened rs5250 setup form (${setupKind}) for empty file ${document.uri.fsPath}`);
-
-      if (webviewPanel.webview.onDidReceiveMessage) {
-        let submitting = false;
-        messageSubscription = webviewPanel.webview.onDidReceiveMessage((rawMessage) => {
-          if (disposed || !inSetupMode || submitting) return;
-          if (!isRecord(rawMessage) || rawMessage.type !== "saveSetup") return;
-          submitting = true;
-
-          void (async () => {
-            const previousText = lastAppliedText;
-            try {
-              if (!isRecord(rawMessage.doc)) {
-                throw new Error("Invalid setup payload");
-              }
-              const candidate: Record<string, unknown> = {
-                ...rawMessage.doc,
-                version: 1,
-                kind: setupKind,
-              };
-              delete candidate.encryptedPassword;
-
-              let validated = parseDocument(JSON.stringify(candidate));
-              if (typeof rawMessage.password === "string" && rawMessage.password.length > 0) {
-                const encryptedPassword = this.deps.secretCrypto.encrypt(rawMessage.password);
-                validated = parseDocument(JSON.stringify({ ...validated, encryptedPassword }));
-              }
-              const serialized = serializeDocument(validated);
-              lastAppliedText = serialized;
-
-              if (this.deps.writeDocument) {
-                await this.deps.writeDocument(document, serialized);
-              }
-              await applyDocument(serialized, validated);
-            } catch (err) {
-              lastAppliedText = previousText;
-              const message = err instanceof Error ? err.message : String(err);
-              this.deps.log(`Failed to save rs5250 setup (${document.uri.fsPath}): ${message}`);
-              if (!disposed) {
-                void webviewPanel.webview.postMessage?.({ type: "setupError", message });
-              }
-            } finally {
-              submitting = false;
-            }
-          })();
-        });
-      }
-
+    const initialRaw = document.getText();
+    if (initialRaw.trim().length === 0) {
       return undefined;
     }
-
-    const port = await ensureService();
-    if (port === undefined) {
+    try {
+      return parseDocument(initialRaw);
+    } catch {
       return undefined;
     }
-
-    return await applyDocument(initialText, initialParsed);
   }
 
   /** Encrypt a plaintext password and return an updated serialized native document. */

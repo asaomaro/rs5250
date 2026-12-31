@@ -200,9 +200,22 @@ describe("native rs5250-server integration (Node-free PATH)", () => {
         log: () => {},
       });
       let disposePanel: (() => void) | undefined;
+      let messageListener: ((msg: unknown) => void) | undefined;
+      const posted: Array<Record<string, unknown>> = [];
       const panel = {
         title: "",
-        webview: { options: {}, html: "" },
+        webview: {
+          options: {},
+          html: "",
+          onDidReceiveMessage(cb: (msg: unknown) => void) {
+            messageListener = cb;
+            return { dispose() { messageListener = undefined; } };
+          },
+          postMessage(msg: unknown) {
+            posted.push(msg as Record<string, unknown>);
+            return true;
+          },
+        },
         onDidDispose(cb: () => void) { disposePanel = cb; },
       };
       const encryptedPassword = crypto.encrypt("TestPass123!");
@@ -223,10 +236,22 @@ describe("native rs5250-server integration (Node-free PATH)", () => {
         },
         panel
       );
-      assert.ok(panel.webview.html.includes(`http://127.0.0.1:${first.port}/?kind=display`));
-      assert.ok(panel.webview.html.includes("host=127.0.0.1&amp;port=23&amp;security=plaintext&amp;label=Demo+5250&amp;protocol=tn5250"));
-      assert.ok(panel.webview.html.includes("scope=shared"));
+      assert.ok(panel.webview.html.includes(`http://127.0.0.1:${first.port}/embed.html?app=emulator`));
       assert.equal(panel.webview.html.includes("TestPass123!"), false);
+
+      // Verify embed.html is actually served by rs5250-server with vscode-file: in frame-ancestors.
+      const embedRes = await fetch(`http://127.0.0.1:${first.port}/embed.html?app=emulator`);
+      assert.equal(embedRes.status, 200);
+      assert.ok((embedRes.headers.get("content-security-policy") ?? "").includes("vscode-file:"));
+
+      // ready -> loaded (no auto-connect), then connect -> syncs shared settings/credential and sends connect with refs.
+      messageListener?.({ type: "ready" });
+      messageListener?.({ type: "connect" });
+      await new Promise((r) => setTimeout(r, 80));
+      assert.deepEqual(posted.map((p) => p.type), ["loaded", "connect"]);
+      const connectPayload = posted[1]?.payload as Record<string, unknown>;
+      assert.ok(String(connectPayload.systemRef).startsWith("shared:"));
+      assert.ok(String(connectPayload.sessionRef).startsWith("shared:"));
 
       // Document sync upserted system/session into rs5250-server shared settings (not duplicating into personal) and stored credential.
       const personalSettings = await client.getSettings("personal");

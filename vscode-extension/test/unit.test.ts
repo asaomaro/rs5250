@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { kindFromFilename, parseDocument, serializeDocument, type Rs5250Document } from "../src/schema.js";
 import { ExtensionSecretCrypto, type SecretStorageLike } from "../src/secretCrypto.js";
-import { buildSetupWebviewHtml, buildWebviewHtml } from "../src/webviewHtml.js";
+import { buildWebviewHtml } from "../src/webviewHtml.js";
 import {
   buildInitialPath,
   createRefCountedService,
@@ -74,10 +74,14 @@ describe("secretCrypto.ts", () => {
 });
 
 describe("webviewHtml.ts", () => {
-  test("enforces strict CSP, allows downloads/modals/popups in sandbox, and escapes HTML metacharacters", () => {
-    const html = buildWebviewHtml({ port: 54321, title: '<script>alert("x")</script>' });
+  test("enforces strict CSP, embeds embed.html?app=... with postMessage bridge, allows downloads/modals/popups in sandbox, and escapes HTML metacharacters", () => {
+    const html = buildWebviewHtml({ port: 54321, appKind: "sql", title: '<script>alert("x")</script>' });
     assert.ok(html.includes("frame-src http://127.0.0.1:54321;"));
     assert.ok(html.includes("default-src 'none';"));
+    assert.ok(html.includes('src="http://127.0.0.1:54321/embed.html?app=sql"'));
+    assert.ok(html.includes('allow="local-fonts"'));
+    assert.ok(html.includes("acquireVsCodeApi()"));
+    assert.ok(html.includes("iframe.contentWindow.postMessage"));
     assert.ok(html.includes('sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-popups"'));
     assert.ok(html.includes("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;"));
     assert.equal(html.includes('<script>alert("x")</script>'), false);
@@ -87,40 +91,18 @@ describe("webviewHtml.ts", () => {
   test("derives CSP frame-src origin from externalUrl for Remote VS Code and rejects unsafe schemes", () => {
     const html = buildWebviewHtml({
       port: 41234,
+      appKind: "emulator",
       title: "Remote Session",
-      externalUrl: "https://codespace-41234.app.github.dev/?kind=display&host=ibmi.local",
+      externalUrl: "https://codespace-41234.app.github.dev/embed.html?app=emulator",
     });
     assert.ok(html.includes("frame-src https://codespace-41234.app.github.dev;"));
-    assert.ok(html.includes('src="https://codespace-41234.app.github.dev/?kind=display&amp;host=ibmi.local"'));
+    assert.ok(html.includes('src="https://codespace-41234.app.github.dev/embed.html?app=emulator"'));
     assert.throws(() =>
       buildWebviewHtml({ port: 41234, title: "Bad", externalUrl: "javascript:alert(1)" })
     );
     assert.throws(() =>
       buildWebviewHtml({ port: 41234, title: "Bad", externalUrl: "not-a-url" })
     );
-  });
-
-  test("buildSetupWebviewHtml enforces strict CSP, escapes fields, and sets kind-specific defaults", () => {
-    const emuHtml = buildSetupWebviewHtml({
-      kind: "display",
-      defaultLabel: '<b>PUB400</b>',
-      fileName: "pub400.rs5250emu",
-    });
-    assert.ok(emuHtml.includes("default-src 'none';"));
-    assert.ok(emuHtml.includes("&lt;b&gt;PUB400&lt;/b&gt;"));
-    assert.equal(emuHtml.includes("<b>PUB400</b>"), false);
-    assert.ok(emuHtml.includes('value="992"'));
-    assert.ok(emuHtml.includes('id="protocol"'));
-    assert.ok(emuHtml.includes('id="deviceName"'));
-
-    const sqlHtml = buildSetupWebviewHtml({
-      kind: "sql",
-      defaultLabel: "analytics",
-      fileName: "analytics.rs5250sql",
-    });
-    assert.ok(sqlHtml.includes('value="9476"'));
-    assert.equal(sqlHtml.includes('id="protocol"'), false);
-    assert.equal(sqlHtml.includes('id="deviceName"'), false);
   });
 });
 
@@ -155,11 +137,13 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     assert.equal(svc.count(), 0);
   });
 
-  test("provider passes document parameters in initialPath, decrypts password for sync, updates encrypted password, and releases once on dispose", async () => {
+  test("provider mounts single-app embed.html, sends loaded on ready without auto-connect, syncs on connect, updates encrypted password, and releases once on dispose", async () => {
     const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
     let released = 0;
     const syncedCalls: Array<{ port: number; doc: Rs5250Document; password?: string }> = [];
     const logs: string[] = [];
+    const posted: Array<Record<string, unknown>> = [];
+    let messageListener: ((message: unknown) => void) | undefined;
     const provider = new Rs5250EditorProvider({
       secretCrypto: crypto,
       acquireService: async () => ({ port: 41234 }),
@@ -167,7 +151,7 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
       log: (m) => { logs.push(m); },
       syncDocument: async (port, doc, password) => {
         syncedCalls.push({ port, doc, password });
-        return { systemId: doc.systemId ?? "sys-1", sessionId: doc.sessionId };
+        return { systemId: doc.systemId ?? "sys-1", sessionId: doc.sessionId, scope: password ? "shared" : "personal" };
       },
     });
     const encryptedPassword = crypto.encrypt("TopSecret99");
@@ -195,26 +179,21 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     assert.equal(initialPath.includes("TopSecret99"), false);
     assert.equal(initialPath.includes("enc:v1:"), false);
 
-    // Printer documents must set protocol=printer in initialPath.
-    const prtPath = buildInitialPath({
-      version: 1,
-      kind: "printer",
-      label: "PRT01",
-      host: "ibmi.local",
-      port: 992,
-      security: "tls",
-      user: "PRTUSR",
-    });
-    assert.ok(prtPath.includes("kind=printer"));
-    assert.ok(prtPath.includes("protocol=printer"));
-    assert.ok(prtPath.includes("security=tls"));
-    assert.ok(prtPath.includes("label=PRT01"));
-    assert.ok(prtPath.includes("user=PRTUSR"));
-
     let disposeCb: (() => void) | undefined;
     const panel = {
       title: "",
-      webview: { options: {}, html: "" },
+      webview: {
+        options: {},
+        html: "",
+        onDidReceiveMessage(cb: (msg: unknown) => void) {
+          messageListener = cb;
+          return { dispose() { messageListener = undefined; } };
+        },
+        postMessage(msg: unknown) {
+          posted.push(msg as Record<string, unknown>);
+          return true;
+        },
+      },
       onDidDispose(cb: () => void) { disposeCb = cb; },
     };
     const parsed = await provider.resolveCustomTextEditor(
@@ -222,12 +201,33 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
       panel
     );
     assert.ok(parsed);
-    assert.equal(panel.title, "SQL Session");
+    assert.equal(panel.title, "test");
+    assert.ok(panel.webview.html.includes("http://127.0.0.1:41234/embed.html?app=sql"));
+    assert.equal(panel.webview.html.includes("TopSecret99"), false);
+    assert.equal(syncedCalls.length, 0, "must not auto-connect before user clicks Connect");
+
+    // 1. ready -> loaded (no user/password leaked for REST app sql)
+    messageListener?.({ type: "ready" });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0]?.type, "loaded");
+    const loadedPayload = posted[0]?.payload as Record<string, unknown>;
+    assert.equal(loadedPayload.app, "sql");
+    assert.equal(loadedPayload.host, "127.0.0.1");
+    assert.equal("password" in loadedPayload, false);
+
+    // 2. connect -> syncDocumentToServer called with decrypted password, connect message sent with systemRef
+    messageListener?.({ type: "connect" });
+    await new Promise((r) => setTimeout(r, 20));
     assert.equal(syncedCalls.length, 1);
     assert.equal(syncedCalls[0]?.password, "TopSecret99");
-    assert.equal(panel.webview.html.includes("TopSecret99"), false);
     assert.equal(logs.join("\n").includes("TopSecret99"), false);
-    assert.ok(panel.webview.html.includes("http://127.0.0.1:41234/?kind=sql&amp;systemId=sys-1&amp;sessionId=sess-2&amp;host=127.0.0.1&amp;port=8471&amp;security=plaintext&amp;label=SQL+Session&amp;protocol=tn5250&amp;deviceName=DEV01&amp;ccsid=939&amp;user=QUSER&amp;scope=shared"));
+    assert.equal(posted.length, 2);
+    assert.equal(posted[1]?.type, "connect");
+    const connectPayload = posted[1]?.payload as Record<string, unknown>;
+    assert.equal(connectPayload.systemRef, "shared:sys-1");
+    assert.equal("sessionRef" in connectPayload, false);
+
     const updated = provider.updateEncryptedPassword(parsed, "AnotherSecret!");
     assert.equal(updated.includes("AnotherSecret!"), false);
     assert.equal(crypto.decrypt(parseDocument(updated).encryptedPassword!), "AnotherSecret!");
@@ -241,17 +241,13 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
     let changeListener: ((event: { document: { uri: { fsPath: string }; getText(): string } }) => void) | undefined;
     let listenerDisposed = 0;
-    const syncLabels: string[] = [];
+    const posted: Array<Record<string, unknown>> = [];
 
     const provider = new Rs5250EditorProvider({
       secretCrypto: crypto,
       acquireService: async () => ({ port: 45678 }),
       releaseService: async () => {},
       log: () => {},
-      syncDocument: async (_port, doc) => {
-        syncLabels.push(doc.label);
-        return { systemId: "sys-remote" };
-      },
       asExternalUri: async (target) =>
         target.replace("http://127.0.0.1:45678", "https://remote-45678.example.dev"),
       onDidChangeTextDocument: (listener) => {
@@ -265,7 +261,7 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
       },
     });
 
-    const doc1 = serializeDocument({
+    let currentText = serializeDocument({
       version: 1,
       kind: "display",
       label: "First Label",
@@ -287,31 +283,35 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     let disposeCb: (() => void) | undefined;
     const panel = {
       title: "",
-      webview: { options: {}, html: "" },
+      webview: {
+        options: {},
+        html: "",
+        postMessage(msg: unknown) {
+          posted.push(msg as Record<string, unknown>);
+          return true;
+        },
+      },
       onDidDispose(cb: () => void) { disposeCb = cb; },
     };
 
-    await provider.resolveCustomTextEditor(
-      { uri: { fsPath: "/tmp/remote.rs5250emu" }, getText: () => doc1 },
-      panel
-    );
-    assert.equal(panel.title, "First Label");
+    const docHandle = { uri: { fsPath: "/tmp/remote.rs5250emu" }, getText: () => currentText };
+    await provider.resolveCustomTextEditor(docHandle, panel);
     assert.ok(panel.webview.html.includes("frame-src https://remote-45678.example.dev;"));
-    assert.ok(panel.webview.html.includes("https://remote-45678.example.dev/?kind=display"));
-    assert.deepEqual(syncLabels, ["First Label"]);
+    assert.ok(panel.webview.html.includes("https://remote-45678.example.dev/embed.html?app=emulator"));
     assert.ok(changeListener, "onDidChangeTextDocument listener should be registered");
 
     // Unrelated document change is ignored.
     changeListener({ document: { uri: { fsPath: "/tmp/other.rs5250emu" }, getText: () => doc2 } });
     await new Promise((r) => setTimeout(r, 20));
-    assert.equal(panel.title, "First Label");
+    assert.equal(posted.length, 0);
 
-    // External edit to the same document updates settings and webview.
-    changeListener({ document: { uri: { fsPath: "/tmp/remote.rs5250emu" }, getText: () => doc2 } });
+    // External edit to the same document sends updated loaded payload to embed.html.
+    currentText = doc2;
+    changeListener({ document: docHandle });
     await new Promise((r) => setTimeout(r, 20));
-    assert.equal(panel.title, "Updated Label");
-    assert.ok(panel.webview.html.includes("protocol=tn3270"));
-    assert.deepEqual(syncLabels, ["First Label", "Updated Label"]);
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0]?.type, "loaded");
+    assert.equal((posted[0]?.payload as Record<string, unknown>).terminal, "3270");
 
     // Disposing panel cleans up change listener.
     disposeCb?.();
@@ -367,9 +367,11 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     assert.equal(panel.webview.html, "");
   });
 
-  test("invalid non-empty .rs5250* document or unsupported empty file renders error HTML instead of throwing", async () => {
+  test("unsupported extension renders error HTML without starting server, and invalid JSON posts fileInvalid on ready", async () => {
     const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
     let acquired = 0;
+    const posted: Array<Record<string, unknown>> = [];
+    let messageListener: ((message: unknown) => void) | undefined;
     const provider = new Rs5250EditorProvider({
       secretCrypto: crypto,
       acquireService: async () => {
@@ -379,23 +381,6 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
       releaseService: async () => {},
       log: () => {},
     });
-
-    const panel = {
-      title: "",
-      webview: { options: {}, html: "" },
-      onDidDispose() {},
-    };
-
-    const result = await provider.resolveCustomTextEditor(
-      { uri: { fsPath: "/tmp/broken.rs5250emu" }, getText: () => "{invalid-json" },
-      panel
-    );
-    assert.equal(result, undefined);
-    assert.equal(acquired, 0);
-    assert.equal(panel.webview.options.enableScripts, false);
-    assert.ok(panel.webview.html.includes("default-src 'none';"));
-    assert.ok(panel.webview.html.includes("Invalid rs5250 Document"));
-    assert.ok(panel.webview.html.includes("Invalid JSON document"));
 
     const unsupportedPanel = {
       title: "",
@@ -410,34 +395,57 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
     assert.equal(acquired, 0);
     assert.equal(unsupportedPanel.webview.options.enableScripts, false);
     assert.ok(unsupportedPanel.webview.html.includes("Unsupported rs5250 document extension"));
+
+    const invalidPanel = {
+      title: "",
+      webview: {
+        options: {},
+        html: "",
+        onDidReceiveMessage(cb: (m: unknown) => void) {
+          messageListener = cb;
+          return { dispose() { messageListener = undefined; } };
+        },
+        postMessage(m: unknown) {
+          posted.push(m as Record<string, unknown>);
+          return true;
+        },
+      },
+      onDidDispose() {},
+    };
+    await provider.resolveCustomTextEditor(
+      { uri: { fsPath: "/tmp/broken.rs5250emu" }, getText: () => "{invalid-json" },
+      invalidPanel
+    );
+    assert.equal(acquired, 1);
+    messageListener?.({ type: "ready" });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0]?.type, "fileInvalid");
+    assert.ok(String(posted[0]?.message).includes("Invalid JSON document"));
   });
 
-  test("empty .rs5250* document opens setup form, validates input, encrypts password, writes JSON, and transitions to live webview", async () => {
+  test("empty .rs5250emu opens embed.html, handles save (with encrypted password) + connect sequentially, and ignores own CRLF change", async () => {
     const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
-    let acquired = 0;
-    let released = 0;
-    let writtenContent = "";
+    let currentText = "";
     const syncedCalls: Array<{ port: number; doc: Rs5250Document; password?: string }> = [];
     const logs: string[] = [];
-    const postedMessages: unknown[] = [];
+    const posted: Array<Record<string, unknown>> = [];
     let messageListener: ((message: unknown) => void) | undefined;
-    let messageListenerDisposed = 0;
-    let disposeCb: (() => void) | undefined;
+    let changeListener: ((event: { document: { uri: { fsPath: string }; getText(): string } }) => void) | undefined;
 
     const provider = new Rs5250EditorProvider({
       secretCrypto: crypto,
-      acquireService: async () => {
-        acquired += 1;
-        return { port: 42345 };
-      },
-      releaseService: async () => {
-        released += 1;
-      },
-      log: (m) => {
-        logs.push(m);
-      },
+      acquireService: async () => ({ port: 42345 }),
+      releaseService: async () => {},
+      log: (m) => { logs.push(m); },
       writeDocument: async (_doc, content) => {
-        writtenContent = content;
+        // Simulate Windows VS Code normalizing LF to CRLF and firing onDidChangeTextDocument.
+        currentText = content.replace(/\n/g, "\r\n");
+        changeListener?.({ document: docHandle });
+      },
+      onDidChangeTextDocument: (listener) => {
+        changeListener = listener;
+        return { dispose() { changeListener = undefined; } };
       },
       syncDocument: async (port, doc, password) => {
         syncedCalls.push({ port, doc, password });
@@ -445,149 +453,67 @@ describe("createRefCountedService & Rs5250EditorProvider", () => {
       },
     });
 
+    const docHandle = { uri: { fsPath: "/tmp/pub400.rs5250emu" }, getText: () => currentText };
     const panel = {
       title: "",
       webview: {
         options: {},
         html: "",
-        onDidReceiveMessage(listener: (message: unknown) => void) {
-          messageListener = listener;
-          return {
-            dispose() {
-              messageListenerDisposed += 1;
-              messageListener = undefined;
-            },
-          };
+        onDidReceiveMessage(cb: (m: unknown) => void) {
+          messageListener = cb;
+          return { dispose() { messageListener = undefined; } };
         },
-        postMessage(message: unknown) {
-          postedMessages.push(message);
+        postMessage(m: unknown) {
+          posted.push(m as Record<string, unknown>);
           return true;
         },
       },
-      onDidDispose(cb: () => void) {
-        disposeCb = cb;
-      },
-    };
-
-    const initial = await provider.resolveCustomTextEditor(
-      { uri: { fsPath: "/tmp/pub400.rs5250emu" }, getText: () => "   \n" },
-      panel
-    );
-    assert.equal(initial, undefined);
-    assert.equal(acquired, 0, "rs5250-server must not be started while on setup form");
-    assert.equal(panel.title, "pub400 (Setup)");
-    assert.equal(panel.webview.options.enableScripts, true);
-    assert.ok(panel.webview.html.includes('id="setup-form"'));
-    assert.ok(panel.webview.html.includes('value="pub400"'));
-    assert.ok(messageListener, "setup message listener should be registered");
-
-    // 1. Invalid submission (empty host) posts setupError and keeps setup form active.
-    messageListener({
-      type: "saveSetup",
-      doc: { version: 1, kind: "display", label: "PUB400", host: "", port: 992, security: "tls" },
-    });
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(postedMessages.length, 1);
-    assert.equal((postedMessages[0] as { type: string }).type, "setupError");
-    assert.equal(writtenContent, "");
-    assert.equal(acquired, 0);
-
-    // 2. Valid submission with password encrypts secret, saves v1 JSON, acquires server, and opens live iframe.
-    messageListener({
-      type: "saveSetup",
-      doc: {
-        version: 1,
-        kind: "display",
-        label: "PUB400 Main",
-        host: "pub400.com",
-        port: 992,
-        security: "tls",
-        protocol: "tn5250",
-        ccsid: 930,
-        user: "MARO",
-      },
-      password: "MySetupSecret!1",
-    });
-    await new Promise((r) => setTimeout(r, 30));
-
-    assert.equal(acquired, 1);
-    assert.equal(messageListenerDisposed, 1);
-    assert.ok(writtenContent.length > 0);
-    assert.equal(writtenContent.includes("MySetupSecret!1"), false, "plaintext password must never be written");
-    assert.equal(logs.join("\n").includes("MySetupSecret!1"), false, "plaintext password must never be logged");
-
-    const saved = parseDocument(writtenContent);
-    assert.equal(saved.kind, "display");
-    assert.equal(saved.label, "PUB400 Main");
-    assert.equal(saved.host, "pub400.com");
-    assert.equal(saved.port, 992);
-    assert.equal(saved.security, "tls");
-    assert.equal(saved.protocol, "tn5250");
-    assert.equal(saved.ccsid, 930);
-    assert.equal(saved.user, "MARO");
-    assert.ok(saved.encryptedPassword?.startsWith("enc:v1:"));
-    assert.equal(crypto.decrypt(saved.encryptedPassword!), "MySetupSecret!1");
-
-    assert.equal(syncedCalls.length, 1);
-    assert.equal(syncedCalls[0]?.password, "MySetupSecret!1");
-    assert.equal(panel.title, "PUB400 Main");
-    assert.ok(panel.webview.html.includes("http://127.0.0.1:42345/?kind=display"));
-    assert.ok(panel.webview.html.includes("host=pub400.com"));
-    assert.ok(panel.webview.html.includes("scope=shared"));
-
-    disposeCb?.();
-    assert.equal(released, 1);
-  });
-
-  test("empty .rs5250* setup form transitions to live webview when edited externally", async () => {
-    const crypto = await ExtensionSecretCrypto.fromSecretStorage(memorySecrets());
-    let acquired = 0;
-    let changeListener: ((event: { document: { uri: { fsPath: string }; getText(): string } }) => void) | undefined;
-
-    const provider = new Rs5250EditorProvider({
-      secretCrypto: crypto,
-      acquireService: async () => {
-        acquired += 1;
-        return { port: 42346 };
-      },
-      releaseService: async () => {},
-      log: () => {},
-      syncDocument: async () => ({ systemId: "sys-ext" }),
-      onDidChangeTextDocument: (listener) => {
-        changeListener = listener;
-        return { dispose() { changeListener = undefined; } };
-      },
-    });
-
-    const panel = {
-      title: "",
-      webview: { options: {}, html: "" },
       onDidDispose() {},
     };
 
-    await provider.resolveCustomTextEditor(
-      { uri: { fsPath: "/tmp/external.rs5250sql" }, getText: () => "" },
-      panel
-    );
-    assert.equal(acquired, 0);
-    assert.equal(panel.title, "external (Setup)");
+    await provider.resolveCustomTextEditor(docHandle, panel);
+    assert.ok(panel.webview.html.includes("http://127.0.0.1:42345/embed.html?app=emulator"));
 
-    const validJson = serializeDocument({
-      version: 1,
-      kind: "sql",
-      label: "External SQL",
-      host: "pub400.com",
-      port: 9476,
-      security: "tls",
-    });
-    changeListener?.({
-      document: { uri: { fsPath: "/tmp/external.rs5250sql" }, getText: () => validJson },
-    });
-    await new Promise((r) => setTimeout(r, 30));
+    // 1. ready on empty file -> loaded with empty host (SettingsForm ready to edit)
+    messageListener?.({ type: "ready" });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0]?.type, "loaded");
+    assert.deepEqual(posted[0]?.payload, { app: "emulator", host: "", title: "pub400" });
 
-    assert.equal(acquired, 1);
-    assert.equal(panel.title, "External SQL");
-    assert.ok(panel.webview.html.includes("http://127.0.0.1:42346/?kind=sql"));
+    // 2. save + connect sent back-to-back (as EmbedApp.vue requestConnect() does)
+    messageListener?.({
+      type: "save",
+      payload: {
+        host: "pub400.com",
+        port: 992,
+        tls: true,
+        ccsid: 930,
+        terminal: "5250",
+        screenSize: "27x132",
+        user: "MARO",
+        password: "MySetupSecret!1",
+      },
+    });
+    messageListener?.({ type: "connect" });
+    await new Promise((r) => setTimeout(r, 40));
+
+    // Must not contain plaintext secret in written file or logs.
+    assert.equal(currentText.includes("MySetupSecret!1"), false);
+    assert.equal(logs.join("\n").includes("MySetupSecret!1"), false);
+    const saved = parseDocument(currentText);
+    assert.equal(saved.host, "pub400.com");
+    assert.equal(saved.security, "tls");
+    assert.equal(saved.screenSize, "27x132");
+    assert.equal(crypto.decrypt(saved.encryptedPassword!), "MySetupSecret!1");
+
+    // Self-write CRLF change must NOT emit an extra loaded message.
+    assert.deepEqual(posted.map((p) => p.type), ["loaded", "saved", "connect"]);
+    const connectPayload = posted[2]?.payload as Record<string, unknown>;
+    assert.equal(connectPayload.systemRef, "shared:sys-pub400");
+    assert.equal(connectPayload.sessionRef, "shared:sess-pub400");
+    assert.equal(syncedCalls.length, 1);
+    assert.equal(syncedCalls[0]?.password, "MySetupSecret!1");
   });
 
   test("upsertSystemAndSession preserves unrelated optional fields on existing systems and sessions and sets signon_user", () => {
