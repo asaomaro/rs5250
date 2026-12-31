@@ -6,6 +6,7 @@ import { workspaceStore } from "../stores/workspace.js";
 import { watchesStore } from "../stores/watches.js";
 import { makePaneTabId } from "../paneLabels.js";
 import { openNativePrinter, openNativeSession } from "../native/vue-session.js";
+import { NativeRequestError } from "../native/api.js";
 import { parseSettingsRef } from "../native/settings.js";
 import { MSG_NATIVE_UNAVAILABLE } from "./opMessages.js";
 
@@ -160,7 +161,20 @@ async function open(ref: string, force = false): Promise<void> {
     workspaceStore.showLauncher = false;
   } catch (e) {
     if (gen !== openGen) return;
-    openError.value = e instanceof Error ? e.message : String(e);
+    if (e instanceof NativeRequestError) {
+      const tag = e.status ? `HTTP ${e.status} ${e.code}` : e.code;
+      if (e.code === "CONNECTION_FAILED_TLS") {
+        openError.value = `TLS 接続に失敗しました（証明書・TLS設定・ポートを確認してください） [${tag}]`;
+      } else if (e.code === "CONNECTION_FAILED_CONNECT") {
+        openError.value = `ホストへ TCP 接続できませんでした（DNS・ホスト名・ポート・ファイアウォールを確認してください） [${tag}]`;
+      } else if (e.code === "CONNECTION_FAILED_NEGOTIATION") {
+        openError.value = `ホストとのネゴシエーションに失敗しました（装置名の重複等を確認してください） [${tag}]`;
+      } else {
+        openError.value = `${e.message} [${tag}]`;
+      }
+    } else {
+      openError.value = e instanceof Error ? e.message : String(e);
+    }
   } finally {
     if (gen === openGen) connecting.value = "";
   }

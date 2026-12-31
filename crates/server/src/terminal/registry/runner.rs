@@ -173,14 +173,30 @@ impl Runner {
         };
         let mut session = match result {
             Some(Ok(session)) => session,
-            other => {
-                let phase = if other.is_some() {
-                    Phase::Failed(None)
-                } else {
-                    Phase::Closed
+            Some(Err(err)) => {
+                use ts5250_tn5250::session::{
+                    conversation::ConversationError, transport::TransportPhase,
+                };
+                let reason = match err {
+                    ConversationError::Transport(t) if t.phase == TransportPhase::Tls => {
+                        FailedConnection::Tls
+                    }
+                    ConversationError::Transport(_) => FailedConnection::Connect,
+                    ConversationError::DeviceInUse
+                    | ConversationError::StartupRejected
+                    | ConversationError::InvalidStartup
+                    | ConversationError::Authentication(_) => FailedConnection::Negotiation,
+                    ConversationError::Wire
+                    | ConversationError::Display(_)
+                    | ConversationError::IncompleteWire => FailedConnection::Protocol,
+                    _ => FailedConnection::Communication,
                 };
                 drop(startup);
-                return phase;
+                return Phase::Failed(Some(reason));
+            }
+            None => {
+                drop(startup);
+                return Phase::Closed;
             }
         };
         if let Some(printer) = printer {

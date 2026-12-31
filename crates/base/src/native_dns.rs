@@ -18,17 +18,31 @@ use tokio::{sync::Notify, task::JoinSet, time::Instant};
 /// Prepared system nameservers contain neither search suffixes nor a running resolver.
 #[derive(Clone)]
 pub struct PreparedDns {
-    config: ResolverConfig,
+    config: Option<ResolverConfig>,
     options: ResolverOpts,
+    os_fallback: bool,
     #[cfg(test)]
     sockets: Arc<std::sync::atomic::AtomicUsize>,
 }
 impl PreparedDns {
     /// Read synchronous system configuration without opening sockets or spawning a runtime.
     pub fn system() -> Result<Self, DnsError> {
-        let (config, options) =
-            hickory_resolver::system_conf::read_system_conf().map_err(|_| DnsError::Resolve)?;
-        Self::new(config, options)
+        match hickory_resolver::system_conf::read_system_conf()
+            .ok()
+            .and_then(|(config, options)| Self::new(config, options).ok())
+        {
+            Some(mut prepared) => {
+                prepared.os_fallback = true;
+                Ok(prepared)
+            }
+            None => Ok(Self {
+                config: None,
+                options: ResolverOpts::default(),
+                os_fallback: true,
+                #[cfg(test)]
+                sockets: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            }),
+        }
     }
     /// Restrict system or private-test nameservers before the resolver can create background work.
     fn new(config: ResolverConfig, mut options: ResolverOpts) -> Result<Self, DnsError> {
@@ -52,13 +66,15 @@ impl PreparedDns {
         options.max_active_requests = 2;
         options.num_concurrent_reqs = 2;
         Ok(Self {
-            config: ResolverConfig::from_name_servers(servers),
+            config: Some(ResolverConfig::from_name_servers(servers)),
             options,
+            os_fallback: false,
             #[cfg(test)]
             sockets: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         })
     }
-    /// Resolve an absolute name with a fresh bounded scope; no global cache or automatic public DNS fallback.
+    /// Resolve an absolute name with a fresh bounded scope; system lookups fall back to OS getaddrinfo
+    /// so Windows hosts entries, VPN split-DNS, and multi-adapter configurations work reliably.
     pub async fn resolve(&self, host: &str, deadline: Instant) -> Result<Vec<IpAddr>, DnsError> {
         if !valid_ascii_dns_name(host) {
             return Err(DnsError::InvalidConfig);
@@ -66,58 +82,92 @@ impl PreparedDns {
         if Instant::now() >= deadline {
             return Err(DnsError::Timeout);
         }
-        let scope = LookupScope::new();
-        let runtime = ScopedRuntime {
-            inner: TokioRuntimeProvider::default(),
-            handle: scope.handle.clone(),
-            #[cfg(test)]
-            sockets: self.sockets.clone(),
-        };
-        let resolver = Resolver::builder_with_config(self.config.clone(), runtime)
-            .with_options(self.options.clone())
-            .build()
-            .map_err(|_| DnsError::Resolve)?;
-        let name = if host.ends_with('.') {
-            host.to_owned()
-        } else {
-            format!("{host}.")
-        };
-        let result = tokio::time::timeout_at(deadline, async {
-            tokio::select! {
-                _ = scope.handle.exceeded() => Err(DnsError::Limit),
-                lookup = resolver.lookup_ip(name) => {
-                    let lookup = lookup.map_err(|_| DnsError::Resolve)?;
-                    if scope.handle.limited() {
-                        return Err(DnsError::Limit);
-                    }
-                    let mut addresses = Vec::new();
-                    addresses.try_reserve_exact(32).map_err(|_| DnsError::Allocation)?;
-                    for ip in lookup.iter().take(33) {
-                        if addresses.len() == 32 {
+        let hickory_result = if let Some(config) = &self.config {
+            let scope = LookupScope::new();
+            let runtime = ScopedRuntime {
+                inner: TokioRuntimeProvider::default(),
+                handle: scope.handle.clone(),
+                #[cfg(test)]
+                sockets: self.sockets.clone(),
+            };
+            let resolver = Resolver::builder_with_config(config.clone(), runtime)
+                .with_options(self.options.clone())
+                .build()
+                .map_err(|_| DnsError::Resolve)?;
+            let name = if host.ends_with('.') {
+                host.to_owned()
+            } else {
+                format!("{host}.")
+            };
+            let result = tokio::time::timeout_at(deadline, async {
+                tokio::select! {
+                    _ = scope.handle.exceeded() => Err(DnsError::Limit),
+                    lookup = resolver.lookup_ip(name) => {
+                        let lookup = lookup.map_err(|_| DnsError::Resolve)?;
+                        if scope.handle.limited() {
                             return Err(DnsError::Limit);
                         }
-                        addresses.push(ip);
+                        let mut addresses = Vec::new();
+                        addresses.try_reserve_exact(32).map_err(|_| DnsError::Allocation)?;
+                        for ip in lookup.iter().take(33) {
+                            if addresses.len() == 32 {
+                                return Err(DnsError::Limit);
+                            }
+                            addresses.push(ip);
+                        }
+                        if addresses.is_empty() {
+                            return Err(DnsError::Resolve);
+                        }
+                        Ok(addresses)
                     }
-                    if addresses.is_empty() {
-                        return Err(DnsError::Resolve);
-                    }
+                }
+            })
+            .await
+            .map_err(|_| DnsError::Timeout)
+            .flatten()
+            .and_then(|addresses| {
+                if Instant::now() >= deadline {
+                    Err(DnsError::Timeout)
+                } else {
                     Ok(addresses)
                 }
-            }
-        })
-        .await
-        .map_err(|_| DnsError::Timeout)
-        .flatten()
-        .and_then(|addresses| {
-            if Instant::now() >= deadline {
-                Err(DnsError::Timeout)
-            } else {
-                Ok(addresses)
-            }
-        });
-        drop(resolver);
-        scope.finish(result)
+            });
+            drop(resolver);
+            scope.finish(result)
+        } else {
+            Err(DnsError::Resolve)
+        };
+
+        if hickory_result.is_ok() || !self.os_fallback || Instant::now() >= deadline {
+            return hickory_result;
+        }
+        resolve_via_os(host, deadline).await
     }
+}
+
+async fn resolve_via_os(host: &str, deadline: Instant) -> Result<Vec<IpAddr>, DnsError> {
+    let target = host.strip_suffix('.').unwrap_or(host);
+    let lookup = tokio::time::timeout_at(deadline, tokio::net::lookup_host((target, 0)))
+        .await
+        .map_err(|_| DnsError::Timeout)?
+        .map_err(|_| DnsError::Resolve)?;
+    let mut v4 = Vec::new();
+    let mut v6 = Vec::new();
+    for addr in lookup {
+        if v4.len() + v6.len() >= 32 {
+            break;
+        }
+        let ip = addr.ip();
+        let list = if ip.is_ipv4() { &mut v4 } else { &mut v6 };
+        if !list.contains(&ip) {
+            list.push(ip);
+        }
+    }
+    v4.extend(v6);
+    if v4.is_empty() {
+        return Err(DnsError::Resolve);
+    }
+    Ok(v4)
 }
 /// Validate an ASCII DNS name before it can become resolver work or a TLS identity.
 pub fn valid_ascii_dns_name(value: &str) -> bool {
