@@ -21,9 +21,24 @@ declare module "vscode" {
   export namespace env {
     export function asExternalUri(target: Uri): Thenable<Uri>;
   }
+  export class Position {
+    constructor(line: number, character: number);
+    readonly line: number;
+    readonly character: number;
+  }
+  export class Range {
+    constructor(start: Position, end: Position);
+    readonly start: Position;
+    readonly end: Position;
+  }
+  export class WorkspaceEdit {
+    replace(uri: Uri, range: Range, newText: string): void;
+  }
   export interface TextDocument {
     readonly uri: Uri;
     getText(): string;
+    positionAt(offset: number): Position;
+    save(): Thenable<boolean>;
   }
   export interface TextDocumentChangeEvent {
     readonly document: TextDocument;
@@ -88,6 +103,7 @@ declare module "vscode" {
   export namespace workspace {
     export const workspaceFolders: readonly WorkspaceFolder[] | undefined;
     export function getConfiguration(section?: string): WorkspaceConfiguration;
+    export function applyEdit(edit: WorkspaceEdit): Thenable<boolean>;
     export function onDidChangeTextDocument(
       listener: (e: TextDocumentChangeEvent) => unknown
     ): Disposable;

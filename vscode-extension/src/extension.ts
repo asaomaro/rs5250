@@ -171,6 +171,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       return targetUrl;
     },
     onDidChangeTextDocument: (listener) => vscode.workspace.onDidChangeTextDocument(listener),
+    writeDocument: async (doc, content) => {
+      const fullDoc = doc as unknown as vscode.TextDocument;
+      const edit = new vscode.WorkspaceEdit();
+      const currentText = fullDoc.getText();
+      const fullRange = new vscode.Range(
+        fullDoc.positionAt(0),
+        fullDoc.positionAt(currentText.length)
+      );
+      edit.replace(fullDoc.uri, fullRange, content);
+      const applied = await vscode.workspace.applyEdit(edit);
+      if (!applied) {
+        throw new Error("Failed to apply document edit");
+      }
+      if (typeof fullDoc.save === "function") {
+        await fullDoc.save();
+      }
+    },
   });
 
   context.subscriptions.push(

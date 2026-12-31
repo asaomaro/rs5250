@@ -3,6 +3,7 @@
  * `rs5250-server` and existing Vue UI (`ui/dist`) inside a VS Code Webview.
  */
 
+import { basename, extname } from "node:path";
 import {
   NativeHttpError,
   NativeServerClient,
@@ -10,9 +11,9 @@ import {
   type SettingsSession,
   type SettingsSystem,
 } from "./nativeClient.js";
-import { parseDocument, serializeDocument, type Rs5250Document } from "./schema.js";
+import { kindFromFilename, parseDocument, serializeDocument, type Rs5250Document, type Rs5250DocumentKind } from "./schema.js";
 import type { ExtensionSecretCrypto } from "./secretCrypto.js";
-import { buildErrorWebviewHtml, buildWebviewHtml } from "./webviewHtml.js";
+import { buildErrorWebviewHtml, buildSetupWebviewHtml, buildWebviewHtml } from "./webviewHtml.js";
 
 export type SettingsScope = "personal" | "shared";
 
@@ -36,6 +37,8 @@ export interface WebviewPanelLike {
   webview: {
     options: { enableScripts?: boolean };
     html: string;
+    onDidReceiveMessage?: (listener: (message: unknown) => void) => DisposableLike;
+    postMessage?: (message: unknown) => PromiseLike<boolean> | boolean;
   };
   onDidDispose(listener: () => void): void;
 }
@@ -51,6 +54,8 @@ export interface EditorProviderDeps {
   onDidChangeTextDocument?: (
     listener: (event: { document: TextDocumentLike }) => void
   ) => DisposableLike;
+  /** Optional callback to persist updated document content (used by empty-file setup form). */
+  writeDocument?: (document: TextDocumentLike, content: string) => Promise<void>;
   /** Optional override for syncing document settings/credentials to `rs5250-server`. */
   syncDocument?: (
     port: number,
@@ -441,24 +446,44 @@ export class Rs5250EditorProvider {
     webviewPanel: WebviewPanelLike
   ): Promise<Rs5250Document | undefined> {
     const initialText = document.getText();
-    let initialParsed: Rs5250Document;
-    try {
-      initialParsed = parseDocument(initialText);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      this.deps.log(`Invalid rs5250 document (${document.uri.fsPath}): ${message}`);
-      webviewPanel.webview.options = { enableScripts: false };
-      webviewPanel.title = "Invalid rs5250 Document";
-      webviewPanel.webview.html = buildErrorWebviewHtml(message);
-      return undefined;
+    const isInitiallyEmpty = initialText.trim().length === 0;
+    let initialParsed: Rs5250Document | undefined;
+    let setupKind: Rs5250DocumentKind | undefined;
+
+    if (isInitiallyEmpty) {
+      try {
+        setupKind = kindFromFilename(document.uri.fsPath);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.deps.log(`Invalid rs5250 document (${document.uri.fsPath}): ${message}`);
+        webviewPanel.webview.options = { enableScripts: false };
+        webviewPanel.title = "Invalid rs5250 Document";
+        webviewPanel.webview.html = buildErrorWebviewHtml(message);
+        return undefined;
+      }
+    } else {
+      try {
+        initialParsed = parseDocument(initialText);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.deps.log(`Invalid rs5250 document (${document.uri.fsPath}): ${message}`);
+        webviewPanel.webview.options = { enableScripts: false };
+        webviewPanel.title = "Invalid rs5250 Document";
+        webviewPanel.webview.html = buildErrorWebviewHtml(message);
+        return undefined;
+      }
     }
 
     let disposed = false;
     let acquired = false;
     let released = false;
+    let servicePort: number | undefined;
+    let acquiringPromise: Promise<number | undefined> | undefined;
     let changeSubscription: DisposableLike | undefined;
+    let messageSubscription: DisposableLike | undefined;
     let updateGeneration = 0;
     let lastAppliedText = initialText;
+    let inSetupMode = isInitiallyEmpty;
 
     const releaseOnce = () => {
       if (released) return;
@@ -466,21 +491,38 @@ export class Rs5250EditorProvider {
       void this.deps.releaseService();
     };
 
+    const ensureService = async (): Promise<number | undefined> => {
+      if (servicePort !== undefined) return servicePort;
+      if (!acquiringPromise) {
+        acquiringPromise = (async () => {
+          const { port } = await this.deps.acquireService();
+          acquired = true;
+          if (disposed) {
+            releaseOnce();
+            return undefined;
+          }
+          servicePort = port;
+          return port;
+        })();
+      }
+      try {
+        return await acquiringPromise;
+      } catch (err) {
+        acquiringPromise = undefined;
+        throw err;
+      }
+    };
+
     webviewPanel.onDidDispose(() => {
       disposed = true;
       changeSubscription?.dispose();
       changeSubscription = undefined;
+      messageSubscription?.dispose();
+      messageSubscription = undefined;
       if (acquired) {
         releaseOnce();
       }
     });
-
-    const { port } = await this.deps.acquireService();
-    acquired = true;
-    if (disposed) {
-      releaseOnce();
-      return undefined;
-    }
 
     const applyDocument = async (
       rawText: string,
@@ -502,6 +544,11 @@ export class Rs5250EditorProvider {
           webviewPanel.webview.html = buildErrorWebviewHtml(message);
           return undefined;
         }
+      }
+
+      const port = await ensureService();
+      if (port === undefined || disposed || generation !== updateGeneration) {
+        return undefined;
       }
 
       let decryptedPassword: string | undefined;
@@ -551,6 +598,10 @@ export class Rs5250EditorProvider {
         return undefined;
       }
 
+      inSetupMode = false;
+      messageSubscription?.dispose();
+      messageSubscription = undefined;
+
       webviewPanel.webview.options = { enableScripts: true };
       webviewPanel.title = parsed.label;
       webviewPanel.webview.html = buildWebviewHtml({
@@ -569,9 +620,79 @@ export class Rs5250EditorProvider {
         if (event.document.uri.fsPath !== document.uri.fsPath) return;
         const nextText = event.document.getText();
         if (nextText === lastAppliedText) return;
+        if (inSetupMode && nextText.trim().length === 0) return;
         lastAppliedText = nextText;
         void applyDocument(nextText);
       });
+    }
+
+    if (isInitiallyEmpty && setupKind) {
+      const fileName = basename(document.uri.fsPath);
+      const ext = extname(fileName);
+      const stem = ext ? fileName.slice(0, -ext.length) : fileName;
+      const defaultLabel = stem.trim() || "New Connection";
+
+      webviewPanel.webview.options = { enableScripts: true };
+      webviewPanel.title = `${defaultLabel} (Setup)`;
+      webviewPanel.webview.html = buildSetupWebviewHtml({
+        kind: setupKind,
+        defaultLabel,
+        fileName,
+      });
+      this.deps.log(`Opened rs5250 setup form (${setupKind}) for empty file ${document.uri.fsPath}`);
+
+      if (webviewPanel.webview.onDidReceiveMessage) {
+        let submitting = false;
+        messageSubscription = webviewPanel.webview.onDidReceiveMessage((rawMessage) => {
+          if (disposed || !inSetupMode || submitting) return;
+          if (!isRecord(rawMessage) || rawMessage.type !== "saveSetup") return;
+          submitting = true;
+
+          void (async () => {
+            const previousText = lastAppliedText;
+            try {
+              if (!isRecord(rawMessage.doc)) {
+                throw new Error("Invalid setup payload");
+              }
+              const candidate: Record<string, unknown> = {
+                ...rawMessage.doc,
+                version: 1,
+                kind: setupKind,
+              };
+              delete candidate.encryptedPassword;
+
+              let validated = parseDocument(JSON.stringify(candidate));
+              if (typeof rawMessage.password === "string" && rawMessage.password.length > 0) {
+                const encryptedPassword = this.deps.secretCrypto.encrypt(rawMessage.password);
+                validated = parseDocument(JSON.stringify({ ...validated, encryptedPassword }));
+              }
+              const serialized = serializeDocument(validated);
+              lastAppliedText = serialized;
+
+              if (this.deps.writeDocument) {
+                await this.deps.writeDocument(document, serialized);
+              }
+              await applyDocument(serialized, validated);
+            } catch (err) {
+              lastAppliedText = previousText;
+              const message = err instanceof Error ? err.message : String(err);
+              this.deps.log(`Failed to save rs5250 setup (${document.uri.fsPath}): ${message}`);
+              if (!disposed) {
+                void webviewPanel.webview.postMessage?.({ type: "setupError", message });
+              }
+            } finally {
+              submitting = false;
+            }
+          })();
+        });
+      }
+
+      return undefined;
+    }
+
+    const port = await ensureService();
+    if (port === undefined) {
+      return undefined;
     }
 
     return await applyDocument(initialText, initialParsed);
