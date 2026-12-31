@@ -482,7 +482,8 @@ export class Rs5250EditorProvider {
     let changeSubscription: DisposableLike | undefined;
     let messageSubscription: DisposableLike | undefined;
     let updateGeneration = 0;
-    let lastAppliedText = initialText;
+    const normalizeEol = (text: string): string => text.replace(/\r\n/g, "\n");
+    let lastAppliedText = normalizeEol(initialText);
     let inSetupMode = isInitiallyEmpty;
 
     const releaseOnce = () => {
@@ -619,9 +620,10 @@ export class Rs5250EditorProvider {
         if (disposed) return;
         if (event.document.uri.fsPath !== document.uri.fsPath) return;
         const nextText = event.document.getText();
-        if (nextText === lastAppliedText) return;
+        const normalizedNext = normalizeEol(nextText);
+        if (normalizedNext === lastAppliedText) return;
         if (inSetupMode && nextText.trim().length === 0) return;
-        lastAppliedText = nextText;
+        lastAppliedText = normalizedNext;
         void applyDocument(nextText);
       });
     }

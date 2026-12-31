@@ -20,7 +20,7 @@ use std::sync::Arc;
 use tokio::sync::{OwnedSemaphorePermit, oneshot};
 
 const MAX_BODY: usize = 4096;
-const PREVIEW_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self' vscode-webview: http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; sandbox allow-same-origin allow-modals";
+const PREVIEW_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self' vscode-webview: vscode-file: https://*.vscode-cdn.net http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; sandbox allow-same-origin allow-modals";
 const FILE_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox";
 
 impl From<printer::Error> for ApiError {
