@@ -29,6 +29,7 @@ import { closeSession } from "./session-controller.js";
 import { openNativeSession, openNativePrinter } from "./native/vue-session.js";
 import { makePaneTabId } from "./paneLabels.js";
 import { sessionsStore, type SessionMeta } from "./stores/sessions.js";
+import { systemsStore } from "./stores/systems.js";
 import { featureOf } from "./features.js";
 import { REPORT_VIEW_KEYS, type ViewKey } from "./stores/viewSettings.js";
 import { EMBED_APP_EXTENSIONS, EMBED_CONNECTION_KEYS, type EmbedAppKind, type SettingsFormValues } from "./embed-protocol.js";
@@ -87,6 +88,9 @@ watch(
   () => embedStore.connect,
   async (payload) => {
     if (!payload) return;
+    if (payload.systemRef) {
+      void systemsStore.refresh();
+    }
     if (!isSession.value) return; // spool/sql/ifsはsystemRefをpropsへ渡すだけで済む
     // **二重発火を防ぐ**（`composables/openConfigured.ts`の`if (connecting.value) return;`と
     // 同じ理由）。`await openSession()`の最中にもう一度`connect`/`saved`が来ると、

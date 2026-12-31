@@ -171,6 +171,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       return targetUrl;
     },
     onDidChangeTextDocument: (listener) => vscode.workspace.onDidChangeTextDocument(listener),
+    openExternal: async (url) => {
+      if (typeof vscode.env?.openExternal === "function" && typeof vscode.Uri?.parse === "function") {
+        await vscode.env.openExternal(vscode.Uri.parse(url));
+      }
+    },
     writeDocument: async (doc, content) => {
       const fullDoc = doc as unknown as vscode.TextDocument;
       const edit = new vscode.WorkspaceEdit();

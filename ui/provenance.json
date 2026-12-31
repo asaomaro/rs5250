@@ -14,7 +14,7 @@
     {
       "source": "packages/web-ui/src/EmbedApp.vue",
       "target": "ui/src/EmbedApp.vue",
-      "sha256": "e0a9157128d9ac54a8a3199baa7921c7292bb6093a5b76a94e044688c5eff9c7",
+      "sha256": "7717f96f14cdc0add5fe9653b26d016c388a91296c6d50c1dc8896de1ba0768d",
       "kind": "source_copy"
     },
     {
