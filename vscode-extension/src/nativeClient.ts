@@ -48,9 +48,14 @@ export interface SettingsResponse {
 export class NativeHttpError extends Error {
   constructor(
     public readonly status: number,
-    public readonly route: string
+    public readonly route: string,
+    public readonly detail?: string
   ) {
-    super(`Native server HTTP ${status} on ${route}`);
+    super(
+      detail
+        ? `Native server HTTP ${status} on ${route} (${detail})`
+        : `Native server HTTP ${status} on ${route}`
+    );
   }
 }
 
@@ -104,7 +109,17 @@ export class NativeServerClient {
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!res.ok) {
-      throw new NativeHttpError(res.status, path);
+      let detail: string | undefined;
+      try {
+        const errBody = (await res.json()) as { code?: unknown; error?: unknown };
+        const code = typeof errBody.code === "string" ? errBody.code : undefined;
+        const msg = typeof errBody.error === "string" ? errBody.error : undefined;
+        if (code && msg) detail = `${code}: ${msg}`;
+        else detail = code ?? msg;
+      } catch {
+        // ignore non-JSON error body
+      }
+      throw new NativeHttpError(res.status, path, detail);
     }
     if (res.status === 204) {
       return undefined as T;
