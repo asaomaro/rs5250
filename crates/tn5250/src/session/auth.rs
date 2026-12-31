@@ -117,7 +117,17 @@ impl Challenge {
             return Err(AuthError::RequestLimit);
         }
         self.requests += 1;
-        let response = self.provider.respond(seed).await?;
+        let response = match self.provider.respond(seed).await {
+            Ok(response) => response,
+            Err(AuthError::ProviderFailed) => {
+                // Fall back to empty IBMSUBSPW so the IBM i host shows the manual Sign On screen
+                // when Sign-on Server (449/8476/9476) is unreachable or blocked.
+                return Ok(AuthOutcome::Failed {
+                    client_seed: [0u8; 8],
+                });
+            }
+            Err(error) => return Err(error),
+        };
         if let Some(kind) = self.kind
             && response.substitute.len() != kind.length()
         {

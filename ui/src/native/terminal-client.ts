@@ -291,14 +291,17 @@ export class NativeTerminalClient {
     if (value.state === 'connecting') return undefined;
     if (value.state === 'closed' || value.state === 'failed') {
       const state = value.state;
+      const failure = typeof value.failure === 'string' && /^[a-z0-9_]{1,32}$/.test(value.failure)
+        ? `CONNECTION_FAILED_${value.failure.toUpperCase()}`
+        : 'CONNECTION_ENDED';
       if (this.connectWaiter) {
         const waiter = this.connectWaiter;
         this.connectWaiter = undefined;
-        waiter.reject(new NativeRequestError(0, 'CONNECTION_ENDED'));
+        waiter.reject(new NativeRequestError(0, failure));
       }
       void this.close().catch(() => {});
       this.events.ended(state);
-      throw new NativeRequestError(0, 'CONNECTION_ENDED');
+      throw new NativeRequestError(0, failure);
     }
     if (value.state !== 'open') throw new NativeRequestError(0, 'INVALID_REPLY');
     if (value.view === null) return undefined;

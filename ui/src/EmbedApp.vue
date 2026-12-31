@@ -138,7 +138,16 @@ watch(
 function formatConnectError(e: unknown): string {
   if (e instanceof NativeRequestError) {
     const tag = e.status ? `HTTP ${e.status} ${e.code}` : e.code;
-    if (e.code === "CONNECTION_ENDED") {
+    if (e.code === "CONNECTION_FAILED_TLS") {
+      return `TLS 接続に失敗しました（証明書または TLS 設定・ポート番号を確認してください） [${tag}]`;
+    }
+    if (e.code === "CONNECTION_FAILED_CONNECT") {
+      return `ホストへ TCP 接続できませんでした（DNS・ホスト名・ポート・ファイアウォールを確認してください） [${tag}]`;
+    }
+    if (e.code === "CONNECTION_FAILED_NEGOTIATION") {
+      return `ホストとのネゴシエーションに失敗しました（装置名の重複や接続制限を確認してください） [${tag}]`;
+    }
+    if (e.code === "CONNECTION_ENDED" || e.code.startsWith("CONNECTION_FAILED_")) {
       return `ホストへの接続が終了しました（ホスト名・ポート・TLS設定・装置名の重複を確認してください） [${tag}]`;
     }
     if (e.code === "CONNECT_TIMEOUT") {

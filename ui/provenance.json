@@ -14,7 +14,7 @@
     {
       "source": "packages/web-ui/src/EmbedApp.vue",
       "target": "ui/src/EmbedApp.vue",
-      "sha256": "9a21c055c8b5e912f18a5ac76fb28edd5c1437577000106b48b23748705d6884",
+      "sha256": "827bcbc7ea579b0438ba1c93bce6bf49cd4e385989a31c7f0c83dfdf5910737e",
       "kind": "source_copy"
     },
     {
@@ -418,7 +418,7 @@
       "target": "ui/src/composables/openConfigured.ts",
       "sha256": "6690c08dc2f2b6d33904d4910a41a26e494a89c2f4e2536c32aaf411f7504c60",
       "kind": "source_adapted",
-      "current_sha256": "4a6fd2b87abefba1f6ffaccd6f35ec580c9d5818ff476285baacad9b42dbd273",
+      "current_sha256": "84d84194a77b2532821812b40caa3cb97652fbe16bd9345a658263f9f0a1a5fd",
       "change": "元保存設定の選択・タブ再利用を保持。5250/3270/VT/5250プリンター接続をnative handle所有経路へ結線、監視・未結線種別は明示拒否。sha256は取り込み時の原典hash"
     },
     {
