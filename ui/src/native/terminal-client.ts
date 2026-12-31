@@ -291,8 +291,9 @@ export class NativeTerminalClient {
     if (value.state === 'connecting') return undefined;
     if (value.state === 'closed' || value.state === 'failed') {
       const state = value.state;
-      const failure = typeof value.failure === 'string' && /^[a-z0-9_]{1,32}$/.test(value.failure)
-        ? `CONNECTION_FAILED_${value.failure.toUpperCase()}`
+      const rawReason = typeof value.reason === 'string' ? value.reason : typeof value.failure === 'string' ? value.failure : undefined;
+      const failure = rawReason && /^[a-z0-9_]{1,32}$/.test(rawReason)
+        ? `CONNECTION_FAILED_${rawReason.toUpperCase()}`
         : 'CONNECTION_ENDED';
       if (this.connectWaiter) {
         const waiter = this.connectWaiter;
