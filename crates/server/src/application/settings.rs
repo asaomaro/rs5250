@@ -24,12 +24,16 @@ use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
-use ts5250_hostserver::client as hostserver;
+use ts5250_hostserver::{
+    auth::{Credentials as HostCredentials, Password as HostPassword, PasswordLevel, Seed as HostSeed, UserId as HostUserId, password_substitute},
+    client as hostserver,
+};
 use ts5250_tn3270::client as tn3270;
 use ts5250_tn5250::{
     datastream::DisplayConfig,
     printer::{client::PrinterOutputPolicy, connection::PrinterOptions},
     session::{
+        auth::{AuthError, AuthFuture, AuthProvider, AuthResponse, Authentication, SubstituteKind},
         config::DisplayOptions,
         transport::{ConnectTimeouts, TlsTrust, TransportConfig, TransportSecurity},
     },
@@ -254,6 +258,48 @@ pub(crate) struct SettingsApi {
     operations: Arc<Semaphore>,
 }
 
+/// Computes TN5250E `IBMSUBSPW` substitute passwords on demand by querying the host's
+/// `QPWDLVL` from the IBM i Sign-on Server (`8476` plaintext / `9476` TLS) via `ts5250-hostserver`.
+struct HostServerSignonProvider {
+    host: hostserver::Host,
+    tls: Option<hostserver::TlsTrust>,
+    credentials: HostCredentials,
+}
+
+impl AuthProvider for HostServerSignonProvider {
+    fn respond(&mut self, server_seed: [u8; 8]) -> AuthFuture<'_> {
+        Box::pin(async move {
+            let config = match &self.tls {
+                Some(trust) => hostserver::ClientConfig::tls(self.host.clone(), trust.clone()),
+                None => Ok(hostserver::ClientConfig::plaintext(self.host.clone())),
+            }
+            .map_err(|_| AuthError::ProviderFailed)?;
+            let client = hostserver::Client::prepare(config).map_err(|_| AuthError::ProviderFailed)?;
+            let attrs = client.attributes().await.map_err(|_| AuthError::ProviderFailed)?;
+            let raw_level = attrs.password_level().ok_or(AuthError::ProviderFailed)?;
+            let level = PasswordLevel::try_from(raw_level).map_err(|_| AuthError::ProviderFailed)?;
+
+            let mut client_seed_bytes = [0u8; 8];
+            SystemRandom::new()
+                .fill(&mut client_seed_bytes)
+                .map_err(|_| AuthError::ProviderFailed)?;
+            let substitute = password_substitute(
+                &self.credentials,
+                level,
+                &HostSeed::new(client_seed_bytes),
+                &HostSeed::new(server_seed),
+            )
+            .map_err(|_| AuthError::ProviderFailed)?;
+            let kind = match level {
+                PasswordLevel::Level0 | PasswordLevel::Level1 => SubstituteKind::Des,
+                PasswordLevel::Level2 | PasswordLevel::Level3 => SubstituteKind::Sha1,
+                PasswordLevel::Level4 => SubstituteKind::Sha512,
+            };
+            AuthResponse::new(kind, client_seed_bytes, substitute.expose().to_vec())
+        })
+    }
+}
+
 impl SettingsApi {
     pub(crate) fn new(
         store: Arc<Mutex<SettingsStore>>,
@@ -347,11 +393,54 @@ impl SettingsApi {
             .map_err(|_| Readiness::Unusable)
     }
 
+    fn prepare_tn5250_authentication(
+        &self,
+        system: &System,
+        selected: &SavedLookup<'_>,
+    ) -> Option<Authentication> {
+        if system.auto_signon != Some(true) || !matches!(selected.scope, Scope::Shared) {
+            return None;
+        }
+        let user = system.signon_user.as_deref()?.trim();
+        if user.is_empty() {
+            return None;
+        }
+        let secret = selected
+            .store
+            .resolve_shared_credential(selected.actor, &system.id, |env_name| {
+                std::env::var_os(env_name)
+                    .and_then(|value| PlainSecret::new(value.into_encoded_bytes()).ok())
+            })
+            .ok()??;
+        let pw_utf8 = std::str::from_utf8(secret.as_bytes()).ok()?;
+        let pw_trimmed = pw_utf8.trim_end_matches(' ');
+        if pw_trimmed.is_empty() {
+            return None;
+        }
+        let user_id = HostUserId::new(user).ok()?;
+        let password = HostPassword::new(pw_trimmed.to_owned()).ok()?;
+        let host = hostserver::Host::new(system.endpoint.host()).ok()?;
+        let tls = self
+            .trust_for(&system.endpoint)
+            .ok()?
+            .map(|trust| trust.hostserver.clone());
+        let user_utf16: Vec<u16> = user.to_ascii_uppercase().encode_utf16().collect();
+        Some(Authentication::new_dynamic(
+            user_utf16,
+            HostServerSignonProvider {
+                host,
+                tls,
+                credentials: HostCredentials::new(user_id, password),
+            },
+        ))
+    }
+
     fn prepare_display(
         &self,
         endpoint: &Endpoint,
         spec: Option<DisplaySpec>,
         selected: &SavedLookup<'_>,
+        system: Option<&System>,
     ) -> Result<TerminalPlan, Readiness> {
         match spec {
             Some(DisplaySpec::Tn5250 {
@@ -379,6 +468,9 @@ impl SettingsApi {
                     options.character_set = Some(char_set);
                 }
                 options.device_name = device_name;
+                if let Some(sys) = system {
+                    options.authentication = self.prepare_tn5250_authentication(sys, selected);
+                }
                 let associated = match associated_printer {
                     Some(SavedAssociation::Device { name }) => {
                         options.associated_printer = Some(name.as_str().encode_utf16().collect());
@@ -687,7 +779,7 @@ pub(super) async fn resolve_display(
         |owner, session, system, selected| {
             let spec = session.display_spec(system).map_err(super::Error::from)?;
             owner
-                .prepare_display(&system.endpoint, spec, selected)
+                .prepare_display(&system.endpoint, spec, selected, Some(system))
                 .map_err(readiness_error)
         },
     )
@@ -904,7 +996,7 @@ async fn session(
                     scope: &scope,
                 };
                 owner
-                    .prepare_display(&system.endpoint, spec, &selected)
+                    .prepare_display(&system.endpoint, spec, &selected, None)
                     .map(|_| ())
             }
         }
@@ -1490,7 +1582,7 @@ mod tests {
                 katakana_variant: variant.map(str::to_owned),
             };
             let plan = owner
-                .prepare_display(&endpoint, Some(spec), &selected)
+                .prepare_display(&endpoint, Some(spec), &selected, None)
                 .unwrap();
             let ConnectPlan::Tn5250(boxed) = plan.connect else {
                 panic!("expected TN5250 connect plan");
@@ -1516,7 +1608,7 @@ mod tests {
 
         // Watch sessions produce None from display_spec / printer_spec and are rejected with WrongKind.
         assert!(matches!(
-            owner.prepare_display(&endpoint, None, &selected),
+            owner.prepare_display(&endpoint, None, &selected, None),
             Err(Readiness::WrongKind)
         ));
         assert!(matches!(

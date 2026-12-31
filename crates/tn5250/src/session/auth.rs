@@ -67,7 +67,7 @@ pub type AuthFuture<'a> =
 /// An explicit authentication provider is scoped to this configuration and never cloned by the session.
 pub struct Authentication {
     user: Utf16,
-    kind: SubstituteKind,
+    kind: Option<SubstituteKind>,
     provider: Box<dyn AuthProvider>,
 }
 impl Authentication {
@@ -75,7 +75,16 @@ impl Authentication {
     pub fn new(user: Utf16, kind: SubstituteKind, provider: impl AuthProvider + 'static) -> Self {
         Self {
             user,
-            kind,
+            kind: Some(kind),
+            provider: Box::new(provider),
+        }
+    }
+
+    /// Construct a provider whose substitute width is determined dynamically from the host's password level.
+    pub fn new_dynamic(user: Utf16, provider: impl AuthProvider + 'static) -> Self {
+        Self {
+            user,
+            kind: None,
             provider: Box::new(provider),
         }
     }
@@ -93,7 +102,7 @@ impl Authentication {
 }
 
 pub(crate) struct Challenge {
-    kind: SubstituteKind,
+    kind: Option<SubstituteKind>,
     provider: Box<dyn AuthProvider>,
     requests: u8,
 }
@@ -109,7 +118,9 @@ impl Challenge {
         }
         self.requests += 1;
         let response = self.provider.respond(seed).await?;
-        if response.substitute.len() != self.kind.length() {
+        if let Some(kind) = self.kind
+            && response.substitute.len() != kind.length()
+        {
             return Err(AuthError::IncorrectProofSize);
         }
         Ok(AuthOutcome::Ready {
