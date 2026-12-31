@@ -63,10 +63,11 @@ export function buildWebviewHtml(options: WebviewHtmlOptions): string {
   <title>${safeTitle}</title>
   <style nonce="${nonce}">
     html, body, iframe { margin: 0; padding: 0; width: 100%; height: 100%; border: 0; overflow: hidden; background: #111; }
+    iframe { display: block; }
   </style>
 </head>
 <body>
-  <iframe id="rs5250-frame" src="${safeSrc}" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-popups"></iframe>
+  <iframe id="rs5250-frame" allow="local-fonts" src="${safeSrc}" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-popups"></iframe>
 </body>
 </html>`;
 }
