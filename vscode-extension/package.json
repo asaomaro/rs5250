@@ -69,7 +69,11 @@
           ".rs5250spl",
           ".rs5250sql",
           ".rs5250ifs"
-        ]
+        ],
+        "icon": {
+          "light": "./icon.png",
+          "dark": "./icon.png"
+        }
       }
     ],
     "configuration": {

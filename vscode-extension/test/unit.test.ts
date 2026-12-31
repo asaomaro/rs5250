@@ -1063,3 +1063,26 @@ describe("extension.ts (defaultPortForConnection)", () => {
     }
   });
 });
+
+describe("package.json manifest", () => {
+  test("associates ./icon.png with all .rs5250* language extensions", () => {
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
+      icon?: string;
+      contributes?: {
+        languages?: Array<{ id: string; extensions: string[]; icon?: { light?: string; dark?: string } }>;
+      };
+    };
+    assert.equal(pkg.icon, "icon.png");
+    const lang = pkg.contributes?.languages?.find((l) => l.id === "rs5250");
+    assert.ok(lang);
+    assert.deepEqual(lang.extensions, [
+      ".rs5250emu",
+      ".rs5250prt",
+      ".rs5250spl",
+      ".rs5250sql",
+      ".rs5250ifs",
+    ]);
+    assert.deepEqual(lang.icon, { light: "./icon.png", dark: "./icon.png" });
+    assert.equal(existsSync(join(process.cwd(), "icon.png")), true);
+  });
+});
