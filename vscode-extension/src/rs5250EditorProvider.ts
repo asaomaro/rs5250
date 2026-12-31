@@ -334,15 +334,31 @@ export function upsertSystemAndSession(
         return base;
       }
       if (sessionKind === "display") {
-        if (doc.screenSize === undefined && doc.enhanced === undefined) {
+        const hasAny =
+          doc.screenSize !== undefined ||
+          doc.enhanced !== undefined ||
+          doc.katakanaVariant !== undefined ||
+          doc.deviceNameRetry !== undefined ||
+          doc.associatedPrinter !== undefined;
+        if (!hasAny) {
           return base;
         }
-        const next: Record<string, unknown> = isRecord(base) ? { ...base } : {};
+        const next: Record<string, unknown> =
+          isRecord(base) && base.protocol === "tn5250" ? { ...base } : { protocol: "tn5250" };
         if (doc.screenSize !== undefined) {
-          next.size = doc.screenSize === "27x132" ? "wide" : "normal";
+          next.screen_size = doc.screenSize;
         }
         if (doc.enhanced !== undefined) {
-          next.profile = doc.enhanced ? "enhanced" : "standard";
+          next.enhanced = doc.enhanced;
+        }
+        if (doc.katakanaVariant !== undefined) {
+          next.katakana_variant = doc.katakanaVariant;
+        }
+        if (doc.deviceNameRetry !== undefined) {
+          next.device_name_retry = doc.deviceNameRetry;
+        }
+        if (doc.associatedPrinter !== undefined && doc.associatedPrinter.trim() !== "") {
+          next.associated_printer = { kind: "device", name: doc.associatedPrinter.trim() };
         }
         return next;
       }

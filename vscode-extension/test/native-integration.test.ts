@@ -227,6 +227,12 @@ describe("native rs5250-server integration (Node-free PATH)", () => {
         port: 23,
         security: "plaintext",
         protocol: "tn5250",
+        ccsid: 930,
+        screenSize: "27x132",
+        enhanced: true,
+        katakanaVariant: "katakana-ex",
+        deviceNameRetry: true,
+        watermark: { text: "DEMO", enabled: true },
         encryptedPassword,
       });
       await provider.resolveCustomTextEditor(
