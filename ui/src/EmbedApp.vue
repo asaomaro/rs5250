@@ -27,6 +27,7 @@ import SessionInfo from "./components/SessionInfo.vue";
 import { embedStore, postToHost } from "./stores/embed.js";
 import { closeSession } from "./session-controller.js";
 import { openNativeSession, openNativePrinter } from "./native/vue-session.js";
+import { NativeRequestError } from "./native/api.js";
 import { makePaneTabId } from "./paneLabels.js";
 import { sessionsStore, type SessionMeta } from "./stores/sessions.js";
 import { systemsStore } from "./stores/systems.js";
@@ -126,13 +127,33 @@ watch(
         ? await openNativePrinter(payload.sessionRef, label, meta, payload.systemRef)
         : await openNativeSession(payload.sessionRef, label, meta, payload.systemRef);
     } catch (e) {
-      connectError.value = e instanceof Error ? e.message : String(e);
+      connectError.value = formatConnectError(e);
     } finally {
       connecting.value = false;
     }
   },
   { immediate: true }
 );
+
+function formatConnectError(e: unknown): string {
+  if (e instanceof NativeRequestError) {
+    const tag = e.status ? `HTTP ${e.status} ${e.code}` : e.code;
+    if (e.code === "CONNECTION_ENDED") {
+      return `ホストへの接続が終了しました（ホスト名・ポート・TLS設定・装置名の重複を確認してください） [${tag}]`;
+    }
+    if (e.code === "CONNECT_TIMEOUT") {
+      return `ホストへの接続がタイムアウトしました [${tag}]`;
+    }
+    if (e.code === "CONFLICT") {
+      return `接続設定または証明書・装置状態が競合しています [${tag}]`;
+    }
+    if (e.code === "NOT_FOUND") {
+      return `保存済みセッション設定が見つかりません [${tag}]`;
+    }
+    return `${e.message} [${tag}]`;
+  }
+  return e instanceof Error ? e.message : String(e);
+}
 
 /**
  * **接続を持つのはセッション（emulator・printer）だけ**（`decisions.md` D19/D20。サーバーの実装で確かめた）——
