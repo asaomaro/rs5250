@@ -82,66 +82,68 @@ impl PreparedDns {
         if Instant::now() >= deadline {
             return Err(DnsError::Timeout);
         }
-        let hickory_result = if let Some(config) = &self.config {
-            let scope = LookupScope::new();
-            let runtime = ScopedRuntime {
-                inner: TokioRuntimeProvider::default(),
-                handle: scope.handle.clone(),
-                #[cfg(test)]
-                sockets: self.sockets.clone(),
-            };
-            let resolver = Resolver::builder_with_config(config.clone(), runtime)
-                .with_options(self.options.clone())
-                .build()
-                .map_err(|_| DnsError::Resolve)?;
-            let name = if host.ends_with('.') {
-                host.to_owned()
-            } else {
-                format!("{host}.")
-            };
-            let result = tokio::time::timeout_at(deadline, async {
-                tokio::select! {
-                    _ = scope.handle.exceeded() => Err(DnsError::Limit),
-                    lookup = resolver.lookup_ip(name) => {
-                        let lookup = lookup.map_err(|_| DnsError::Resolve)?;
-                        if scope.handle.limited() {
+        if self.os_fallback {
+            if let Ok(addresses) = resolve_via_os(host, deadline).await {
+                return Ok(addresses);
+            }
+            if Instant::now() >= deadline {
+                return Err(DnsError::Timeout);
+            }
+        }
+        let Some(config) = &self.config else {
+            return Err(DnsError::Resolve);
+        };
+        let scope = LookupScope::new();
+        let runtime = ScopedRuntime {
+            inner: TokioRuntimeProvider::default(),
+            handle: scope.handle.clone(),
+            #[cfg(test)]
+            sockets: self.sockets.clone(),
+        };
+        let resolver = Resolver::builder_with_config(config.clone(), runtime)
+            .with_options(self.options.clone())
+            .build()
+            .map_err(|_| DnsError::Resolve)?;
+        let name = if host.ends_with('.') {
+            host.to_owned()
+        } else {
+            format!("{host}.")
+        };
+        let result = tokio::time::timeout_at(deadline, async {
+            tokio::select! {
+                _ = scope.handle.exceeded() => Err(DnsError::Limit),
+                lookup = resolver.lookup_ip(name) => {
+                    let lookup = lookup.map_err(|_| DnsError::Resolve)?;
+                    if scope.handle.limited() {
+                        return Err(DnsError::Limit);
+                    }
+                    let mut addresses = Vec::new();
+                    addresses.try_reserve_exact(32).map_err(|_| DnsError::Allocation)?;
+                    for ip in lookup.iter().take(33) {
+                        if addresses.len() == 32 {
                             return Err(DnsError::Limit);
                         }
-                        let mut addresses = Vec::new();
-                        addresses.try_reserve_exact(32).map_err(|_| DnsError::Allocation)?;
-                        for ip in lookup.iter().take(33) {
-                            if addresses.len() == 32 {
-                                return Err(DnsError::Limit);
-                            }
-                            addresses.push(ip);
-                        }
-                        if addresses.is_empty() {
-                            return Err(DnsError::Resolve);
-                        }
-                        Ok(addresses)
+                        addresses.push(ip);
                     }
-                }
-            })
-            .await
-            .map_err(|_| DnsError::Timeout)
-            .flatten()
-            .and_then(|addresses| {
-                if Instant::now() >= deadline {
-                    Err(DnsError::Timeout)
-                } else {
+                    if addresses.is_empty() {
+                        return Err(DnsError::Resolve);
+                    }
                     Ok(addresses)
                 }
-            });
-            drop(resolver);
-            scope.finish(result)
-        } else {
-            Err(DnsError::Resolve)
-        };
-
-        if hickory_result.is_ok() || !self.os_fallback || Instant::now() >= deadline {
-            return hickory_result;
-        }
-        resolve_via_os(host, deadline).await
+            }
+        })
+        .await
+        .map_err(|_| DnsError::Timeout)
+        .flatten()
+        .and_then(|addresses| {
+            if Instant::now() >= deadline {
+                Err(DnsError::Timeout)
+            } else {
+                Ok(addresses)
+            }
+        });
+        drop(resolver);
+        scope.finish(result)
     }
 }
 
