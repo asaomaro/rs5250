@@ -271,22 +271,25 @@ const connect = openConfigured.open;
 
 <style scoped>
 .launcher {
-  padding: 16px 18px;
+  padding: 18px 22px 28px;
   overflow: auto;
   height: 100%;
   box-sizing: border-box;
+  background: var(--paper);
+  color: var(--ink);
 }
 .sec {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
+  font-weight: 600;
   color: var(--muted);
   letter-spacing: 0.04em;
-  margin: 0 0 9px;
+  margin: 0 0 10px;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
 }
 .sec:not(:first-child) {
-  margin-top: 22px;
+  margin-top: 24px;
 }
 .sec::after {
   content: "";
@@ -296,35 +299,32 @@ const connect = openConfigured.open;
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
-  gap: 11px;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 12px;
 }
 
 /* 表示切り替え。端末ごとの好みなので localStorage に持つ */
 .view-toggle {
   display: inline-flex;
   margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--card);
 }
 .view-toggle button {
+  border: none;
   border-radius: 0;
   font-size: 0.78rem;
-  padding: 3px 11px;
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--muted);
 }
-.view-toggle button:first-child {
-  border-radius: 6px 0 0 6px;
-}
-.view-toggle button:last-child {
-  border-radius: 0 6px 6px 0;
-  /* 枠線を消すと活性時に左辺が欠ける。重ねて二重線だけを解消する */
-  margin-left: -1px;
-}
-.view-toggle button.active {
-  position: relative;
-  z-index: 1;
+.view-toggle button + button {
+  border-left: 1px solid var(--line);
 }
 .view-toggle button.active {
   background: var(--accent-soft);
-  border-color: var(--accent);
   color: var(--accent);
   font-weight: 600;
 }
@@ -332,7 +332,7 @@ const connect = openConfigured.open;
 /* 一覧表示: 1 列にして、各カードを横並びのコンパクト行にする（件数が多いとき用） */
 .view-list .cards {
   grid-template-columns: 1fr;
-  gap: 4px;
+  gap: 6px;
 }
 .view-list .fn,
 .view-list .add {
@@ -342,7 +342,7 @@ const connect = openConfigured.open;
   flex-direction: row;
   align-items: center;
   gap: 12px;
-  padding: 7px 12px;
+  padding: 8px 14px;
 }
 .view-list .fn .desc {
   flex: 1;
@@ -352,53 +352,64 @@ const connect = openConfigured.open;
   padding-top: 0;
 }
 .view-list .add {
-  padding: 7px 12px;
+  padding: 8px 14px;
 }
 .add {
   border: 1px dashed var(--line);
-  border-radius: 9px;
-  background: transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
   color: var(--muted);
   font: inherit;
   font-size: 0.82rem;
-  min-height: 88px;
+  font-weight: 500;
+  min-height: 92px;
   cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
 }
 .add:hover {
   border-color: var(--accent);
   color: var(--accent);
+  background: var(--accent-soft);
 }
 .fn {
   border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 12px 13px;
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
   background: var(--card);
   display: flex;
   flex-direction: column;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+}
+.fn:hover {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
 }
 .fn .nm {
   font-weight: 700;
-  font-size: 0.86rem;
-  margin-bottom: 3px;
+  font-size: 0.88rem;
+  margin-bottom: 4px;
+  color: var(--ink);
 }
 .fn .desc {
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   color: var(--muted);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .fn .foot {
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: 12px;
+  display: flex;
+  justify-content: flex-end;
 }
 /* アプリ自身の画面は、IBM i の機能と視覚的に分ける */
 .fn.app {
-  border-style: dashed;
+  background: var(--surface-subtle);
 }
 .btn {
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: var(--card);
-  border-radius: 6px;
+  color: #ffffff;
+  border-radius: var(--radius-sm);
   padding: 4px 12px;
   font: inherit;
   font-size: 0.78rem;
@@ -406,18 +417,28 @@ const connect = openConfigured.open;
   cursor: pointer;
 }
 .btn.ghost {
-  background: transparent;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   color: var(--accent);
+}
+.btn.ghost:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
 }
 .note,
 .empty {
-  margin-top: 14px;
+  margin-top: 12px;
   font-size: 0.8rem;
   color: var(--muted);
 }
 .err {
-  color: #c62828;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line));
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
   font-size: 0.82rem;
-  margin: 0 0 10px;
+  margin: 0 0 12px;
 }
 </style>

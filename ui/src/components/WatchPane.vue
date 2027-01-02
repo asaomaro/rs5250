@@ -105,14 +105,19 @@ function addWatch(): void {
 
 <template>
   <div class="watch">
-    <p v-if="hasConsuming" class="warn">⚠ {{ MSG_WATCH_CONSUMES }}</p>
-    <p v-if="watchesStore.error" class="err">{{ watchesStore.error }}</p>
+    <header class="watch-header">
+      <h2>待ち行列監視</h2>
+      <span class="app-badge">{{ watches.length }} 件</span>
+      <span class="watch-spacer"></span>
+      <button class="btn-primary" @click="addWatch">＋ 監視を追加</button>
+    </header>
+    <p v-if="hasConsuming" class="app-banner warn watch-banner">⚠ {{ MSG_WATCH_CONSUMES }}</p>
+    <p v-if="watchesStore.error" class="app-banner error watch-banner">{{ watchesStore.error }}</p>
 
     <div class="cols">
       <section class="list">
         <div class="head">
           <span>監視中</span>
-          <button class="btn ghost" @click="addWatch">＋ 監視を追加</button>
         </div>
         <p v-if="watches.length === 0" class="empty">
           監視はありません。「＋ 監視を追加」からセッション設定（種別: 待ち行列監視 / メッセージ待ち受け）を選んで接続してください。
@@ -224,17 +229,45 @@ function addWatch(): void {
 .watch {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  height: 100%;
   min-height: 0;
-  padding: 12px;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  overflow: hidden;
 }
-/* **ペイン全体はスクロールさせない。** スクロールさせるのは内側の 1 箇所だけ
-   （`docs/UI-DESIGN.md` の二重スクロールの注意） */
+.watch-header {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.watch-header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-family: var(--mono);
+  font-weight: 700;
+}
+.watch-spacer {
+  flex: 1;
+}
+.watch-banner {
+  margin: 8px 12px 0;
+  flex: none;
+}
+/* **ペイン全体はスクロールさせない。** スクロールさせるのは内側の 1 箇所だけ */
 .cols {
   display: grid;
   grid-template-columns: minmax(280px, 1fr) 1.4fr;
   gap: 12px;
+  flex: 1 1 auto;
   min-height: 0;
+  padding: 12px;
 }
 .list,
 .hist {
@@ -242,33 +275,36 @@ function addWatch(): void {
   min-height: 0;
   flex-direction: column;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--card);
+  overflow: hidden;
 }
 .kind {
-  color: var(--muted, #888);
+  color: var(--muted);
 }
 /* **応答待ちは行ごと目立たせる**（`MessagePane` と同じ扱い） */
 .inq {
-  background: color-mix(in srgb, orange 18%, transparent);
+  background: var(--warn-soft);
 }
 .tag {
-  padding: 0 4px;
+  padding: 1px 5px;
   border: 1px solid var(--line);
   border-radius: 4px;
   font-size: 0.8em;
 }
 .inqtag {
-  border-color: #c60;
-  color: #c60;
+  border-color: var(--warn);
+  color: var(--warn);
   font-weight: 600;
 }
 .head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 10px;
+  padding: 8px 12px;
+  background: var(--surface-subtle);
   border-bottom: 1px solid var(--line);
+  font-size: 12px;
   font-weight: 600;
 }
 .warn {

@@ -396,43 +396,45 @@ function saveScreenHtml(): void {
   flex-direction: column;
   height: 100vh;
   width: 100vw;
-  background: var(--bg, #0b0f0b);
-  color: var(--fg, #d9e3da);
+  background: var(--paper);
+  color: var(--ink);
 }
 .embed-header {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 4px 8px;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
   flex: none;
 }
 .settings-btn {
-  font-size: 14px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  border: 1px solid var(--crt-line, #333);
-  background: transparent;
-  color: inherit;
+  font-size: 12.5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
   cursor: pointer;
+}
+.settings-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface-hover);
 }
 .embed-body {
   flex: 1;
   min-height: 0;
   display: flex;
 }
-/* **ペインに幅いっぱいを与え、かつ縮められるようにする**（`decisions.md` D18）。
-   行方向のflexの子は内容幅になる——IFSは1200px中652pxしか使わず右が空き、
-   SQLは横に長い結果で4420pxまで膨らんでページ全体が横スクロールしていた（実測）。
-   `min-width: 0`が無いと子の最小幅＝内容幅のままで、結果グリッド自身の横スクロールが効かない。
-   本来のアプリは`.pane-slot`（ブロック要素）に載せるので、この問題が起きない */
 .embed-body > * {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
 }
-/* `flex: 0 1 auto`で上の「幅いっぱい」を打ち消す——ペインではなく文言なので、伸ばすと`margin: auto`の
-   横方向が効かず「接続中…」が左端に寄る（縦だけ中央になる。利用者の報告） */
 .status {
   flex: 0 1 auto;
   margin: auto;
@@ -441,28 +443,37 @@ function saveScreenHtml(): void {
   color: var(--muted);
 }
 .status .error {
-  color: var(--t-red, #e06c6c);
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line));
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+  font-size: 12.5px;
 }
 .idle-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  /* 幅は列数から`:style`で与える（`cardWidth`）。狭い画面では親のmax-widthで縮める */
+  gap: 12px;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 18px 24px;
-  border: 1px solid var(--crt-line, #333);
-  border-radius: 8px;
+  padding: 22px 26px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 .idle-card .kind {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--fg, #d9e3da);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
 }
 .idle-card .desc {
   margin: 0;
   text-align: center;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 12.5px;
 }
 .idle-card .file {
   margin: 0;
@@ -470,15 +481,23 @@ function saveScreenHtml(): void {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px 12px;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--ink);
 }
 .idle-card .save-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
   color: var(--muted);
 }
 .idle-card .error {
   margin: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
-/* ヘッダー左の名前とⓘ。右の操作群を押しやる（`margin-right: auto`はこの1つだけ） */
 .title-group {
   display: flex;
   align-items: center;
@@ -489,6 +508,7 @@ function saveScreenHtml(): void {
 .title-group .title {
   font-family: var(--mono);
   font-size: 13px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -498,16 +518,16 @@ function saveScreenHtml(): void {
 }
 .info-wrap .info {
   border: none;
-  background: none;
+  background: transparent;
   color: var(--muted);
   cursor: pointer;
-  padding: 0 2px;
+  padding: 2px 4px;
   font-size: 13px;
 }
 .info-wrap .info:hover {
-  color: var(--fg, #d9e3da);
+  color: var(--accent);
+  background: transparent;
 }
-/* 設定の欄が増えて（透かし等）縦に収まらないときは、待機画面の中でスクロールする（D23） */
 .status.idle {
   display: flex;
   flex-direction: column;
@@ -516,7 +536,7 @@ function saveScreenHtml(): void {
   max-height: 100%;
   max-width: 100%;
   overflow-y: auto;
-  padding: 12px 16px;
+  padding: 16px;
   box-sizing: border-box;
 }
 .idle-card .actions {
@@ -525,12 +545,12 @@ function saveScreenHtml(): void {
 }
 .save-btn {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 12.5px;
   padding: 6px 20px;
-  border-radius: 6px;
-  border: 1px solid var(--crt-line, #333);
-  background: transparent;
-  color: var(--fg, #d9e3da);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
   cursor: pointer;
 }
 .save-btn:disabled {
@@ -539,16 +559,23 @@ function saveScreenHtml(): void {
 }
 .connect-btn {
   font-family: var(--mono);
-  font-size: 13px;
-  padding: 6px 20px;
-  border-radius: 6px;
-  border: 1px solid var(--t-green, #4caf6a);
-  background: transparent;
-  color: var(--t-green, #4caf6a);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 22px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #ffffff;
   cursor: pointer;
 }
+.connect-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+  border-color: color-mix(in srgb, var(--accent) 88%, #000);
+  color: #ffffff;
+}
 .connect-btn:disabled {
-  border-color: var(--crt-line, #333);
+  border-color: var(--line);
+  background: var(--surface-subtle);
   color: var(--muted);
   cursor: default;
 }

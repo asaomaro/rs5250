@@ -476,7 +476,7 @@ onMounted(() => {
    その外（見出し・絞り込み）と列見出しを常に見えるようにする */
 .host-list { padding: 0; height: 100%; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--paper); }
 .scroll { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--card); }
-header { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); flex: none; }
+header { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; min-height: 44px; box-sizing: border-box; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); flex: none; }
 h2 { margin: 0; font-size: 13px; font-family: var(--mono); font-weight: 700; }
 label { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; color: var(--muted); }
 table { border-collapse: collapse; width: 100%; }

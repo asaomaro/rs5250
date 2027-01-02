@@ -687,12 +687,11 @@ onBeforeUnmount(() => {
 .topbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  /* **タブ帯と同じ高さに揃える**（`--chrome-row-h`）。縦の余白は持たせず、
-     中身を中央に置く——画面に回せる高さを増やすため */
+  gap: 10px;
   height: var(--chrome-row-h);
   box-sizing: border-box;
   padding: 0 14px;
+  background: var(--card);
   border-bottom: 1px solid var(--line);
   flex: none;
 }
@@ -712,23 +711,26 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 .theme-btn {
-  /* 絵文字の有無で高さがブレないよう固定高さ＋中央寄せに揃える。
-     ヘッダーの行高（`--chrome-row-h`）に収まる大きさにする */
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 22px;
+  height: 24px;
   box-sizing: border-box;
   font-family: var(--mono);
   font-size: 12px;
   line-height: 1;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--card);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
   color: var(--ink);
   cursor: pointer;
   white-space: nowrap;
+}
+.theme-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface-hover);
 }
 /* トグルで変化する部分は固定幅を確保し、切替時にボタン幅が変わらない（＝他ボタンが動かない）ようにする */
 .tv {

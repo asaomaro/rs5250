@@ -910,6 +910,8 @@ function download(): void {
 
 <template>
   <div class="sql-layout admin">
+    <HostCredentialBar :system="props.system" :busy="loading" @cancel="cancelExecute" />
+    <div class="sql-body">
     <!-- 左の一覧。複数のクエリを持ち、結果ごと切り替える -->
     <aside class="qlist">
       <div class="qlist-bar">
@@ -937,8 +939,7 @@ function download(): void {
     </aside>
 
   <div class="sql-pane">
-    <HostCredentialBar :system="props.system" :busy="loading" @cancel="cancelExecute" />
-    <header>
+    <header class="sql-header">
       <h2>SQL</h2>
       <label title="1 回の読み足しで取得する件数です（上限ではありません）">
         1 度に取得
@@ -1209,15 +1210,23 @@ function download(): void {
     </footer>
   </div>
   </div>
+  </div>
 </template>
 
 <style scoped>
-/* 左の一覧＋本体の 2 列。一覧は固定幅、本体が伸びる */
+/* 上に認証バーを全幅固定し、下に「左のクエリ一覧＋本体」の 2 列を置く */
 .sql-layout {
   display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   box-sizing: border-box;
+  background: var(--paper);
+}
+.sql-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .qlist {
   flex: none;
@@ -1260,13 +1269,13 @@ function download(): void {
 .qclose:hover { color: var(--danger); }
 
 /* ペインは縦に積み、**表領域だけがスクロール**する。 */
-.sql-pane { flex: 1 1 auto; min-width: 0; padding: 10px 12px; height: 100%; display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; background: var(--paper); }
-header { flex: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.sql-pane { flex: 1 1 auto; min-width: 0; padding: 0; height: 100%; display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; background: var(--paper); }
+.sql-header { flex: none; display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; min-height: 44px; box-sizing: border-box; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
 .hint-on { color: var(--accent) !important; background: var(--accent-soft) !important; }
 h2 { margin: 0; font-size: 13px; font-family: var(--mono); font-weight: 700; }
 label { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
 /* 候補を重ねる基準。入力欄と同じ矩形にするため、余白も枠も持たせない */
-.editor-wrap { flex: none; position: relative; width: 100%; }
+.editor-wrap { flex: none; position: relative; width: 100%; padding: 8px 12px 0; box-sizing: border-box; }
 .editor { flex: none;
   width: 100%;
   box-sizing: border-box;
