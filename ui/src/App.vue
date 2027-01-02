@@ -714,7 +714,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
+  height: 22px;
   box-sizing: border-box;
   font-family: var(--mono);
   font-size: 12px;

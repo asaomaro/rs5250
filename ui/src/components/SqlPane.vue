@@ -1274,8 +1274,8 @@ function download(): void {
 .hint-on { color: var(--accent) !important; background: var(--accent-soft) !important; }
 h2 { margin: 0; font-size: 13px; font-family: var(--mono); font-weight: 700; }
 label { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
-/* 候補を重ねる基準。入力欄と同じ矩形にするため、余白も枠も持たせない */
-.editor-wrap { flex: none; position: relative; width: 100%; padding: 8px 12px 0; box-sizing: border-box; }
+/* 候補を重ねる基準。入力欄と同じ矩形にするため、余白は padding ではなく margin で取る */
+.editor-wrap { flex: none; position: relative; margin: 8px 12px 0; }
 .editor { flex: none;
   width: 100%;
   box-sizing: border-box;
