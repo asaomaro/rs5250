@@ -376,6 +376,8 @@ h2 {
   gap: 8px 12px;
   align-items: center;
   flex-wrap: wrap;
+  min-height: 44px;
+  box-sizing: border-box;
   padding: 8px 12px;
   background: var(--card);
   border-bottom: 1px solid var(--line);

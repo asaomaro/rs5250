@@ -487,7 +487,7 @@ watch(view, refresh, { immediate: true });
    見出し（.bar）と列見出し（thead）を常に見えるようにする */
 .admin { height: 100%; overflow: hidden; padding: 0; font-size: 13px; display: flex; flex-direction: column; min-height: 0; background: var(--paper); }
 .section { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--card); }
-.bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); flex: none; }
+.bar { display: flex; align-items: center; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); flex: none; }
 .bar b { font-family: var(--mono); }
 .err { color: var(--danger); }
 .notice { color: var(--accent); margin: 4px 12px; }

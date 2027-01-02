@@ -38,42 +38,55 @@ async function submit(): Promise<void> {
 .login {
   display: grid;
   place-items: center;
-  min-height: 60vh;
+  min-height: 75vh;
   padding: 24px;
+  background: var(--paper);
 }
 .card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  max-width: 320px;
-  padding: 24px;
+  max-width: 340px;
+  padding: 28px 24px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--card);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
 }
 h2 {
   margin: 0 0 4px;
   font-family: var(--mono);
+  font-size: 1.05rem;
 }
 .card input {
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
   color: var(--ink);
+  font-size: 0.88rem;
 }
 .card button {
-  padding: 8px 12px;
+  padding: 9px 14px;
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
-  color: var(--card);
+  color: #ffffff;
+  font-weight: 600;
   cursor: pointer;
+}
+.card button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+  color: #ffffff;
 }
 .err {
   margin: 0;
-  color: #c62828;
-  font-size: 13px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line));
+  color: var(--danger);
+  font-size: 12.5px;
 }
 </style>

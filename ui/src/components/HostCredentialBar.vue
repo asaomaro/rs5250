@@ -89,6 +89,8 @@ function clear(): void {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+  min-height: 38px;
+  box-sizing: border-box;
   padding: 6px 12px;
   background: var(--surface-subtle);
   border-bottom: 1px solid var(--line);

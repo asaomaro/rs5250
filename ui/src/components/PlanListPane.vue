@@ -195,47 +195,52 @@ watch(
   <div class="plan-list">
     <HostCredentialBar :system="props.system" :busy="loading" @cancel="cancelAll" />
     <header class="pl-head">
+      <h2>実行計画</h2>
       <div role="group" aria-label="ソースの切替" class="pl-sources">
-        <button type="button" class="theme-btn" :class="{ on: source === 'cache' }" @click="source = 'cache'">
+        <button type="button" class="seg-btn" :class="{ on: source === 'cache' }" @click="source = 'cache'">
           プランキャッシュ
         </button>
-        <button type="button" class="theme-btn" :class="{ on: source === 'history' }" @click="source = 'history'">
+        <button type="button" class="seg-btn" :class="{ on: source === 'history' }" @click="source = 'history'">
           実行履歴（{{ historyItems.length }}）
         </button>
-        <button type="button" class="theme-btn" :class="{ on: source === 'saved' }" @click="source = 'saved'">
+        <button type="button" class="seg-btn" :class="{ on: source === 'saved' }" @click="source = 'saved'">
           保存済み（{{ savedItems.length }}）
         </button>
       </div>
-      <label v-if="source === 'cache'" class="pl-topn">
-        件数
-        <select v-model.number="topN">
-          <option v-for="n in TOP_N_CHOICES" :key="n" :value="n">{{ n }}</option>
-        </select>
-      </label>
-      <button v-if="source === 'cache'" type="button" class="theme-btn" :disabled="loading" @click="reload()">
-        再読み込み
-      </button>
+      <div class="pl-cache-controls" :class="{ hidden: source !== 'cache' }">
+        <label class="pl-topn">
+          件数
+          <select v-model.number="topN" :disabled="source !== 'cache'">
+            <option v-for="n in TOP_N_CHOICES" :key="n" :value="n">{{ n }}</option>
+          </select>
+        </label>
+        <button type="button" class="btn-primary" :disabled="loading || source !== 'cache'" @click="reload()">
+          {{ loading ? "取得中…" : "再読み込み" }}
+        </button>
+      </div>
       <span class="pl-spacer" />
-      <button type="button" class="theme-btn" :disabled="!plan" @click="save()">この計画を保存</button>
-      <button type="button" class="theme-btn" :disabled="savedItems.length === 0" @click="download()">
-        JSON で書き出す
+      <button type="button" :disabled="!plan" @click="save()">この計画を保存</button>
+      <button type="button" :disabled="savedItems.length === 0" @click="download()">
+        JSON 書き出し
       </button>
-      <label class="theme-btn pl-file">
-        JSON を読み込む
+      <label class="pl-file">
+        JSON 読み込み
         <input type="file" accept="application/json" @change="upload" />
       </label>
     </header>
 
-    <p v-if="notice" class="pl-notice">{{ notice }}</p>
-    <p v-if="error" class="pl-error">{{ error }}</p>
+    <div v-if="notice || error" class="pl-banners">
+      <p v-if="notice" class="app-banner ok">{{ notice }}</p>
+      <p v-if="error" class="app-banner error">{{ error }}</p>
+    </div>
 
     <div class="pl-body">
       <div class="pl-items">
         <!-- **権限が無いことを黙らない。理由を出して履歴へ逃がす** -->
         <div v-if="source === 'cache' && !available" class="pl-unavailable">
-          <p>{{ reason }}</p>
+          <p class="pl-unavail-reason">{{ reason }}</p>
           <p class="pl-hint">{{ MSG_PLAN_CACHE_FALLBACK }}</p>
-          <button type="button" class="theme-btn" @click="source = 'history'">実行履歴を見る</button>
+          <button type="button" class="btn-primary" @click="source = 'history'">実行履歴を見る</button>
         </div>
         <ul v-else-if="source === 'cache'" class="pl-list">
           <li v-if="items.length === 0 && !loading" class="pl-empty">計画がありません</li>
@@ -251,7 +256,7 @@ watch(
             まだありません
           </li>
           <li v-for="entry in source === 'history' ? historyItems : savedItems" :key="entry.id">
-            <button type="button" class="pl-item" @click="plan = entry.plan">
+            <button type="button" class="pl-item" :class="{ active: plan === entry.plan }" @click="plan = entry.plan">
               <span class="pl-stmt">{{ entry.name }}</span>
               <small>{{ entry.plan.at }}</small>
             </button>
@@ -263,7 +268,7 @@ watch(
             >
               比較
             </button>
-            <button v-if="source === 'saved'" type="button" class="pl-mini" @click="removeSaved(entry.id)">
+            <button v-if="source === 'saved'" type="button" class="pl-mini danger" @click="removeSaved(entry.id)">
               削除
             </button>
           </li>
@@ -271,10 +276,13 @@ watch(
       </div>
 
       <div class="pl-viewer">
-        <p v-if="!plan" class="pl-empty">計画を選ぶとここに出ます</p>
+        <div v-if="!plan" class="pl-empty-box">
+          <p class="pl-empty-title">実行計画を選択</p>
+          <p class="pl-empty">左の一覧から計画を選ぶと、ここに実行計画グラフと詳細が表示されます。</p>
+        </div>
         <template v-else>
           <div v-if="compareWith" class="pl-compare-head">
-            比較中
+            <span class="app-badge accent">比較中</span>
             <button type="button" class="pl-mini" @click="compareWith = undefined">比較をやめる</button>
           </div>
           <PlanViewer :plan="plan" :compare-with="compareWith" />
@@ -288,50 +296,112 @@ watch(
 .plan-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   height: 100%;
   min-height: 0;
-  padding: 8px;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  overflow: hidden;
 }
 .pl-head {
   display: flex;
-  gap: 6px;
+  gap: 8px 10px;
   align-items: center;
   flex-wrap: wrap;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.pl-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-family: var(--mono);
+  font-weight: 700;
 }
 .pl-sources {
-  display: flex;
-  gap: 4px;
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
 }
-.theme-btn.on {
+.seg-btn {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 10px;
+}
+.seg-btn + .seg-btn {
+  border-left: 1px solid var(--line);
+}
+.seg-btn.on {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.pl-cache-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pl-cache-controls.hidden {
+  visibility: hidden;
+  pointer-events: none;
 }
 .pl-spacer {
   margin-left: auto;
+}
+.pl-file {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.pl-file:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface-hover);
 }
 .pl-file input {
   display: none;
 }
 .pl-topn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12px;
   color: var(--muted);
 }
+.pl-banners {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 12px 0;
+  flex: none;
+}
 .pl-body {
   display: flex;
-  gap: 12px;
   flex: 1 1 auto;
   min-height: 0;
+  overflow: hidden;
 }
 .pl-items {
-  flex: 0 0 300px;
+  flex: 0 0 310px;
   overflow: auto;
+  background: var(--surface-subtle);
   border-right: 1px solid var(--line);
-  padding-right: 8px;
+  padding: 6px;
+  box-sizing: border-box;
 }
-/* ビューアの枠。**ここではスクロールさせない**——図と詳細がそれぞれ自分でスクロールする
-   （`PlanViewer` の `.pv-main` / `.pv-side`）。ここを `auto` にすると、
-   一覧以外の領域にもう 1 本、全体の縦棒が出る（利用者の指摘） */
 .pl-viewer {
   flex: 1 1 auto;
   min-width: 0;
@@ -339,43 +409,62 @@ watch(
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding: 10px 12px;
+  background: var(--card);
 }
-/* 中の `PlanViewer` に高さを渡す（`height: 100%` の受け皿になる） */
 .pl-viewer :deep(.plan-viewer) {
   flex: 1 1 auto;
   min-height: 0;
 }
-/* 比較の見出しなど、ビューアの前に置くものは縮めない */
 .pl-viewer > .pl-compare-head,
-.pl-viewer > .pl-empty {
+.pl-viewer > .pl-empty-box {
   flex: none;
 }
 .pl-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 .pl-list li {
   display: flex;
   gap: 4px;
   align-items: center;
-  border-bottom: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  padding: 2px 6px 2px 2px;
+}
+.pl-list li:hover {
+  border-color: var(--accent);
 }
 .pl-item {
   flex: 1 1 auto;
   min-width: 0;
   text-align: left;
-  background: none;
+  background: transparent;
   border: none;
-  padding: 6px 4px;
+  padding: 6px 8px;
   cursor: pointer;
   color: var(--ink);
+}
+.pl-item:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink);
+}
+.pl-item.active .pl-stmt {
+  color: var(--accent);
+  font-weight: 600;
 }
 .pl-stmt {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: var(--mono);
   font-size: 12px;
 }
 .pl-item small {
@@ -383,38 +472,53 @@ watch(
   font-size: 11px;
 }
 .pl-mini {
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: 3px;
   font-size: 11px;
-  padding: 1px 5px;
-  cursor: pointer;
-  color: var(--muted);
+  padding: 2px 6px;
 }
 .pl-unavailable {
   border: 1px dashed var(--line);
-  border-radius: 4px;
-  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--card);
+  padding: 12px;
   font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.pl-unavail-reason {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
 }
 .pl-hint,
 .pl-empty {
   color: var(--muted);
   font-size: 12px;
-}
-.pl-notice {
-  color: var(--muted);
-  font-size: 12px;
   margin: 0;
 }
-.pl-error {
-  color: var(--t-red);
-  font-size: 12px;
+.pl-empty-box {
+  flex: 1 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 24px;
+}
+.pl-empty-title {
   margin: 0;
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--ink);
 }
 .pl-compare-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
   color: var(--muted);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 </style>

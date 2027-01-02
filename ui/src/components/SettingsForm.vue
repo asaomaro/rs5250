@@ -381,7 +381,6 @@ function buildWatermark(): WatermarkValue | undefined {
 <style scoped>
 .settings-form {
   display: grid;
-  /* 列は最小260px。カードの幅（`EmbedApp.vue`が列数から決める）に収まる数だけ横に並び、狭ければ折り返す */
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 12px 16px;
   align-items: start;
@@ -398,16 +397,18 @@ function buildWatermark(): WatermarkValue | undefined {
   flex-direction: column;
   gap: 8px;
   margin: 0;
-  padding: 8px 10px 10px;
+  padding: 10px 12px 12px;
   min-width: 0;
-  border: 1px solid var(--crt-line, #333);
-  border-radius: 6px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 .group legend {
-  padding: 0 4px;
+  padding: 0 6px;
   font-family: var(--mono);
   font-size: 11.5px;
-  color: var(--fg, #d9e3da);
+  font-weight: 600;
+  color: var(--accent);
 }
 .field-error,
 .field-hint {
@@ -415,7 +416,7 @@ function buildWatermark(): WatermarkValue | undefined {
   font-size: 11.5px;
 }
 .field-error {
-  color: var(--t-red, #e06c6c);
+  color: var(--danger);
 }
 .field-hint {
   color: var(--muted);
@@ -455,19 +456,19 @@ function buildWatermark(): WatermarkValue | undefined {
   min-width: 0;
   font-family: var(--mono);
   font-size: 12px;
-  padding: 4px 6px;
-  background: var(--input-bg, #0b0f0b);
-  color: var(--fg, #d9e3da);
-  border: 1px solid var(--crt-line, #333);
-  border-radius: 4px;
+  padding: 4px 8px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
 }
 .row input[type="color"] {
   width: 40px;
-  height: 22px;
-  padding: 1px 2px;
-  background: var(--input-bg, #0b0f0b);
-  border: 1px solid var(--crt-line, #333);
-  border-radius: 4px;
+  height: 24px;
+  padding: 2px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 </style>

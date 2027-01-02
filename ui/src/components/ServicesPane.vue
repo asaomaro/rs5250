@@ -187,18 +187,22 @@ const at = (ms: number): string => new Date(ms).toLocaleString("ja-JP", { hour12
 
 <template>
   <div class="services">
-    <p class="lead">
-      サーバーで動き続けるサービスの一覧です。<strong>ブラウザを閉じても止まりません。</strong>
-      <span v-if="!servicesStore.editable" class="ro">（操作は管理者のみ）</span>
-    </p>
-    <p v-if="errorText" class="err">{{ errorText }}</p>
+    <header class="svc-header">
+      <h2>サービス</h2>
+      <span class="svc-lead">サーバーで動き続ける常駐サービス（ブラウザを閉じても停止しません）</span>
+      <span v-if="!servicesStore.editable" class="app-badge">閲覧のみ</span>
+      <span class="svc-spacer"></span>
+      <button class="btn-primary" :disabled="Boolean(servicesStore.busy)" @click="servicesStore.refresh()">
+        更新
+      </button>
+    </header>
+    <p v-if="errorText" class="app-banner error svc-banner">{{ errorText }}</p>
 
+    <div class="svc-body">
     <section class="list">
       <div class="head">
-        <span>サービス</span>
-        <button class="btn ghost" :disabled="Boolean(servicesStore.busy)" @click="servicesStore.refresh()">
-          更新
-        </button>
+        <span>サービス一覧</span>
+        <span class="app-badge">{{ rows.length }} 件</span>
       </div>
       <p v-if="servicesStore.loaded && rows.length === 0" class="empty">
         サービスの定義がありません。セッション設定で種別「プリンター」を作り
@@ -295,6 +299,7 @@ const at = (ms: number): string => new Date(ms).toLocaleString("ja-JP", { hour12
         </li>
       </ol>
     </section>
+    </div>
   </div>
 </template>
 
@@ -302,20 +307,50 @@ const at = (ms: number): string => new Date(ms).toLocaleString("ja-JP", { hour12
 .services {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  height: 100%;
   min-height: 0;
-  padding: 12px;
-}
-.lead {
-  margin: 0;
+  padding: 0;
+  background: var(--paper);
   color: var(--ink);
+  overflow: hidden;
 }
-.ro {
+.svc-header {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.svc-header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-family: var(--mono);
+  font-weight: 700;
+}
+.svc-lead {
+  font-size: 12px;
   color: var(--muted);
 }
-.err {
-  margin: 0;
-  color: var(--danger, crimson);
+.svc-spacer {
+  flex: 1;
+}
+.svc-banner {
+  margin: 8px 12px 0;
+  flex: none;
+}
+.svc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
 }
 .list {
   display: flex;

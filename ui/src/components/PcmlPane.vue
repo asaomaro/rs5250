@@ -718,9 +718,13 @@ async function call(): Promise<void> {
 .head {
   display: flex;
   gap: 10px;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  padding: 10px 12px 6px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
 }
 .head b {
   font-family: var(--mono);
