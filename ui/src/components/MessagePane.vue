@@ -290,7 +290,8 @@ const sevClass = (m: Msg): string => (m.severity !== null && m.severity >= 40 ? 
   <div class="pane" :data-tab="props.tabId">
     <HostCredentialBar :system="props.system" :busy="busy" @cancel="cancelAll" />
     <LoadingBar v-if="loading" />
-    <div class="form">
+    <header class="form">
+      <h2>メッセージ</h2>
       <label>ライブラリー <input v-model="library" size="8" placeholder="QSYS / *LIBL" /></label>
       <label>待ち行列 <input v-model="queue" size="10" placeholder="QSYSOPR" /></label>
       <label class="chk">
@@ -298,10 +299,10 @@ const sevClass = (m: Msg): string => (m.severity !== null && m.severity >= 40 ? 
         <!-- 応答しないとジョブが止まったままになるので、ここだけ見たい場面が多い -->
         応答待ちだけ
       </label>
-      <button :disabled="!canRun || busy" @click="refresh">読む</button>
+      <button class="btn-primary" :disabled="!canRun || busy" @click="refresh">読む</button>
       <button class="ghost" @click="sendOpen = !sendOpen">送る…</button>
       <button class="ghost danger" :disabled="!canRun || busy" @click="remove()">全部消す</button>
-    </div>
+    </header>
 
     <div v-if="sendOpen" class="send">
       <input v-model="send.text" placeholder="本文" size="40" />
@@ -356,69 +357,118 @@ const sevClass = (m: Msg): string => (m.severity !== null && m.severity >= 40 ? 
 
 <style scoped>
 .pane {
-  padding: 0.6rem;
+  padding: 0;
   overflow: auto;
   height: 100%;
-}
-.form,
-.send {
+  background: var(--paper);
+  color: var(--ink);
   display: flex;
-  gap: 0.6rem;
+  flex-direction: column;
+}
+h2 {
+  margin: 0;
+  font-size: 13px;
+  font-family: var(--mono);
+  font-weight: 700;
+}
+.form {
+  display: flex;
+  gap: 8px 12px;
   align-items: center;
   flex-wrap: wrap;
-  margin-bottom: 0.5rem;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.form label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
 }
 .send {
-  padding: 0.4rem;
-  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 4px;
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--line);
+  flex: none;
 }
 .chk {
-  display: flex;
-  gap: 0.25rem;
+  display: inline-flex;
+  gap: 5px;
   align-items: center;
+  font-size: 12px;
+  color: var(--muted);
 }
 .msgs {
   border-collapse: collapse;
   width: 100%;
+  background: var(--card);
 }
 .msgs th,
 .msgs td {
-  padding: 0.15rem 0.4rem;
+  padding: 6px 10px;
   text-align: left;
-  font-size: 0.9rem;
+  font-size: 12.5px;
   vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.msgs th {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 600;
+  background: var(--surface-subtle);
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 /* **応答待ちを目立たせる**——ここを見落とすとジョブが止まったままになる */
 .inq {
-  background: color-mix(in srgb, orange 18%, transparent);
+  background: var(--warn-soft);
   font-weight: 600;
 }
 .sev-hi {
-  color: #b00;
+  color: var(--danger);
   font-weight: 600;
 }
 .txt {
   cursor: pointer;
 }
 .reply td {
-  padding-bottom: 0.4rem;
+  padding-bottom: 8px;
+  background: var(--surface-subtle);
 }
 .second pre {
   margin: 0;
   white-space: pre-wrap;
-  font-size: 0.85rem;
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--muted);
 }
 .dim {
-  color: color-mix(in srgb, currentColor 55%, transparent);
+  color: var(--muted);
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 12.5px;
 }
 .err {
-  color: #b00;
+  color: var(--danger);
+  padding: 6px 12px;
+  margin: 0;
+  font-size: 12px;
 }
 .ok {
-  color: #0a0;
+  color: var(--accent);
+  padding: 6px 12px;
+  margin: 0;
+  font-size: 12px;
 }
 .danger {
-  color: #b00;
+  color: var(--danger);
 }
 </style>

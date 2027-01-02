@@ -547,16 +547,17 @@ function rejectionWhere(r: Rejection): string {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  padding: 12px;
+  padding: 0;
+  background: var(--paper);
   font-size: 13px;
 }
-.scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
-header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; flex: none; }
+.scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 12px; background: var(--card); }
+header { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); flex: none; }
 h2 { margin: 0; font-size: 13px; font-family: var(--mono); font-weight: 700; }
-label { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+label { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; color: var(--muted); }
 input[type="text"], input:not([type]) {
-  padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px;
-  background: var(--bg); color: var(--ink); font-family: var(--mono); font-size: 12px;
+  padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--paper); color: var(--ink); font-family: var(--mono); font-size: 12px;
 }
 .go { font-size: 12px; padding: 4px 12px; border: 1px solid var(--accent); border-radius: 5px;
   background: var(--accent); color: var(--card); cursor: pointer; font-weight: 650; }
@@ -631,14 +632,15 @@ th {
 
 .opt { margin: 8px 0; }
 .muted { color: var(--muted); font-size: 12px; }
-.error { color: #c62828; }
+.error { color: var(--danger); padding: 4px 12px; }
 
 .result {
-  border: 1px solid var(--line); border-left-width: 3px; border-radius: 6px;
+  border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--radius-sm);
   padding: 10px 12px; margin-top: 10px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--surface-subtle);
 }
-.result.bad { border-left-color: #c62828; }
-.result.warn { border-left-color: var(--t-yellow, #9a6b00); }
+.result.bad { border-left-color: var(--danger); }
+.result.warn { border-left-color: var(--warn); }
 .result.ok { border-left-color: var(--accent); }
 .result h3 { margin: 0; font-size: 13px; }
 .result ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }

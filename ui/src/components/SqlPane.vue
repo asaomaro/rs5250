@@ -298,6 +298,7 @@ async function createIndex(advice: IndexAdvice): Promise<void> {
  * ⚠ SQL 文をそのまま持つので、**サーバーへは送らない**（`sqlLog.ts` の理由）。
  */
 const logEntries = ref<SqlLogEntry[]>([]);
+const showHint = ref(false);
 const logOpen = ref(false);
 
 function record(e: Omit<SqlLogEntry, "id" | "ts">): void {
@@ -949,7 +950,7 @@ function download(): void {
         <input v-model="fetchLob" type="checkbox" />
         LOB の中身も取得
       </label>
-      <button :disabled="!canRun" @click="execute">{{ loading ? "実行中…" : "実行" }}</button>
+      <button class="btn-primary" :disabled="!canRun" @click="execute">{{ loading ? "実行中…" : "実行" }}</button>
       <button :disabled="!canRun || planBusy" :title="MSG_PLAN_MODE_RUN_HINT" @click="explain('run')">
         {{ MSG_PLAN_MODE_RUN }}
       </button>
@@ -961,7 +962,15 @@ function download(): void {
         {{ MSG_PLAN_MODE_NO_ROWS }}
       </button>
       <button v-if="rows.length" class="link" @click="download">
-        CSV をダウンロード（表示中の {{ rows.length }} 件）
+        CSV（{{ rows.length }} 件）
+      </button>
+      <button
+        class="btn-ghost"
+        :class="{ 'hint-on': showHint }"
+        title="SQL の書き方・ショートカットを表示"
+        @click="showHint = !showHint"
+      >
+        {{ showHint ? "ヒントを閉じる" : "? ヒント" }}
       </button>
       <button
         class="max"
@@ -996,7 +1005,7 @@ function download(): void {
         @pick="pickCompletion"
       />
     </div>
-    <p v-show="!split.maximized.value" class="hint">
+    <p v-show="!split.maximized.value && showHint" class="hint app-banner">
       SELECT も更新（INSERT / UPDATE / DELETE / MERGE）も定義（CREATE / DROP / ALTER）も実行できます
       （Ctrl+Enter で実行）。
       <strong>更新は取り消せません。</strong><strong>「;」で区切ると順に実行し、
@@ -1212,13 +1221,14 @@ function download(): void {
 }
 .qlist {
   flex: none;
-  width: 170px;
+  width: 184px;
   border-right: 1px solid var(--line);
+  background: var(--surface-subtle);
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: auto;
-  padding: 12px 0 12px 12px;
+  padding: 10px 6px 10px 8px;
   box-sizing: border-box;
 }
 .qlist-bar { display: flex; align-items: center; gap: 6px; padding-right: 8px; margin-bottom: 6px; }
@@ -1245,15 +1255,14 @@ function download(): void {
 .qlist li.sel .qitem { background: var(--accent-soft); border-color: var(--accent); }
 .qname { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
 .qcount { flex: none; font-size: 11px; color: var(--muted); }
-.qerr { flex: none; font-size: 11px; color: #c62828; font-weight: 700; }
+.qerr { flex: none; font-size: 11px; color: var(--danger); font-weight: 700; }
 .qclose { flex: none; border: none; background: none; cursor: pointer; color: var(--muted); font-size: 12px; padding: 0 2px; }
-.qclose:hover { color: #c62828; }
+.qclose:hover { color: var(--danger); }
 
-/* ペインは縦に積み、**表領域だけがスクロール**する。
-   以前は .sql-pane 自体を overflow:auto にしていたため、表の高さを固定すると
-   二重スクロールになり、ヘッダーが画面外へ押し出された */
-.sql-pane { flex: 1 1 auto; min-width: 0; padding: 12px; height: 100%; display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; }
-header { flex: none; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+/* ペインは縦に積み、**表領域だけがスクロール**する。 */
+.sql-pane { flex: 1 1 auto; min-width: 0; padding: 10px 12px; height: 100%; display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; background: var(--paper); }
+header { flex: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.hint-on { color: var(--accent) !important; background: var(--accent-soft) !important; }
 h2 { margin: 0; font-size: 13px; font-family: var(--mono); font-weight: 700; }
 label { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
 /* 候補を重ねる基準。入力欄と同じ矩形にするため、余白も枠も持たせない */
@@ -1288,7 +1297,7 @@ td { font-family: var(--mono); white-space: pre; }
 th, td { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; }
 .null { color: var(--muted); font-style: italic; }
 .lob { color: var(--muted); font-style: italic; }
-.error { color: #c62828; }
+.error { color: var(--danger); }
 .detail { font-family: var(--mono); font-size: 12px; }
 .warn { color: var(--muted); border-left: 3px solid var(--accent); padding-left: 8px; font-size: 12px; }
 .empty { color: var(--muted); text-align: center; }
