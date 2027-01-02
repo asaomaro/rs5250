@@ -88,34 +88,40 @@ function clear(): void {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: var(--card, #181c22);
-  border-bottom: 1px solid var(--line, #2a313b);
+  gap: 8px 12px;
+  padding: 6px 12px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
+  flex: none;
 }
 .host-cred-field {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: var(--muted, #9aa4b2);
+  gap: 6px;
+  color: var(--muted);
+  font-weight: 500;
 }
 .host-cred-field input {
-  width: 130px;
-  padding: 3px 6px;
+  width: 136px;
+  padding: 3px 8px;
   font-size: 12px;
+  background: var(--card);
 }
 .host-cred-check {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: var(--muted, #9aa4b2);
+  gap: 6px;
+  color: var(--muted);
+  cursor: pointer;
 }
 .host-cred-btn {
-  padding: 3px 8px;
+  padding: 3px 9px;
   font-size: 12px;
 }
 .host-cred-cancel {
-  color: var(--t-red, #e57373);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+  background: var(--danger-soft);
 }
 </style>

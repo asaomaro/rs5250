@@ -9,7 +9,14 @@ import PaneSplitter from "./PaneSplitter.vue";
 import { usePaneSplit } from "../composables/usePaneSplit.js";
 import { useDelayedLoading } from "../composables/useDelayedLoading.js";
 import { useIfsTree } from "../composables/useIfsTree.js";
-import { IFS_SORT_KEYS, isIfsSortKey, sortEntries, type IfsSortDir, type IfsSortKey } from "../composables/ifsSort.js";
+import {
+  IFS_SORT_KEYS,
+  entryTypeLabel,
+  isIfsSortKey,
+  sortEntries,
+  type IfsSortDir,
+  type IfsSortKey
+} from "../composables/ifsSort.js";
 import { usePreview } from "../composables/usePreview.js";
 import {
   IfsRequestError,
@@ -123,6 +130,7 @@ const currentNode = computed(() => tree.nodeAt(currentPath.value));
  * 並べ替えるのは読み込み済みの分だけ（`ifsSort.ts`）。続きを読むと並べ直される
  */
 const SORT_STORAGE = "rs5250.ifs.sort";
+const FILES_ONLY_STORAGE = "rs5250.ifs.filesOnly";
 function loadSort(): { key: IfsSortKey; dir: IfsSortDir } {
   try {
     const v = JSON.parse(localStorage.getItem(SORT_STORAGE) ?? "null") as { key?: unknown; dir?: unknown } | null;
@@ -130,10 +138,24 @@ function loadSort(): { key: IfsSortKey; dir: IfsSortDir } {
   } catch {
     /* 無い・壊れている・使えない（プライベートウィンドウ等）は既定へ */
   }
-  return { key: "server", dir: "asc" };
+  return { key: "name", dir: "asc" };
+}
+function loadFilesOnly(): boolean {
+  try {
+    return localStorage.getItem(FILES_ONLY_STORAGE) === "1";
+  } catch {
+    return false;
+  }
 }
 const sortKey = ref<IfsSortKey>(loadSort().key);
 const sortDir = ref<IfsSortDir>(loadSort().dir);
+const treeOpen = ref(true);
+const filesOnly = ref(loadFilesOnly());
+const nameFilter = ref("");
+const editingPath = ref(false);
+const pathDraft = ref(ROOT);
+const copiedPath = ref(false);
+
 watch([sortKey, sortDir], () => {
   try {
     localStorage.setItem(SORT_STORAGE, JSON.stringify({ key: sortKey.value, dir: sortDir.value }));
@@ -141,11 +163,68 @@ watch([sortKey, sortDir], () => {
     /* 覚えられなくても動く */
   }
 });
+watch(filesOnly, (v) => {
+  try {
+    localStorage.setItem(FILES_ONLY_STORAGE, v ? "1" : "0");
+  } catch {
+    /* 覚えられなくても動く */
+  }
+});
 function toggleSortDir(): void {
   sortDir.value = sortDir.value === "asc" ? "desc" : "asc";
 }
+function clickSortHeader(key: Exclude<IfsSortKey, "server">): void {
+  if (sortKey.value === key) {
+    toggleSortDir();
+  } else {
+    sortKey.value = key;
+    sortDir.value = key === "size" || key === "modified" ? "desc" : "asc";
+  }
+}
+function sortIndicator(key: Exclude<IfsSortKey, "server">): string {
+  if (sortKey.value !== key) return "";
+  return sortDir.value === "asc" ? "▲" : "▼";
+}
 
-const entries = computed(() => sortEntries(currentNode.value.entries, sortKey.value, sortDir.value));
+function beginEditPath(): void {
+  pathDraft.value = currentPath.value;
+  editingPath.value = true;
+}
+function cancelEditPath(): void {
+  editingPath.value = false;
+}
+async function commitEditPath(): Promise<void> {
+  editingPath.value = false;
+  const raw = pathDraft.value.trim();
+  if (!raw) return;
+  const normalized = raw === "/" ? "/" : `/${raw.replace(/^\/+|\/+$/g, "")}`;
+  if (normalized !== currentPath.value) {
+    await openPath(normalized);
+  }
+}
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    copiedPath.value = true;
+    window.setTimeout(() => {
+      copiedPath.value = false;
+    }, 1500);
+  } catch {
+    /* クリップボード権限が無い環境では黙って抜ける */
+  }
+}
+
+const allSortedEntries = computed(() => sortEntries(currentNode.value.entries, sortKey.value, sortDir.value));
+const entries = computed(() => {
+  const q = nameFilter.value.trim().toLowerCase();
+  return allSortedEntries.value.filter((e) => {
+    if (filesOnly.value && e.isDirectory) return false;
+    if (q && !e.name.toLowerCase().includes(q)) return false;
+    return true;
+  });
+});
+const dirCount = computed(() => currentNode.value.entries.filter((e) => e.isDirectory).length);
+const fileCount = computed(() => currentNode.value.entries.length - dirCount.value);
 /** 続きはあるが辿れない場所（`/QSYS.LIB` など） */
 const blocked = computed(() => currentNode.value.blocked === true);
 const hasMore = computed(() => currentNode.value.state === "partial" && !blocked.value);
@@ -501,20 +580,103 @@ async function downloadFolder(): Promise<void> {
 async function createFolder(): Promise<void> {
   const name = window.prompt("新しいフォルダの名前");
   if (!name) return;
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.includes("/")) {
+    actionError.value = "フォルダ名にパス区切り（/）は使えません。";
+    return;
+  }
   await withAction("フォルダの作成", async () => {
     const controller = beginOp();
     try {
       await (makeDirectory as (...args: unknown[]) => ReturnType<typeof makeDirectory>)(
         source(),
-        joined(name),
+        joined(trimmed),
         controller.signal
       );
       if (controller.signal.aborted) return;
-      message.value = `${name} を作成しました`;
+      message.value = `${trimmed} を作成しました`;
       await tree.refresh(currentPath.value);
     } finally {
       endOp(controller);
     }
+  });
+}
+
+async function createFile(): Promise<void> {
+  const name = window.prompt("新しいファイルの名前（例: memo.txt）");
+  if (!name) return;
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.includes("/")) {
+    actionError.value = "ファイル名にパス区切り（/）は使えません。";
+    return;
+  }
+  await withAction("ファイルの作成", async () => {
+    await run(async () => {
+      const controller = beginOp();
+      try {
+        await (writeFile as (...args: unknown[]) => ReturnType<typeof writeFile>)(
+          source(),
+          joined(trimmed),
+          "",
+          "utf8",
+          { ccsid: 1208, signal: controller.signal },
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        message.value = `${trimmed} を作成しました`;
+        await tree.refresh(currentPath.value);
+        const created = currentNode.value.entries.find((e) => e.name === trimmed && !e.isDirectory);
+        if (created) {
+          await activate(created);
+        }
+      } finally {
+        endOp(controller);
+      }
+    });
+  });
+}
+
+function onEditorKeydown(ev: KeyboardEvent): void {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") {
+    ev.preventDefault();
+    if (dirty.value && !disabled.value) {
+      void saveText();
+    }
+  }
+}
+
+async function downloadEntry(entry: IfsEntry): Promise<void> {
+  selected.value = entry;
+  await downloadSelected();
+}
+
+async function renameEntry(entry: IfsEntry): Promise<void> {
+  selected.value = entry;
+  await renameSelected();
+}
+
+async function removeEntry(entry: IfsEntry): Promise<void> {
+  selected.value = entry;
+  await removeSelected();
+}
+
+async function downloadFolderPath(targetPath: string): Promise<void> {
+  await withAction("一括ダウンロード", async () => {
+    await run(async () => {
+      const controller = beginOp();
+      try {
+        const blob = await (zipFolder as (...args: unknown[]) => ReturnType<typeof zipFolder>)(
+          source(),
+          targetPath,
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        const name = targetPath.split("/").filter(Boolean).pop() ?? "ifs";
+        saveBlob(blob, `${name}.zip`);
+      } finally {
+        endOp(controller);
+      }
+    });
   });
 }
 
@@ -951,281 +1113,411 @@ void (async () => {
 <template>
   <div class="ifs admin" @dragover="onDragOver" @dragleave="dragging = false" @drop="onDrop">
     <HostCredentialBar :system="props.system" :busy="busy || preview.loading.value || uploading" @cancel="cancelIfs" />
-    <header>
-      <h2>IFS</h2>
-      <nav class="crumbs">
+
+    <!-- 上段: ナビゲーション（ツリー開閉・上位・アドレスバー・更新）＋操作ボタン -->
+    <header class="ifs-header">
+      <div class="ifs-nav-row">
         <button
-          v-for="c in crumbs"
-          :key="c.path"
-          class="crumb"
-          :disabled="disabled"
-          @click="openPath(c.path)"
+          class="icon-btn"
+          :title="treeOpen ? 'フォルダツリーを隠す' : 'フォルダツリーを表示'"
+          :aria-pressed="treeOpen"
+          @click="treeOpen = !treeOpen"
         >
-          {{ c.label }}
+          {{ treeOpen ? "«" : "»" }}
         </button>
-      </nav>
-      <!--
-        **再読み込み**（利用者の指示）。タブは切り替えても状態を保つようになったので
-        （`20260802-keep-pane-state`）、戻ってきたときに勝手に取り直さない。
-        ホスト側で増えた・消えたものを見るには、明示的な入口が要る。
-      -->
-      <button :disabled="disabled" title="いまのフォルダを取り直す" @click="reload">再読み込み</button>
-      <!--
-        **並び順**。フォルダは常に先。サーバー順（既定）は並べ替えない。
-        読み込み済みの分だけが対象（続きがあるときは下の注記で伝える）
-      -->
-      <label class="sort">
-        並び順
-        <select v-model="sortKey" aria-label="並び順">
-          <option v-for="k in IFS_SORT_KEYS" :key="k.key" :value="k.key">{{ k.label }}</option>
-        </select>
-      </label>
-      <button
-        :disabled="disabled || sortKey === 'server'"
-        :aria-label="sortDir === 'asc' ? '昇順（押すと降順）' : '降順（押すと昇順）'"
-        :title="sortDir === 'asc' ? '昇順（押すと降順）' : '降順（押すと昇順）'"
-        @click="toggleSortDir"
-      >
-        {{ sortDir === "asc" ? "↑" : "↓" }}
-      </button>
-      <button :disabled="disabled" @click="createFolder">新規フォルダ</button>
-      <button :disabled="disabled" @click="downloadFolder">まとめてダウンロード</button>
-      <!-- label ではなく button から input を叩く。hidden な input はキーボードで到達できない -->
-      <button :disabled="disabled || uploading" @click="fileInput?.click()">アップロード</button>
-      <input
-        ref="fileInput"
-        type="file"
-        multiple
-        class="hidden-input"
-        @change="onPick(($event.target as HTMLInputElement))"
-      />
-      <!--
-        フォルダは**別の入力**が要る。`webkitdirectory` を付けた input は
-        フォルダしか選べなくなるので、ファイル用と共用できない
-      -->
-      <button :disabled="disabled || uploading" @click="folderInput?.click()">フォルダをアップロード</button>
-      <input
-        ref="folderInput"
-        type="file"
-        webkitdirectory
-        multiple
-        class="hidden-input"
-        aria-label="フォルダを選ぶ"
-        @change="onPickFolder(($event.target as HTMLInputElement))"
-      />
+        <h2 class="ifs-title">IFS</h2>
+        <button
+          class="icon-btn"
+          :disabled="disabled || parentPath === undefined"
+          title="1 つ上のフォルダへ"
+          @click="parentPath !== undefined && openPath(parentPath)"
+        >
+          ↑
+        </button>
+
+        <div class="path-box" @dblclick="beginEditPath">
+          <form v-if="editingPath" class="path-form" @submit.prevent="commitEditPath">
+            <input
+              v-model="pathDraft"
+              type="text"
+              class="path-input"
+              aria-label="IFS パスを直接入力"
+              autofocus
+              @keydown.esc.prevent="cancelEditPath"
+              @blur="cancelEditPath"
+            />
+          </form>
+          <template v-else>
+            <nav class="crumbs" aria-label="現在位置">
+              <template v-for="(c, idx) in crumbs" :key="c.path">
+                <span v-if="idx > 1" class="crumb-sep">/</span>
+                <button
+                  class="crumb"
+                  :class="{ current: idx === crumbs.length - 1 }"
+                  :disabled="disabled"
+                  @click="openPath(c.path)"
+                >
+                  {{ c.label }}
+                </button>
+              </template>
+            </nav>
+            <button class="path-tool" title="パスを直接入力して移動" :disabled="disabled" @click="beginEditPath">
+              ✎
+            </button>
+            <button class="path-tool" title="現在のパスをコピー" @click="copyText(currentPath)">
+              {{ copiedPath ? "✓" : "⧉" }}
+            </button>
+          </template>
+        </div>
+
+        <button :disabled="disabled" title="いまのフォルダを取り直す" @click="reload">再読み込み</button>
+      </div>
+
+      <div class="ifs-action-row">
+        <input
+          v-model="nameFilter"
+          type="search"
+          class="filter-input"
+          placeholder="名前で絞り込み…"
+          aria-label="名前で絞り込み"
+        />
+        <label class="toggle-chip" title="左のツリーでフォルダを操作するとき、一覧をファイルだけに絞れます">
+          <input v-model="filesOnly" type="checkbox" />
+          <span>ファイルのみ</span>
+        </label>
+
+        <span class="action-spacer"></span>
+
+        <button :disabled="disabled" @click="createFile">新規ファイル</button>
+        <button :disabled="disabled" @click="createFolder">新規フォルダ</button>
+        <!-- label ではなく button から input を叩く。hidden な input はキーボードで到達できない -->
+        <button class="btn-primary" :disabled="disabled || uploading" @click="fileInput?.click()">アップロード</button>
+        <input
+          ref="fileInput"
+          type="file"
+          multiple
+          class="hidden-input"
+          @change="onPick(($event.target as HTMLInputElement))"
+        />
+        <button :disabled="disabled || uploading" @click="folderInput?.click()">フォルダ送信</button>
+        <input
+          ref="folderInput"
+          type="file"
+          webkitdirectory
+          multiple
+          class="hidden-input"
+          aria-label="フォルダを選ぶ"
+          @change="onPickFolder(($event.target as HTMLInputElement))"
+        />
+        <button :disabled="disabled" title="このフォルダを ZIP でダウンロード" @click="downloadFolder">ZIP 保存</button>
+      </div>
     </header>
 
     <LoadingBar v-if="slowLoading || uploading" label="IFS と通信しています" />
-    <p v-if="actionError" class="error">{{ actionError }}</p>
-    <p v-if="message" class="note">{{ message }}</p>
-    <p v-if="currentNode.state === 'error'" class="error">{{ currentNode.error }}</p>
+    <div v-if="actionError || message || currentNode.state === 'error'" class="ifs-banners">
+      <p v-if="actionError" class="app-banner error">{{ actionError }}</p>
+      <p v-if="message" class="app-banner ok">{{ message }}</p>
+      <p v-if="currentNode.state === 'error'" class="app-banner error">{{ currentNode.error }}</p>
+    </div>
 
     <div class="body" :class="{ dragging }">
-      <!-- 左: 階層ツリー。展開されている経路だけを平坦化して並べる -->
-      <nav class="tree" aria-label="フォルダ" :style="{ width: `${treeSplit.size.value}px` }">
-        <div
-          v-for="r in treeRows"
-          :key="r.path"
-          class="tree-row"
-          :data-path="r.path"
-          :class="{ sel: r.path === currentPath }"
-          :style="{ paddingLeft: `${4 + r.depth * 12}px` }"
-        >
-          <!-- キャレットは開閉のみ。ルートは畳めないので押せない -->
-          <button
-            class="caret"
-            :disabled="disabled || r.path === '/'"
-            :aria-expanded="r.path === '/' ? undefined : r.expanded"
-            :aria-label="`${r.name} を開閉`"
-            @click="toggleFromTree(r)"
-          >
-            {{ r.loading ? "…" : r.expanded ? "▾" : "▸" }}
-          </button>
-          <!-- 名前は移動。既に開いていても畳まない -->
-          <button class="tree-name" :disabled="disabled" @click="openFromTree(r)">
-            {{ displayName(r.name) }}
-          </button>
-        </div>
-      </nav>
-      <PaneSplitter vertical :split="treeSplit" label="フォルダ一覧の幅" />
+      <!-- 左: フォルダ階層ナビゲーション専用ツリー -->
+      <template v-if="treeOpen">
+        <aside class="tree-pane" :style="{ width: `${treeSplit.size.value}px` }">
+          <div class="pane-subhead">
+            <span>フォルダ</span>
+            <button class="btn-ghost mini" :disabled="disabled" title="ルート (/) へ移動" @click="openPath(ROOT)">/</button>
+          </div>
+          <nav class="tree" aria-label="フォルダ">
+            <div
+              v-for="r in treeRows"
+              :key="r.path"
+              class="tree-row"
+              :data-path="r.path"
+              :class="{ sel: r.path === currentPath }"
+              :style="{ paddingLeft: `${6 + r.depth * 14}px` }"
+            >
+              <button
+                class="caret"
+                :disabled="disabled || r.path === '/'"
+                :aria-expanded="r.path === '/' ? undefined : r.expanded"
+                :aria-label="`${r.name} を開閉`"
+                @click="toggleFromTree(r)"
+              >
+                {{ r.loading ? "…" : r.expanded ? "▾" : "▸" }}
+              </button>
+              <button class="tree-name" :disabled="disabled" @click="openFromTree(r)">
+                <span class="tree-icon">{{ r.expanded ? "📂" : "📁" }}</span>
+                <span class="tree-label">{{ displayName(r.name) }}</span>
+              </button>
+            </div>
+          </nav>
+        </aside>
+        <PaneSplitter vertical :split="treeSplit" label="フォルダ一覧の幅" />
+      </template>
 
-      <!--
-        **listbox ではなく list**。行は「開く / プレビューする」というコマンドで、
-        フォルダ行には操作ボタン（…）が入る——ARIA の option は操作可能な子孫を持てないため、
-        option のままだとボタンが支援技術に伝わらない。選択中は `aria-current` で示す
-      -->
-      <ul class="entries" role="list" :style="{ width: `${listSplit.size.value}px` }">
-        <!--
-          先頭の「上位フォルダへ」。**ルートでは出さない**（押せない行を残さない）。
-          フォルダ行と同じ操作（クリック / Enter / Space）で動くが、
-          **選択状態にはしない**——プレビューや削除の対象ではないため
-        -->
-        <li
-          v-if="parentPath !== undefined"
-          class="up"
-          role="listitem"
-          tabindex="0"
-          @click="openPath(parentPath)"
-          @keydown.enter.prevent="openPath(parentPath)"
-          @keydown.space.prevent="openPath(parentPath)"
-        >
-          <span class="icon">↩</span>
-          <span class="name">.. 上位フォルダへ</span>
-          <span class="size"></span>
-          <span class="when"></span>
-        </li>
-        <li
-          v-for="e in entries"
-          :key="e.name"
-          role="listitem"
-          tabindex="0"
-          :aria-current="selected?.name === e.name ? 'true' : undefined"
-          :class="{ dir: e.isDirectory, sel: selected?.name === e.name }"
-          @click="activate(e)"
-          @keydown.enter.prevent="activate(e)"
-          @keydown.space.prevent="activate(e)"
-        >
-          <span class="icon">{{ e.isDirectory ? "📁" : e.isSymlink ? "🔗" : "📄" }}</span>
-          <span class="name">{{ displayName(e.name) }}</span>
-          <span class="size">{{ sizeText(e) }}</span>
-          <span class="when">{{ whenText(e) }}</span>
-          <!--
-            フォルダを**開かずに選ぶ**入口。クリック＝開く（移動）は毎日使う操作なので変えず、
-            削除・改名に要る「選択」だけをここで足す。`@click.stop` が無いと行の移動が同時に走る
-          -->
+      <!-- 中央: ソート可能な詳細ファイル一覧 -->
+      <div class="list-pane" :style="{ width: `${listSplit.size.value}px` }">
+        <div class="entries-head" role="row">
           <button
-            v-if="e.isDirectory"
-            class="pick"
-            :aria-label="`${e.name} を選択`"
-            :title="`${e.name} を選択（削除・名前の変更）`"
-            @click.stop="selectEntry(e)"
-            @keydown.enter.stop.prevent="selectEntry(e)"
-            @keydown.space.stop.prevent="selectEntry(e)"
+            class="col-head col-name"
+            :class="{ active: sortKey === 'name' }"
+            @click="clickSortHeader('name')"
           >
-            …
+            名前 <span class="sort-mark">{{ sortIndicator("name") }}</span>
           </button>
-        </li>
-        <li v-if="entries.length === 0 && currentNode.state === 'loaded'" class="empty">
-          （空のフォルダ）
-        </li>
-      </ul>
+          <button
+            class="col-head col-type"
+            :class="{ active: sortKey === 'type' }"
+            @click="clickSortHeader('type')"
+          >
+            種別 <span class="sort-mark">{{ sortIndicator("type") }}</span>
+          </button>
+          <button
+            class="col-head col-size"
+            :class="{ active: sortKey === 'size' }"
+            @click="clickSortHeader('size')"
+          >
+            サイズ <span class="sort-mark">{{ sortIndicator("size") }}</span>
+          </button>
+          <button
+            class="col-head col-when"
+            :class="{ active: sortKey === 'modified' }"
+            @click="clickSortHeader('modified')"
+          >
+            更新日時 <span class="sort-mark">{{ sortIndicator("modified") }}</span>
+          </button>
+          <span class="col-head col-ops">操作</span>
+        </div>
+
+        <ul class="entries" role="list">
+          <li
+            v-if="parentPath !== undefined && !filesOnly"
+            class="up"
+            role="listitem"
+            tabindex="0"
+            @click="openPath(parentPath)"
+            @keydown.enter.prevent="openPath(parentPath)"
+            @keydown.space.prevent="openPath(parentPath)"
+          >
+            <span class="cell-name">
+              <span class="icon">↩</span>
+              <span class="name">.. 上位フォルダへ</span>
+            </span>
+            <span class="cell-type"></span>
+            <span class="cell-size"></span>
+            <span class="cell-when"></span>
+            <span class="cell-ops"></span>
+          </li>
+          <li
+            v-for="e in entries"
+            :key="e.name"
+            role="listitem"
+            tabindex="0"
+            :aria-current="selected?.name === e.name ? 'true' : undefined"
+            :class="{ dir: e.isDirectory, sel: selected?.name === e.name }"
+            @click="e.isDirectory ? selectEntry(e) : activate(e)"
+            @dblclick="e.isDirectory && openPath(joined(e.name))"
+            @keydown.enter.prevent="activate(e)"
+            @keydown.space.prevent="e.isDirectory ? selectEntry(e) : activate(e)"
+          >
+            <span class="cell-name" :title="e.name">
+              <span class="icon">{{ e.isDirectory ? "📁" : e.isSymlink ? "🔗" : "📄" }}</span>
+              <span class="name">{{ displayName(e.name) }}</span>
+            </span>
+            <span class="cell-type">
+              <span class="type-pill" :class="{ dir: e.isDirectory }">{{ entryTypeLabel(e) }}</span>
+            </span>
+            <span class="cell-size">{{ sizeText(e) }}</span>
+            <span class="cell-when">{{ whenText(e) }}</span>
+            <span class="cell-ops" @click.stop>
+              <button
+                v-if="e.isDirectory"
+                class="row-btn"
+                :disabled="disabled"
+                title="このフォルダを開く"
+                @click="openPath(joined(e.name))"
+              >
+                開く
+              </button>
+              <button
+                v-else
+                class="row-btn"
+                :disabled="disabled"
+                title="ダウンロード"
+                @click="downloadEntry(e)"
+              >
+                DL
+              </button>
+              <button
+                class="row-btn"
+                :disabled="disabled"
+                title="名前の変更"
+                @click="renameEntry(e)"
+              >
+                改名
+              </button>
+              <button
+                class="row-btn danger"
+                :disabled="disabled"
+                title="削除"
+                @click="removeEntry(e)"
+              >
+                削除
+              </button>
+            </span>
+          </li>
+          <li v-if="entries.length === 0 && currentNode.state === 'loaded'" class="empty">
+            {{ nameFilter.trim() ? `「${nameFilter.trim()}」に一致する項目はありません` : filesOnly && dirCount > 0 ? `ファイルはありません（フォルダ ${dirCount} 件は左のツリーに表示）` : "（空のフォルダ）" }}
+          </li>
+        </ul>
+
+        <div class="list-footer">
+          <span class="count-text">
+            表示 {{ entries.length }} 件
+            <span v-if="currentNode.entries.length > 0" class="muted-sub">
+              （フォルダ {{ dirCount }}・ファイル {{ fileCount }}）
+            </span>
+          </span>
+          <span class="footer-spacer"></span>
+          <button v-if="hasMore" class="mini" :disabled="disabled" @click="tree.loadMore(currentPath)">
+            続きを読み込む
+          </button>
+          <span v-else-if="blocked" class="muted-sub">
+            先頭 {{ currentNode.entries.length }} 件まで
+          </span>
+          <label class="sort-fallback" title="並び順（列見出しのクリックでも変更できます）">
+            <select v-model="sortKey" aria-label="並び順">
+              <option v-for="k in IFS_SORT_KEYS" :key="k.key" :value="k.key">{{ k.label }}</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
       <PaneSplitter vertical :split="listSplit" label="ファイル一覧の幅" />
 
+      <!-- 右: インスペクタ／プレビュー／テキスト編集 -->
       <section class="preview">
-        <template v-if="preview.state.value">
-          <p class="path">{{ displayName(preview.state.value.path) }}</p>
+        <template v-if="selected">
+          <div class="preview-head">
+            <div class="preview-title-row">
+              <span class="preview-icon">{{ selected.isDirectory ? "📁" : selected.isSymlink ? "🔗" : "📄" }}</span>
+              <div class="preview-titles">
+                <strong class="preview-name">{{ displayName(selected.name) }}</strong>
+                <span class="preview-path">{{ displayName(joined(selected.name)) }}</span>
+              </div>
+              <button class="btn-ghost mini" title="フルパスをコピー" @click="copyText(joined(selected.name))">
+                {{ copiedPath ? "コピー済" : "パスコピー" }}
+              </button>
+            </div>
 
-          <!--
-            採用した文字コードと根拠を常に見せる。**推定が外れたときに直せることが要**——
-            タグは中身を説明していないことがある（UTF-8 の内容に CCSID 850）ので、
-            復号できたときも・できなかったときも選び直せるようにする
-          -->
-          <!--
-            読みに行かずに断ったとき。**上限も一緒に出す**——超過値だけでは
-            「どこまでなら通るか」が分からず、対象を分ける当てが付かない。
-            ダウンロード（右の操作）は使えるので、中身を得る道は残っている
-          -->
-          <p v-if="preview.state.value.tooLarge" class="note">
-            大きすぎるため表示していません（{{ formatBytes(preview.state.value.bytes) }} / 上限
-            {{ formatBytes(preview.state.value.maxBytes ?? 0) }}）。ダウンロードして開いてください。
-          </p>
+            <div class="preview-meta-row">
+              <span class="app-badge">{{ entryTypeLabel(selected) }}</span>
+              <span v-if="!selected.isDirectory" class="app-badge">{{ formatBytes(selected.size) }}</span>
+              <span v-if="selected.modifiedAt" class="muted-sub">{{ whenText(selected) }}</span>
+              <span v-if="body?.kind === 'text' && dirty" class="app-badge warn">未保存</span>
+            </div>
 
-          <p v-if="body?.kind === 'text'" class="encoding">
-            <span class="tv">{{ encodingNote }}</span>
-            <select
-              :value="chosenCcsid ?? ''"
-              :disabled="disabled"
-              aria-label="文字コード"
-              @change="changeCcsid($event.target as HTMLSelectElement)"
-            >
-              <option value="" disabled>文字コードを選ぶ</option>
-              <option v-for="c in TEXT_CCSIDS" :key="c.ccsid" :value="c.ccsid">
-                {{ c.label }}{{ c.writable ? "" : "（読み取りのみ）" }}
-              </option>
-            </select>
-          </p>
+            <div class="preview-actions">
+              <button
+                v-if="dirty"
+                class="btn-primary"
+                :disabled="disabled"
+                title="保存 (Ctrl+S)"
+                @click="saveText"
+              >
+                保存
+              </button>
+              <button
+                v-if="selected.isDirectory"
+                class="btn-primary"
+                :disabled="disabled"
+                @click="openPath(joined(selected.name))"
+              >
+                このフォルダを開く
+              </button>
+              <button
+                v-if="selected.isDirectory"
+                :disabled="disabled"
+                @click="downloadFolderPath(joined(selected.name))"
+              >
+                ZIP 保存
+              </button>
+              <button v-else :disabled="disabled" @click="downloadSelected">
+                ダウンロード
+              </button>
+              <button :disabled="disabled" @click="renameSelected">名前の変更</button>
+              <button class="danger" :disabled="disabled" @click="removeSelected">削除</button>
+            </div>
+          </div>
 
-          <!--
-            読み直しの失敗はここに出す。**本文を消さずにエラーだけ足す**——
-            下の `v-else-if` は「表示するものが何も無い」場合の枠なので、
-            選び直しに失敗しただけのときは通らない
-          -->
-          <p v-if="preview.error.value" class="error">{{ preview.error.value }}</p>
+          <div class="preview-body">
+            <template v-if="preview.state.value">
+              <p v-if="preview.state.value.tooLarge" class="app-banner warn">
+                大きすぎるため表示していません（{{ formatBytes(preview.state.value.bytes) }} / 上限
+                {{ formatBytes(preview.state.value.maxBytes ?? 0) }}）。ダウンロードして開いてください。
+              </p>
 
-          <!-- 復号できないのはエラーではない。読み取りは成功していて表示手段が無いだけ -->
-          <p v-if="body?.undecodable" class="note">
-            この文字コードでは読めませんでした。上の一覧から選び直すか、ダウンロードして開いてください。
-          </p>
-          <p v-else-if="body && !writable" class="note">
-            この文字コードは読み取り専用です（保存はできません）。
-          </p>
-          <!--
-            **文字コードの問題と混同させない。** 拡張子はテキストでも中身にヌルバイトがあれば
-            そもそもテキストではない。`undecodable` の案内を出すと、利用者は当たらない
-            文字コードを選び直し続けることになる
-          -->
-          <p v-if="body?.binaryContent" class="note">
-            テキストとして開きましたが、中身にバイナリが含まれています。ダウンロードして開いてください。
-          </p>
-          <!-- UTF-8 で読めたテキストは編集できる。読めなかったものは上の undecodable 分岐 -->
-          <textarea
-            v-if="body?.kind === 'text' && !body.undecodable"
-            v-model="editText"
-            class="editor"
-            spellcheck="false"
-            :readonly="!writable"
-            :aria-label="`${selected?.name ?? 'ファイル'} の内容`"
-          />
-          <p v-if="body?.kind === 'text' && dirty" class="note">
-            編集中（保存すると上書きします）
-          </p>
-          <!--
-            **この 3 つは `kind` だけで分岐させる。** 直前の「編集中」の note に
-            v-else で繋ぐと、テキストを編集していないときに最後の v-else が真になり、
-            表示できているテキストの下に「プレビューできません」が出る
-          -->
-          <iframe v-if="body?.kind === 'pdf'" :src="body.url" title="PDF プレビュー" />
-          <img v-else-if="body?.kind === 'image'" :src="body.url" alt="画像プレビュー" />
-          <p v-else-if="body?.kind === 'binary'" class="note">
-            この形式はプレビューできません。ダウンロードしてください。
-          </p>
+              <div v-if="body?.kind === 'text'" class="encoding-bar">
+                <span class="tv">{{ encodingNote }}</span>
+                <select
+                  :value="chosenCcsid ?? ''"
+                  :disabled="disabled"
+                  aria-label="文字コード"
+                  @change="changeCcsid($event.target as HTMLSelectElement)"
+                >
+                  <option value="" disabled>文字コードを選ぶ</option>
+                  <option v-for="c in TEXT_CCSIDS" :key="c.ccsid" :value="c.ccsid">
+                    {{ c.label }}{{ c.writable ? "" : "（読み取りのみ）" }}
+                  </option>
+                </select>
+              </div>
 
+              <p v-if="preview.error.value" class="app-banner error">{{ preview.error.value }}</p>
+
+              <p v-if="body?.undecodable" class="app-banner warn">
+                この文字コードでは読めませんでした。上の一覧から選び直すか、ダウンロードして開いてください。
+              </p>
+              <p v-else-if="body && !writable" class="app-banner">
+                この文字コードは読み取り専用です（保存はできません）。
+              </p>
+              <p v-if="body?.binaryContent" class="app-banner warn">
+                テキストとして開きましたが、中身にバイナリが含まれています。ダウンロードして開いてください。
+              </p>
+
+              <textarea
+                v-if="body?.kind === 'text' && !body.undecodable"
+                v-model="editText"
+                class="editor"
+                spellcheck="false"
+                :readonly="!writable"
+                :aria-label="`${selected?.name ?? 'ファイル'} の内容`"
+                @keydown="onEditorKeydown"
+              />
+              <iframe v-if="body?.kind === 'pdf'" :src="body.url" title="PDF プレビュー" />
+              <img v-else-if="body?.kind === 'image'" :src="body.url" alt="画像プレビュー" />
+              <div v-else-if="body?.kind === 'binary'" class="preview-empty">
+                <p>この形式はプレビューできません。</p>
+                <p class="muted-sub">上の「ダウンロード」から保存して開いてください。</p>
+              </div>
+            </template>
+            <p v-else-if="preview.error.value" class="app-banner error">{{ preview.error.value }}</p>
+            <div v-else-if="selected.isDirectory" class="preview-empty">
+              <p>フォルダを選択中です。</p>
+              <p class="muted-sub">ダブルクリックまたは「このフォルダを開く」で中へ移動できます。</p>
+            </div>
+          </div>
         </template>
-        <p v-else-if="preview.error.value" class="error">{{ preview.error.value }}</p>
-        <template v-else-if="selected?.isDirectory">
-          <p class="path">{{ displayName(selected.name) }}</p>
-          <p class="note">フォルダを選択中です。名前の変更・削除ができます。</p>
-        </template>
-        <p v-else class="note">ファイルを選ぶと内容を表示します。</p>
 
-        <!--
-          操作は**選択**に紐づける。プレビューに失敗しても消してはいけない——
-          「大きすぎるのでダウンロードしてください」と言われた直後に
-          ダウンロード手段が消えるのは筋が通らない
-        -->
-        <div v-if="selected" class="actions">
-          <button v-if="dirty" :disabled="disabled" @click="saveText">保存</button>
-          <button v-if="!selected.isDirectory" :disabled="disabled" @click="downloadSelected">
-            ダウンロード
-          </button>
-          <button :disabled="disabled" @click="renameSelected">名前の変更</button>
-          <button class="danger" :disabled="disabled" @click="removeSelected">削除</button>
+        <div v-else class="preview-empty">
+          <p class="preview-empty-title">ファイルまたはフォルダを選択</p>
+          <p class="muted-sub">
+            左のツリーでフォルダを移動し、中央の一覧からファイルを選ぶと内容の表示・編集ができます。<br />
+            ファイルやフォルダをここにドラッグ＆ドロップしてアップロードすることもできます。
+          </p>
         </div>
       </section>
     </div>
-
-    <footer>
-      <button v-if="hasMore" :disabled="disabled" @click="tree.loadMore(currentPath)">
-        続きを読み込む
-      </button>
-      <!-- 辿る手段が無い場所。「まだあるが取れない」ことを隠さない -->
-      <span v-else-if="blocked" class="note">
-        この場所は先頭 {{ entries.length }} 件までしか取得できません
-      </span>
-      <span v-if="(hasMore || blocked) && sortKey !== 'server'" class="note">
-        並べ替えは読み込み済みの分だけです
-      </span>
-    </footer>
   </div>
 </template>
 
@@ -1234,213 +1526,581 @@ void (async () => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg);
+  min-height: 0;
+  background: var(--paper);
   color: var(--ink);
+  overflow: hidden;
 }
-header {
+
+.ifs-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.ifs-nav-row,
+.ifs-action-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
 }
-/* 並び順の選択。ヘッダーの操作ボタンと同じ行に収める */
-.sort {
-  display: inline-flex;
-  gap: 4px;
+
+.ifs-title {
+  margin: 0;
+  font-size: 13px;
+  font-family: var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.icon-btn {
+  padding: 3px 8px;
+  min-width: 28px;
+  font-family: var(--mono);
+  line-height: 1.3;
+}
+
+.path-box {
+  flex: 1 1 240px;
+  min-width: 160px;
+  display: flex;
   align-items: center;
-  color: var(--muted);
-  font-size: 12px;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  min-height: 28px;
+  box-sizing: border-box;
 }
+.path-form {
+  flex: 1;
+  display: flex;
+}
+.path-input {
+  width: 100%;
+  border: none !important;
+  background: transparent !important;
+  padding: 1px 4px !important;
+  font-family: var(--mono) !important;
+  font-size: 12px !important;
+  outline: none;
+}
+
 .crumbs {
   display: flex;
+  align-items: center;
   gap: 2px;
   flex: 1;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+.crumb-sep {
+  color: var(--muted);
+  font-size: 11px;
+  user-select: none;
+}
+.crumb {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.crumb:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--accent);
+}
+.crumb.current {
+  color: var(--ink);
+  font-weight: 600;
+}
+.path-tool {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 2px 5px;
+  font-size: 12px;
+  border-radius: 4px;
+  flex: none;
+}
+.path-tool:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--accent);
+}
+
+.filter-input {
+  width: 190px;
+  padding: 3px 8px;
+  font-size: 12px;
+  background: var(--paper);
+}
+.toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.action-spacer {
+  flex: 1 1 auto;
 }
 .hidden-input {
-  /* display:none だとフォーカスも当たらないので、視覚的にだけ隠す */
   position: absolute;
   width: 1px;
   height: 1px;
   opacity: 0;
   pointer-events: none;
 }
-.crumb {
-  border: none;
-  background: none;
-  color: var(--accent);
-  cursor: pointer;
-  padding: 0 2px;
+
+.ifs-banners {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 12px 0;
+  flex: none;
 }
-/* 幅は`treeSplit`が持つ（境界の罫線は`PaneSplitter`が描くので自前のborderは持たない） */
-.tree {
-  /* 縮めることは許す（`flex-shrink: 1`）——狭い窓や大きくドラッグしたあとでも列の合計が
-     ペインをはみ出さず、ページ全体の横スクロールを出さない（D18） */
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.body.dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+  background: var(--accent-soft);
+}
+
+/* 左: フォルダツリーペイン */
+.tree-pane {
   flex: 0 1 auto;
-  min-width: 80px;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface-subtle);
+}
+.pane-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.tree {
+  flex: 1;
   overflow: auto;
   display: flex;
   flex-direction: column;
+  padding: 4px 0;
 }
 .tree-row {
   display: flex;
   gap: 2px;
   align-items: center;
-  padding: 2px 4px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  padding-right: 6px;
   white-space: nowrap;
+  border-radius: 4px;
+  margin: 0 4px;
 }
 .tree-row .caret,
 .tree-row .tree-name {
   border: none;
-  background: none;
+  background: transparent;
   color: var(--ink);
   text-align: left;
   cursor: pointer;
   padding: 0;
+  font-size: 12px;
+}
+.tree-row .caret:hover,
+.tree-row .tree-name:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
 }
 .tree-row .caret:disabled {
   cursor: default;
+  opacity: 0.4;
 }
 .tree-row .tree-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+.tree-icon {
+  font-size: 12px;
+  flex: none;
+}
+.tree-label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .tree-row:hover {
-  background: var(--accent-soft);
+  background: var(--surface-hover);
 }
 .tree-row.sel {
   background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
+}
+.tree-row.sel .tree-name {
+  color: var(--accent);
 }
 .tree-row .caret {
   color: var(--muted);
-  width: 1.2em;
+  width: 16px;
+  text-align: center;
   flex: none;
 }
-.body {
+
+/* 中央: 詳細一覧ペイン */
+.list-pane {
+  flex: 0 1 auto;
+  min-width: 240px;
   display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--card);
+}
+.entries-head {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 72px 84px 136px 124px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  height: 30px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.col-head {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 2px;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+button.col-head:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+  border-color: transparent;
+}
+.col-head.active {
+  color: var(--accent);
+}
+.col-size {
+  justify-content: flex-end;
+  text-align: right;
+}
+.col-ops {
+  justify-content: flex-end;
+  text-align: right;
+}
+.sort-mark {
+  font-size: 10px;
+}
+
+.entries {
   flex: 1;
   min-height: 0;
-}
-.body.dragging {
-  outline: 2px dashed var(--accent);
-  outline-offset: -4px;
-}
-/* 幅は`listSplit`が持つ。残りは表示（`.preview`の`flex: 1`）が使う */
-.entries {
-  flex: 0 1 auto;
-  min-width: 120px;
   margin: 0;
   padding: 0;
   list-style: none;
   overflow: auto;
 }
 .entries li {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 72px 84px 136px 124px;
   gap: 8px;
   align-items: center;
-  padding: 3px 8px;
+  padding: 5px 10px;
   cursor: pointer;
-  /* 端末エスケープ入りの長い名前でも行を壊さない */
-  white-space: nowrap;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  font-size: 12.5px;
+  transition: background-color 0.08s ease;
 }
 .entries li:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 .entries li:hover {
-  background: var(--accent-soft);
+  background: var(--surface-hover);
 }
 .entries li.sel {
   background: var(--accent-soft);
-  outline: 1px solid var(--accent);
 }
-/* 行末の「選択」ボタン。**行を開く操作の邪魔をしない**よう、幅も色も控えめにする */
-.entries .pick {
-  border: 1px solid transparent;
-  background: none;
+.entries li.up {
   color: var(--muted);
-  cursor: pointer;
-  padding: 0 6px;
-  line-height: 1;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--surface-subtle) 65%, transparent);
 }
-.entries li:hover .pick,
-.entries .pick:focus-visible {
-  border-color: var(--border);
-  color: var(--fg);
+.cell-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
-/* 上位フォルダへの行。中身の一覧とは種類が違うので控えめにする */
-.entries li.up .name {
+.cell-name .icon {
+  flex: none;
+  font-size: 13px;
+}
+.cell-name .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+}
+.entries li.dir .cell-name .name {
+  font-weight: 600;
+}
+.cell-type {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.type-pill {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
-.entries .name {
-  flex: 1;
+.type-pill.dir {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.cell-size {
+  text-align: right;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cell-when {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.entries .size,
-.entries .when {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+.cell-ops {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.1s ease;
 }
-.entries .empty {
+.entries li:hover .cell-ops,
+.entries li.sel .cell-ops,
+.entries li:focus-within .cell-ops {
+  opacity: 1;
+}
+.row-btn {
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  border-radius: 4px;
+}
+.entries li.empty {
+  display: block;
+  padding: 28px 16px;
+  text-align: center;
   color: var(--muted);
   cursor: default;
+  border-bottom: none;
 }
-/* 最低限の幅を残す——狭い窓では一覧側（`flex-shrink: 1`）が先に縮み、表示が潰れない（D18） */
+.entries li.empty:hover {
+  background: transparent;
+}
+
+.list-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-subtle);
+  font-size: 11.5px;
+  color: var(--muted);
+  flex: none;
+}
+.footer-spacer {
+  flex: 1;
+}
+.sort-fallback select {
+  font-size: 11.5px;
+  padding: 2px 20px 2px 6px;
+}
+.mini {
+  padding: 2px 7px;
+  font-size: 11.5px;
+}
+.muted-sub {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+/* 右: プレビュー／インスペクタペイン */
 .preview {
   flex: 1;
-  min-width: 160px;
-  padding: 8px;
-  overflow: auto;
+  min-width: 200px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  min-height: 0;
+  background: var(--paper);
+  overflow: hidden;
 }
-.preview .path {
+.preview-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.preview-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.preview-icon {
+  font-size: 18px;
+  line-height: 1.2;
+  flex: none;
+}
+.preview-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.preview-name {
+  font-size: 13.5px;
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview-path {
+  font-size: 11px;
+  font-family: var(--mono);
   color: var(--muted);
-  margin: 0;
   word-break: break-all;
+}
+.preview-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.preview-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+}
+.encoding-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
 }
 .preview .editor {
   flex: 1;
   margin: 0;
-  min-height: 200px;
+  min-height: 220px;
   resize: none;
   border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   background: var(--card);
   color: var(--ink);
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 13px;
-  padding: 6px;
+  line-height: 1.5;
+  padding: 10px;
   white-space: pre;
   overflow: auto;
+}
+.preview .editor:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
 .preview iframe,
 .preview img {
   flex: 1;
   width: 100%;
   border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   background: var(--card);
   object-fit: contain;
 }
-.actions {
+.preview-empty {
+  flex: 1;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  color: var(--muted);
   gap: 6px;
 }
-footer {
-  padding: 4px 8px;
-  border-top: 1px solid var(--line);
-  min-height: 22px;
+.preview-empty p {
+  margin: 0;
 }
-.note {
-  color: var(--muted);
-  margin: 4px 8px;
-}
-.error {
-  color: var(--t-red);
-  margin: 4px 8px;
+.preview-empty-title {
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 13.5px;
 }
 </style>

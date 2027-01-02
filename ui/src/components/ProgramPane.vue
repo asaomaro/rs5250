@@ -361,49 +361,75 @@ function fillQcmdexc(): void {
 
 <style scoped>
 .pane {
-  padding: 0.6rem;
+  padding: 0;
   overflow: auto;
   height: 100%;
+  background: var(--paper);
+  color: var(--ink);
 }
 .head {
   display: flex;
-  gap: 0.6rem;
+  gap: 10px;
   align-items: baseline;
-  margin-bottom: 0.5rem;
+  flex-wrap: wrap;
+  padding: 10px 12px 6px;
+}
+.head b {
+  font-family: var(--mono);
+  font-size: 13px;
 }
 .note,
 .dim {
-  color: color-mix(in srgb, currentColor 55%, transparent);
-  font-size: 0.85rem;
+  color: var(--muted);
+  font-size: 12px;
 }
 .form {
   display: flex;
-  gap: 0.6rem;
+  gap: 8px 12px;
   align-items: center;
   flex-wrap: wrap;
-  margin-bottom: 0.6rem;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.form label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
 }
 .args {
   border-collapse: collapse;
-  margin-bottom: 0.4rem;
+  width: 100%;
+  background: var(--card);
+  margin-bottom: 8px;
 }
 .args th,
 .args td {
-  padding: 0.15rem 0.4rem;
+  padding: 6px 10px;
   text-align: left;
-  font-size: 0.9rem;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--line);
+}
+.args th {
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  font-weight: 600;
 }
 .section {
-  margin-top: 0.8rem;
+  padding: 10px 12px;
 }
 .msgs {
-  margin: 0.3rem 0;
-  padding-left: 1.2rem;
+  margin: 6px 0;
+  padding-left: 18px;
 }
 .err {
-  color: #b00;
+  color: var(--danger);
+  padding: 4px 12px;
 }
 .ok {
-  color: #0a0;
+  color: var(--accent);
 }
 </style>

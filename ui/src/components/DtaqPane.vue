@@ -499,51 +499,42 @@ defineExpose({ onSend, onReceive, onCreate, onClear, onDelete, onAttributes, onL
   flex-direction: column;
   height: 100%;
   overflow: auto;
-  background: var(--bg);
+  background: var(--paper);
   color: var(--ink);
 }
 .head {
   display: flex;
-  gap: 10px;
+  gap: 8px 12px;
   align-items: center;
   flex-wrap: wrap;
   padding: 8px 12px;
+  background: var(--card);
   border-bottom: 1px solid var(--line);
 }
 h2 { margin: 0; font-size: 13px; font-family: var(--mono); font-weight: 700; }
-label { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+label { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; color: var(--muted); }
 input, select, textarea {
   background: var(--card);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 3px 6px;
-  font-size: 13px;
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-size: 12.5px;
 }
 input[type="number"] { width: 5em; }
 textarea { width: 100%; font-family: var(--mono); resize: vertical; }
-button {
-  background: var(--accent-soft);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 3px 10px;
-  font-size: 12px;
-  cursor: pointer;
-}
-button:disabled { opacity: 0.5; cursor: not-allowed; }
-/* 削除だけは行の右端へ離す（作成・クリアの隣で誤って押さないように） */
-button.danger { color: #e66; margin-left: auto; }
+button.danger { color: var(--danger); margin-left: auto; }
 .cols {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 10px 12px;
+  padding: 12px;
 }
 fieldset {
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--card);
+  padding: 10px 12px;
   min-width: 260px;
   flex: 1;
 }

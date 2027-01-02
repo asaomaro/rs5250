@@ -26,6 +26,19 @@
   --line: #d8e0d6;
   --accent: #178a48;
   --accent-soft: #e3f0e7;
+  /* 既存コンポーネント互換エイリアス（未定義による透過・枠線消失を防ぐ） */
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --border: var(--line);
+  /* 非エミュレーターアプリ共通のセマンティックトークン（全スキンに自動追従） */
+  --surface-subtle: color-mix(in srgb, var(--ink) 3%, var(--card));
+  --surface-hover: color-mix(in srgb, var(--accent) 9%, transparent);
+  --danger: #d1242f;
+  --danger-soft: color-mix(in srgb, #d1242f 12%, transparent);
+  --warn: #b45309;
+  --warn-soft: color-mix(in srgb, #d97706 14%, transparent);
+  --radius-sm: 6px;
+  --radius-md: 8px;
 
   /**
    * **システムカラーのパレット**（`20260802-tabs-own-system`）。
@@ -138,6 +151,12 @@
   --line: #24302a;
   --accent: #21c862;
   --accent-soft: #16281d;
+  --surface-subtle: color-mix(in srgb, var(--ink) 4%, var(--card));
+  --surface-hover: color-mix(in srgb, var(--accent) 12%, transparent);
+  --danger: #f87171;
+  --danger-soft: color-mix(in srgb, #f87171 15%, transparent);
+  --warn: #fbbf24;
+  --warn-soft: color-mix(in srgb, #fbbf24 14%, transparent);
 
   /* 暗い地の上で沈まないよう明度だけ上げる（色相はライトと同じ＝同じシステムは同じ色に見える） */
   --sys-1: #62a5ff;
@@ -444,20 +463,117 @@ button {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 6px;
-  padding: 3px 10px;
+  padding: 4px 10px;
   cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 button:hover {
   border-color: var(--accent);
   color: var(--accent);
+  background: var(--surface-hover);
 }
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   cursor: default;
 }
 button:disabled:hover {
   border-color: var(--line);
   color: var(--ink);
+  background: var(--card);
+}
+
+/* ---- 非エミュレーターアプリ共通ユーティリティ ---- */
+button.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+button.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+  border-color: color-mix(in srgb, var(--accent) 88%, #000);
+  color: #ffffff;
+}
+button.btn-primary:disabled {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+button.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+button.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: transparent;
+  color: var(--ink);
+}
+button.btn-danger,
+button.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+}
+button.btn-danger:hover:not(:disabled),
+button.danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.app-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.app-badge.accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.app-badge.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+}
+.app-badge.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.app-banner {
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.5;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+.app-banner.error {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.app-banner.ok {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.app-banner.warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+  background: var(--warn-soft);
+  color: var(--warn);
 }
 
 /* =====================================================================

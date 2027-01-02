@@ -722,27 +722,35 @@ function printReport(): void {
 .native-download-link {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  color: inherit;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
   text-decoration: none;
-  font-size: 12px;
+  font-size: 0.82rem;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.native-download-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface-hover);
 }
 .native-outcome-bar {
   display: flex;
   gap: 12px;
-  padding: 4px 10px;
+  padding: 6px 12px;
   font-size: 12px;
-  background: var(--bg-soft, rgba(128, 128, 128, 0.12));
+  background: var(--surface-subtle);
   border-bottom: 1px solid var(--line);
+  color: var(--ink);
 }
 .native-confirm-dialog {
   padding: 16px 20px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg, #1c1f26);
-  color: var(--fg, #e6edf3);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--ink);
 }
 .native-confirm-dialog .dialog-actions {
   display: flex;
@@ -757,6 +765,8 @@ function printReport(): void {
   flex-direction: column;
   height: 100%;
   outline: none;
+  background: var(--paper);
+  color: var(--ink);
 }
 .native-preview {
   width: 100%;
@@ -767,44 +777,32 @@ function printReport(): void {
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  /* 上部の余白を他の一覧（ジョブ・オブジェクト等）に合わせる */
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--crt-bezel, #333);
-  font-size: 13px;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
 }
 .badge {
-  background: color-mix(in srgb, var(--t-green, #3f6) 20%, transparent);
-  border: 1px solid var(--t-green, #3f6);
-  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 999px;
   padding: 1px 8px;
-  font-size: 13px;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 .muted {
-  color: var(--muted, #888);
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 12px;
 }
 .spacer {
   flex: 1;
 }
-/* ツールバーのボタンは F キー（.fk）と同じ CRT テイストに揃える */
 .toolbar button {
-  font-family: var(--mono);
   font-size: 12px;
   padding: 4px 10px;
-  background: var(--crt);
-  color: var(--muted);
-  border: 1px solid var(--crt-line);
-  border-radius: 5px;
-  cursor: pointer;
-}
-.toolbar button:hover:not(:disabled) {
-  color: var(--t-green);
-  border-color: var(--t-green);
-}
-.toolbar button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 .body {
   flex: 1;
@@ -813,25 +811,26 @@ function printReport(): void {
 }
 .sidebar {
   flex: none;
-  width: 220px;
+  width: 240px;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--crt-bezel, #333);
+  background: var(--surface-subtle);
+  border-right: 1px solid var(--line);
 }
 .filter {
   padding: 8px;
-  border-bottom: 1px solid color-mix(in srgb, var(--crt-bezel, #333) 60%, transparent);
+  border-bottom: 1px solid var(--line);
 }
 .filter input {
   width: 100%;
   box-sizing: border-box;
   padding: 5px 8px;
-  font-size: 13px;
-  background: var(--crt, #0b0f0b);
-  color: var(--ink, #cfc);
-  border: 1px solid var(--crt-bezel, #333);
-  border-radius: 4px;
+  font-size: 12.5px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
 }
 .toggle {
   min-width: 28px;

@@ -621,6 +621,39 @@ const listStyle = computed(() => {
   return { height: `${split.size.value ?? 0}px`, flex: "none" };
 });
 
+const sortCol = ref<number | undefined>(undefined);
+const sortDir = ref<"asc" | "desc">("asc");
+const collator = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
+
+function toggleSort(ci: number): void {
+  if (sortCol.value === ci) {
+    sortDir.value = sortDir.value === "asc" ? "desc" : "asc";
+  } else {
+    sortCol.value = ci;
+    sortDir.value = "asc";
+  }
+}
+
+const sortedRows = computed(() => {
+  const ci = sortCol.value;
+  if (ci === undefined) return rows.value;
+  const sign = sortDir.value === "asc" ? 1 : -1;
+  return [...rows.value].sort((a, b) => {
+    const va = cellsOf(a)[ci] ?? "";
+    const vb = cellsOf(b)[ci] ?? "";
+    if (typeof va === "number" && typeof vb === "number") return (va - vb) * sign;
+    return collator.compare(String(va), String(vb)) * sign;
+  });
+});
+
+function statusTone(val: unknown): string {
+  const s = String(val ?? "").toUpperCase();
+  if (s.includes("READY") || s.includes("PRINT")) return "accent";
+  if (s.includes("HELD") || s.includes("OPEN")) return "warn";
+  if (s.includes("MSG") || s.includes("MESSAGE")) return "danger";
+  return "";
+}
+
 onMounted(() => {
   if (systemsStore.systems.length === 0) void systemsStore.refresh();
 });
@@ -635,48 +668,54 @@ onMounted(() => {
 <template>
   <div class="spool-pane admin">
     <HostCredentialBar :system="props.system" :busy="loading || contentLoading" @cancel="cancelAll" />
-    <header>
-      <h2>スプール</h2>
-      <label>
-        ユーザー
-        <input v-model="fUser" placeholder="空欄＝自分" size="10" @keyup.enter="load" />
-      </label>
-      <label>
-        OUTQ
-        <input v-model="fOutq" placeholder="*ALL" size="10" @keyup.enter="load" />
-      </label>
-      <label>
-        ライブラリー
-        <input v-model="fOutqLib" placeholder="*ALL" size="10" @keyup.enter="load" />
-      </label>
-      <label>
-        状態
-        <select v-model="fStatus">
-          <option value="">すべて</option>
-          <option value="*READY">READY</option>
-          <option value="*HELD">HELD</option>
-          <option value="*OPEN">OPEN</option>
-          <option value="*CLOSED">CLOSED</option>
-          <option value="*MESSAGE">MESSAGE_WAIT</option>
-          <option value="*PRINTER">PRINTING</option>
-        </select>
-      </label>
-      <label>
-        帳票
-        <input v-model="fFormType" placeholder="*ALL" size="8" @keyup.enter="load" />
-      </label>
-      <label>
-        ユーザーデータ
-        <input v-model="fUserData" placeholder="*ALL" size="8" @keyup.enter="load" />
-      </label>
-      <button :disabled="loading" @click="load">{{ loading ? "取得中…" : "取得" }}</button>
+    <header class="spool-header">
+      <div class="spool-title-row">
+        <h2>スプール</h2>
+        <span v-if="rows.length > 0" class="app-badge">{{ rows.length }} 件</span>
+        <span class="header-spacer"></span>
+        <button class="btn-primary" :disabled="loading" @click="load">{{ loading ? "取得中…" : "取得" }}</button>
+      </div>
+      <div class="spool-filters">
+        <label>
+          ユーザー
+          <input v-model="fUser" placeholder="空欄＝自分" size="10" @keyup.enter="load" />
+        </label>
+        <label>
+          OUTQ
+          <input v-model="fOutq" placeholder="*ALL" size="10" @keyup.enter="load" />
+        </label>
+        <label>
+          ライブラリー
+          <input v-model="fOutqLib" placeholder="*ALL" size="10" @keyup.enter="load" />
+        </label>
+        <label>
+          状態
+          <select v-model="fStatus">
+            <option value="">すべて</option>
+            <option value="*READY">READY</option>
+            <option value="*HELD">HELD</option>
+            <option value="*OPEN">OPEN</option>
+            <option value="*CLOSED">CLOSED</option>
+            <option value="*MESSAGE">MESSAGE_WAIT</option>
+            <option value="*PRINTER">PRINTING</option>
+          </select>
+        </label>
+        <label>
+          帳票
+          <input v-model="fFormType" placeholder="*ALL" size="8" @keyup.enter="load" />
+        </label>
+        <label>
+          ユーザーデータ
+          <input v-model="fUserData" placeholder="*ALL" size="8" @keyup.enter="load" />
+        </label>
+      </div>
     </header>
 
     <LoadingBar v-if="slowLoading" label="取得しています…" />
-    <p v-if="msgNotice" class="muted">{{ msgNotice }}</p>
-    <p v-if="error" class="error">{{ error }}</p>
+    <p v-if="msgNotice" class="app-banner ok spool-banner">{{ msgNotice }}</p>
+    <p v-if="error" class="app-banner error spool-banner">{{ error }}</p>
     <!-- 打ち切りは黙って隠さない。全件見たと誤解させないため必ず断る -->
-    <p v-if="truncated" class="truncated">
+    <p v-if="truncated" class="app-banner warn spool-banner">
       先頭 {{ rows.length }} 件のみ表示しています（条件を絞り込んでください）
     </p>
 
@@ -684,17 +723,25 @@ onMounted(() => {
       <table v-if="rows.length > 0">
         <thead>
           <tr>
-            <th v-for="(c, ci) in COLUMNS" :key="c" :style="widthStyle(ci)">
-              {{ c }}
+            <th
+              v-for="(c, ci) in COLUMNS"
+              :key="c"
+              :style="widthStyle(ci)"
+              class="sortable-th"
+              :class="{ active: sortCol === ci }"
+              @click="toggleSort(ci)"
+            >
+              <span class="th-label">{{ c }}<span v-if="sortCol === ci" class="sort-mark">{{ sortDir === "asc" ? " ▲" : " ▼" }}</span></span>
               <span
                 class="col-grip"
                 :class="{ dragging: resizingCol === ci }"
                 title="ドラッグで列幅を変えられます（ダブルクリックで戻す）"
+                @click.stop
                 @pointerdown="onColDown($event, ci)"
                 @pointermove="onColMove"
                 @pointerup="onColUp"
                 @pointercancel="onColUp"
-                @dblclick="resetColWidth(ci)"
+                @dblclick.stop="resetColWidth(ci)"
               ></span>
             </th>
           </tr>
@@ -702,7 +749,7 @@ onMounted(() => {
         <tbody>
           <!-- 行を選ぶと中身を取る。キーボードでも操作できるようにする（マウス専用にしない） -->
           <tr
-            v-for="r in rows"
+            v-for="r in sortedRows"
             :key="`${r.jobName}/${r.jobUser}/${r.jobNumber}/${r.fileName}/${r.fileNumber}`"
             :class="{ sel: selected === r }"
             tabindex="0"
@@ -715,13 +762,14 @@ onMounted(() => {
             <!-- 幅は th と td の**両方**に当てる。th だけだと max-width が既定のままで、
                  広げても隠れた文字が出てこない（useColumnWidths.ts:42-44） -->
             <td v-for="(v, ci) in cellsOf(r)" :key="ci" :style="widthStyle(ci)" :title="String(v)">
-              {{ v }}
+              <span v-if="COLUMNS[ci] === '状態' && v" class="app-badge" :class="statusTone(v)">{{ v }}</span>
+              <template v-else>{{ v }}</template>
             </td>
           </tr>
         </tbody>
       </table>
       <p v-else-if="!loading && !error" class="empty">
-        接続を選んで「取得」を押してください（空欄の条件は絞り込みません）
+        「取得」を押すとスプール一覧を表示します（空欄の条件は絞り込みません）
       </p>
     </div>
 
@@ -803,17 +851,43 @@ onMounted(() => {
 /* ペイン自体はスクロールさせない。スクロールは .scroll と .viewer の中だけに閉じ込め、
    絞り込みの帯と列見出しが常に見えるようにする（UI-DESIGN「一覧表の列見出し」） */
 .spool-pane {
-  padding: 12px;
+  padding: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  background: var(--paper);
 }
-.scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
-header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; flex: none; }
+.spool-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.spool-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header-spacer { flex: 1; }
+.spool-filters {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.spool-banner { margin: 6px 12px 0; flex: none; }
+.scroll { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--card); }
 h2 { margin: 0; font-size: 13px; font-family: var(--mono); font-weight: 700; }
-label { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+label { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; color: var(--muted); }
+.sortable-th { cursor: pointer; user-select: none; }
+.sortable-th:hover { color: var(--ink); }
+.sortable-th.active { color: var(--accent); }
+.sort-mark { font-size: 10px; }
 
 /* 列幅は中身に合わせる（SqlPane と同じ）。width: 100% だと値の間が間延びする */
 table { border-collapse: collapse; width: auto; table-layout: auto; }
@@ -864,8 +938,8 @@ tbody tr:hover { background: var(--accent-soft); }
 tbody tr.sel { background: var(--accent-soft); }
 
 /* 中身の表示。一覧と同じくここだけをスクロールさせる */
-.viewer { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); margin-top: 8px; }
-.viewer-bar { display: flex; gap: 10px; align-items: center; padding: 6px 0; flex: none; }
+.viewer { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--card); }
+.viewer-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; background: var(--surface-subtle); border-bottom: 1px solid var(--line); flex: none; }
 /* 右寄せは最大化ボタンから。PDF はその隣に並べる */
 .viewer-bar .max { margin-left: auto; }
 /* **本文と読み込み中の両方を掴む。** `ReportText` のルートは `<pre>` から

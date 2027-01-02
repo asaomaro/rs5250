@@ -485,38 +485,37 @@ watch(view, refresh, { immediate: true });
 <style scoped>
 /* ペイン自体はスクロールさせない。スクロールは .section の中だけに閉じ込め、
    見出し（.bar）と列見出し（thead）を常に見えるようにする */
-.admin { height: 100%; overflow: hidden; padding: 10px; font-size: 13px; display: flex; flex-direction: column; min-height: 0; }
-.section { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex: none; }
+.admin { height: 100%; overflow: hidden; padding: 0; font-size: 13px; display: flex; flex-direction: column; min-height: 0; background: var(--paper); }
+.section { flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--card); }
+.bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); flex: none; }
 .bar b { font-family: var(--mono); }
-.err { color: #c62828; }
-.notice { color: var(--accent, #2e7d32); margin: 4px 0; }
-.role-select { padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); font-size: 12px; }
+.err { color: var(--danger); }
+.notice { color: var(--accent); margin: 4px 12px; }
+.role-select { padding: 2px 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font-size: 12px; }
 .reset-form { display: flex; gap: 6px; align-items: center; }
-.reset-form input { padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); min-width: 220px; }
+.reset-form input { padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); min-width: 220px; }
 table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
-/* 列見出しはスクロールしても残す。border-collapse: collapse では sticky な th の罫線が
-   一緒にスクロールして消えるので、罫線は box-shadow で描く。背景色も必須（行が透ける） */
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+tbody tr:hover { background: var(--surface-hover); }
 th {
   color: var(--muted);
   font-weight: 600;
-  font-size: 12px;
+  font-size: 11.5px;
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--card);
+  background: var(--surface-subtle);
   border-bottom: none;
   box-shadow: inset 0 -1px 0 var(--line);
 }
 .actions { display: flex; gap: 6px; }
-button { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--card); color: var(--ink); cursor: pointer; }
+button { font-size: 12px; padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); color: var(--ink); cursor: pointer; }
 button.ghost { color: var(--muted); }
-button.danger { border-color: #c62828; color: #c62828; }
-.new { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-.new input, .new select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); }
-.token { background: color-mix(in srgb, var(--accent, #3a7) 12%, transparent); padding: 6px 10px; border-radius: 6px; }
+button.danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); color: var(--danger); }
+.new { display: flex; gap: 6px; margin: 10px 12px; flex-wrap: wrap; }
+.new input, .new select { padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); }
+.token { background: var(--accent-soft); padding: 8px 12px; margin: 8px 12px; border-radius: var(--radius-sm); }
 .token code { word-break: break-all; }
-.empty { color: var(--muted); text-align: center; }
-.logs tr.err td { color: #c62828; }
+.empty { color: var(--muted); text-align: center; padding: 20px; }
+.logs tr.err td { color: var(--danger); }
 </style>
